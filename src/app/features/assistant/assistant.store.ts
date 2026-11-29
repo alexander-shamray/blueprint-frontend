@@ -155,12 +155,14 @@ export class AssistantStore {
 
   /**
    * Sends the customer's message, with the route they are on as its context (design §5.1):
-   * its path alone, as the client log keeps it, since a query or fragment a link supplied
-   * would otherwise go on to the provider.
+   * its path alone, as the client log keeps it, and each segment without its matrix
+   * parameters, since a query, fragment or `;key=value` a link supplied would otherwise go
+   * on to the provider.
    */
   async send(text: string): Promise<void> {
     if (!this.available() || this.noticePending()) return;
-    await this.conversation.send(text, { route: pathOf(this.router.url) }, this.locale);
+    const route = pathOf(this.router.url).replace(/;[^/]*/g, '');
+    await this.conversation.send(text, { route }, this.locale);
   }
 
   cancel(): Promise<void> {
