@@ -100,6 +100,22 @@ describe('CartOwnership (#691)', () => {
     expect(writeOwner).toHaveBeenLastCalledWith('s2');
   });
 
+  it('re-adopts for the customer still signed in after a sign-out that failed', async () => {
+    const { cart, ownership, signIn, writeOwner } = setup(null);
+    await ownership.follow();
+    signIn('s1');
+
+    ownership.endSession();
+    ownership.resume();
+    cart.add(product);
+    signIn(null);
+    signIn('s2');
+
+    // Owned by s1 again, so another customer's sign-in empties what s1 built.
+    expect(writeOwner).toHaveBeenCalledWith('s1');
+    expect(cart.isEmpty()).toBe(true);
+  });
+
   it('takes an owner storage would not give back as somebody else', async () => {
     const { cart, ownership, signIn } = setup(UNREAD_OWNER);
     await ownership.follow();
