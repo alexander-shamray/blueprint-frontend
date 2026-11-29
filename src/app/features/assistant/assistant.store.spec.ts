@@ -172,11 +172,11 @@ describe('AssistantStore', () => {
     });
   });
 
-  it('sends the route without its query or fragment as the turn context', async () => {
+  it('sends the route without its query, fragment or matrix parameters as the turn context', async () => {
     await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
     const { store, host } = setup();
     await settle();
-    await TestBed.inject(Router).navigateByUrl('/tabs/cart?code=abc&state=xyz#frag');
+    await TestBed.inject(Router).navigateByUrl('/tabs;x=1/cart;code=abc?code=abc&state=xyz#frag');
 
     await store.send('what is in my cart?');
 
