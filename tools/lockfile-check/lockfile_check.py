@@ -11,8 +11,9 @@ from pathlib import Path
 
 REGISTRY = "https://registry.npmjs.org/"
 SUPPORTED_VERSION = 3
-# Semantic versioning's own grammar, which every registry version follows: no
-# `/`, no empty identifier, so nothing a URL could read as a path segment.
+# Semantic versioning's shape, a little looser than its grammar (a numeric
+# pre-release identifier may lead with zero): no `/` and no empty identifier,
+# so nothing a URL could read as a path segment.
 IDENTIFIER = r"[0-9A-Za-z-]+"
 SEMVER = re.compile(
     rf"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
