@@ -1486,6 +1486,14 @@ when a renewal or a sign-in is adopted, when the realm refuses the grant, when
 the secure store refuses the read, or when a sign-out clears the timer with the
 credential. Spec §4.2's renewal bullet is left as written.
 
+*What the retry may not do (#694).* A credential that is retried is restored
+unasked, and on a shared device it is whoever used it last. So `signIn()`
+settles without the login page only on a renewal of the subject in memory
+at its call (#675); begun signed out, a session a retry restored while it
+waited is set aside, the retry rescheduled, and the page opened. And while
+nobody is signed in and a credential is held, `AuthService.storedSession()`
+is true and the account page offers to forget it, through `signOut()`.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
