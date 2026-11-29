@@ -472,7 +472,11 @@ export class OwnProductsComponent {
         // at the edge, so nothing was withdrawn, and the same command sent
         // again after a sign-in is the first one arriving with a token.
         if (displayed.kind === 'signIn') {
-          this.signInAndReplay(`withdraw:${product.productId}`, () => this.withdraw(product));
+          this.signInAndReplay(
+            `withdraw:${product.productId}`,
+            () => this.withdraw(product),
+            () => this.isPending(product),
+          );
           return;
         }
 
@@ -514,7 +518,7 @@ export class OwnProductsComponent {
    * page does not survive (spec §4.1); the native strategy returns with the
    * page still standing.
    */
-  private signInAndReplay(key: string, resend: () => boolean): void {
+  private signInAndReplay(key: string, resend: () => boolean, isOut: () => boolean): void {
     const refusedSubject = this.auth.user()()?.subject ?? null;
     const changesAtRefusal = this.subjectChanges;
 
@@ -535,12 +539,12 @@ export class OwnProductsComponent {
         // Nothing was sent, a spent bound or a refused resend, and the seller
         // is signed in: the 401's banner would say otherwise and outrank the
         // window's countdown (#599). A spent bound says it was not sent
-        // (#610); a refused resend leaves the window's countdown to speak.
+        // (#610); a refused resend leaves the window's countdown to speak, and
+        // a send of this command still out leaves its own reply to (#653).
         if (this.actionErrorSignal()?.kind === 'signIn') {
+          const spent = this.replayedAfterSignIn.has(key);
           this.actionErrorSignal.set(
-            this.replayedAfterSignIn.has(key) && !this.rateLimit.blocked()
-              ? notSentError()
-              : null,
+            spent && !this.rateLimit.blocked() && !isOut() ? notSentError() : null,
           );
         }
       },
@@ -660,8 +664,10 @@ export class OwnProductsComponent {
 
           // Spec §6's 401 row, as a withdrawal answers it.
           if (displayed.kind === 'signIn') {
-            this.signInAndReplay(`price:${product.productId}`, () =>
-              this.sendReprice(product, amount),
+            this.signInAndReplay(
+              `price:${product.productId}`,
+              () => this.sendReprice(product, amount),
+              () => this.isRepricing(product),
             );
             return;
           }
