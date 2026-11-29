@@ -25,11 +25,15 @@ import { shopTools } from './shop-tools';
 export const CONVERSATION_KEY = 'blueprint.assistant.conversation';
 
 /**
- * The Preferences key holding the provider the customer was told about
- * (design §10, "Notice"): the first message waits on that acknowledgement, and
- * a different provider asks again.
+ * The Preferences key holding the provider `subject` was told about (design
+ * §10, "Notice"): the first message waits on that acknowledgement, and a
+ * different provider asks again. Kept per customer, since the notice is told
+ * to a person rather than to a device: a second customer on a shared device
+ * is asked before their questions and orders go to the provider (#691).
  */
-export const NOTICE_KEY = 'assistant-notice';
+export function noticeKey(subject: string): string {
+  return `assistant-notice:${subject}`;
+}
 
 /** The waits before each re-read of a status read that could not say (the last is the final try). */
 export const STATUS_RETRY_MS: readonly number[] = [2_000, 10_000, 30_000];
@@ -92,6 +96,7 @@ export class AssistantStore {
 
   private readonly status = signal<AssistantStatus | null>(null);
   private readonly conversationState = signal<ConversationState>(EMPTY_CONVERSATION);
+  /** The provider the current customer acknowledged, or null; reset with every subject. */
   private readonly acknowledged = signal<string | null>(null);
   private readonly navigations = signal(0);
   /** The subject last seen; `undefined` until the first read. */
@@ -130,8 +135,6 @@ export class AssistantStore {
       this.tools.register(tool);
     }
 
-    void this.readNotice();
-
     effect(() => {
       const subject = this.subject();
       untracked(() => this.signedIn(subject));
@@ -144,10 +147,11 @@ export class AssistantStore {
 
   async acknowledgeNotice(): Promise<void> {
     const provider = this.provider();
-    if (provider === null) return;
+    const subject = this.lastSubject;
+    if (provider === null || subject === undefined || subject === null) return;
     this.acknowledged.set(provider);
     try {
-      await Preferences.set({ key: NOTICE_KEY, value: provider });
+      await Preferences.set({ key: noticeKey(subject), value: provider });
     } catch {
       // Unrecorded, the notice is shown again next time, which is the safe side.
     }
@@ -184,8 +188,12 @@ export class AssistantStore {
     this.lastSubject = subject;
     const session = ++this.session;
     this.status.set(null);
+    this.acknowledged.set(null);
     if (previous !== undefined && previous !== null) this.conversation.abandon();
-    if (subject !== null) void this.load(subject, session);
+    if (subject !== null) {
+      void this.readNotice(subject, session);
+      void this.load(subject, session);
+    }
   }
 
   private async load(subject: string, session: number): Promise<void> {
@@ -218,10 +226,13 @@ export class AssistantStore {
     return current() ? this.client.status() : null;
   }
 
-  private async readNotice(): Promise<void> {
+  /** What `subject` acknowledged, unless another session has begun since the read. */
+  private async readNotice(subject: string, session: number): Promise<void> {
     try {
-      const { value } = await Preferences.get({ key: NOTICE_KEY });
-      if (value !== null && this.acknowledged() === null) this.acknowledged.set(value);
+      const { value } = await Preferences.get({ key: noticeKey(subject) });
+      if (value !== null && this.session === session && this.acknowledged() === null) {
+        this.acknowledged.set(value);
+      }
     } catch {
       // Unread, the notice is shown, which is the safe side.
     }
