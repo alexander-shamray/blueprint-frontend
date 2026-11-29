@@ -15,6 +15,19 @@ export interface CurrentUser {
 }
 
 /**
+ * A sign-out that ended this device's session but could not reach the realm to
+ * end its own (#691): the realm's session, in the system browser's cookies,
+ * may stay live until its idle timeout. Thrown only once the device holds
+ * nothing, so it reports a residue rather than a sign-out that failed.
+ */
+export class RealmSessionNotEnded extends Error {
+  constructor() {
+    super('realm-session-not-ended');
+    this.name = 'RealmSessionNotEnded';
+  }
+}
+
+/**
  * One interface, two implementations, one factory (spec §4). Nothing in the
  * application outside a factory asks which platform it is on; this one's is in
  * auth.providers.ts.
