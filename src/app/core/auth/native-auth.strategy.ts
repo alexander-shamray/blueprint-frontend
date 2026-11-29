@@ -889,6 +889,12 @@ interface Flow {
   stage: 'opening' | 'open' | 'redeeming';
 }
 
+/** Whether two access tokens name one subject; a missing or unreadable one names nobody. */
+function sameSubject(one: string | null, other: string | null): boolean {
+  const subject = one === null ? '' : (decodeUser(one)?.subject ?? '');
+  return subject !== '' && subject === (other === null ? '' : decodeUser(other)?.subject);
+}
+
 /**
  * Keycloak's endpoint layout, built from the configured issuer rather than
  * fetched from `.well-known/openid-configuration`. The realm is this
@@ -896,12 +902,6 @@ interface Flow {
  * so a discovery round trip at launch would buy nothing and cost the one
  * request that stands between a stored credential and a restored session.
  */
-/** Whether two access tokens name one subject; a missing or unreadable one names nobody. */
-function sameSubject(one: string | null, other: string | null): boolean {
-  const subject = one === null ? '' : (decodeUser(one)?.subject ?? '');
-  return subject !== '' && subject === (other === null ? '' : decodeUser(other)?.subject);
-}
-
 function endpoint(name: 'auth' | 'token' | 'logout' | 'revoke'): string {
   return `${environment.auth.issuer}/protocol/openid-connect/${name}`;
 }
