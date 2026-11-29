@@ -27,6 +27,8 @@ function mount(
   const signOut = vi.fn(async () => undefined);
   // Writable, so a test can end the session or hand it to somebody else.
   const session = signal(user);
+  // Writable, so a test can hand the device a stored credential.
+  const stored = signal(false);
   const read = vi.fn((): Observable<Address | null> => of(saved));
   const remove = vi.fn((): Observable<void> => of(undefined));
   const save = vi.fn((address: Address): Observable<Address> => of(address));
@@ -52,6 +54,7 @@ function mount(
         provide: AuthService,
         useValue: {
           user: () => session,
+          storedSession: () => stored,
           sessionEndsOnReload,
           signIn,
           signOut,
@@ -66,7 +69,9 @@ function mount(
   beforeCreate?.();
   const fixture: ComponentFixture<AccountPage> = TestBed.createComponent(AccountPage);
   fixture.detectChanges();
-  return { fixture, signIn, signOut, queryParams, session, read, remove, save, choose, chosen };
+  return {
+    fixture, signIn, signOut, queryParams, session, stored, read, remove, save, choose, chosen,
+  };
 }
 
 const demo: CurrentUser = {
@@ -112,6 +117,19 @@ describe('AccountPage', () => {
 
     expect(fixture.componentInstance.username()).toBeNull();
     expect(signIn).toHaveBeenCalledOnce();
+  });
+
+  it('offers to forget a stored session while signed out, through AuthService.signOut() (#694)', () => {
+    const { fixture, signOut, stored } = mount(null, false);
+    const forget = () => fixture.nativeElement.querySelector('[data-testid="forget-session"]');
+    expect(forget()).toBeNull();
+
+    stored.set(true);
+    fixture.detectChanges();
+    findButton(fixture, 'Forget the session saved on this device').click();
+
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(findButton(fixture, 'Sign in')).toBeTruthy();
   });
 
   it('offers a Sign out button, which calls AuthService.signOut() when clicked', () => {
