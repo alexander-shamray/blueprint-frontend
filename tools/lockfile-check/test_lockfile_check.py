@@ -134,7 +134,7 @@ class Refusals(unittest.TestCase):
 
     def test_a_version_that_walks_the_url_to_another_package_is_refused(self):
         # `version` and `resolved` agree, so string equality alone passed it,
-        # and the URL normalises to evil-pkg's tarball on the same registry (#691).
+        # and the URL normalises to evil-pkg's tarball on the same registry.
         version = "1.0.0/../../../evil-pkg/-/evil-pkg-1.0.0"
         found = self.refused(with_entry(
             "node_modules/left-pad", version=version,

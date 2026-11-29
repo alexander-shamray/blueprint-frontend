@@ -117,7 +117,7 @@ def refusals(packages):
             found.append(f"{path}: an alias (`name` {entry['name']!r}), which this check refuses")
         elif not isinstance(entry.get("version"), str) or not SEMVER.fullmatch(entry["version"]):
             # Checked before the URL is built from it: a version carrying `/../`
-            # paired with the same `resolved` would pass the equality below (#691).
+            # paired with the same `resolved` would pass the equality below.
             found.append(f"{path}: `version` {entry.get('version')!r} is not a plain semver")
         elif (unsafe := unsafe_url_part(path, resolved)) is not None:
             found.append(f"{path}: {unsafe}, which could resolve to another package's tarball")
