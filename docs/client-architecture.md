@@ -1463,6 +1463,17 @@ browser was not built: it needs a post-logout redirect URI the realm's
 `mobile-app` client does not register, and it opens a browser over the app to
 sign out. Spec §4.2's sign-out bullet is left as written.
 
+*A logout the realm never received (#691).* An unreachable realm still
+clears the device, for the reason the code's comment gives, but `prompt=login`
+guards only this app's next sign-in, not the realm's other pages in that
+browser, such as the account console. So once the device holds nothing,
+`signOut()` rejects with `RealmSessionNotEnded`, and the account page shows a
+note, under §6's rule for authored text, saying the server's session may
+stay open in the browser until it times out. It is a note rather than a
+banner because nothing failed that a retry would mend: no credential is
+left to send. Queuing the logout for a later retry was not built, since it
+would mean keeping the very credential the sign-out exists to drop.
+
 ### A native renewal that cannot reach the realm keeps the credential and asks again
 
 *The claim.* Spec §4.2: "on a refresh failure, clear both tokens and require

@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '@core/config/environment';
+import { RealmSessionNotEnded } from './auth.service';
 import {
   adaptBrowser,
   CLOSE_EVENT_BOUND_MS,
@@ -936,7 +937,8 @@ describe('NativeAuthStrategy', () => {
     expect(strategy.accessToken()).toBeNull();
     expect(strategy.storedSession()()).toBe(true);
 
-    await strategy.signOut();
+    // Cleared, and the realm it could not reach reported (#691).
+    await expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     expect(strategy.storedSession()()).toBe(false);
   });
@@ -1050,7 +1052,9 @@ describe('NativeAuthStrategy', () => {
     store.set(REFRESH_TOKEN_KEY, 'refresh-1');
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
-    await strategy.signOut();
+    // Rejected only once the device is clear, so the account page can say
+    // the realm's session may still be live (#691).
+    await expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
     // A deliberate choice, not an oversight: the realm session outlives the
     // sign-out until its idle timeout, and nobody holds a token to use in the
@@ -1128,12 +1132,13 @@ describe('NativeAuthStrategy', () => {
           ),
       );
       const renewal = strategy.renewNow();
-      const signOut = strategy.signOut();
+      // Settled, and with the realm it could not reach reported (#691).
+      const signedOut = expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
       await vi.advanceTimersByTimeAsync(60_000);
 
       await expect(renewal).resolves.toBeUndefined();
-      await expect(signOut).resolves.toBeUndefined();
+      await signedOut;
       expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     });
 
@@ -1150,12 +1155,13 @@ describe('NativeAuthStrategy', () => {
           ),
       }));
       const renewal = strategy.renewNow();
-      const signOut = strategy.signOut();
+      // Settled, and with the realm it could not reach reported (#691).
+      const signedOut = expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
       await vi.advanceTimersByTimeAsync(60_000);
 
       await expect(renewal).resolves.toBeUndefined();
-      await expect(signOut).resolves.toBeUndefined();
+      await signedOut;
       expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     });
 

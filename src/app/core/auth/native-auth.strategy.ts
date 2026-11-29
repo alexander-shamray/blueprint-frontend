@@ -4,7 +4,7 @@ import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { environment } from '@core/config/environment';
-import { AuthService, CurrentUser } from './auth.service';
+import { AuthService, CurrentUser, RealmSessionNotEnded } from './auth.service';
 import { decodeUser } from './current-user';
 
 /**
@@ -451,6 +451,7 @@ export class NativeAuthStrategy extends AuthService {
       await this.closeBrowserQuietly();
 
       let stored: string | null = null;
+      let realmUnreached = false;
       try {
         stored = await this.secure.get(REFRESH_TOKEN_KEY);
       } catch {
@@ -492,6 +493,9 @@ export class NativeAuthStrategy extends AuthService {
         // are done with it is available to whoever picks the device up. The
         // realm-side session expires on its own idle timeout, and until then
         // `signIn`'s `prompt=login` keeps it from answering the next sign-in.
+        // It does not keep it from the realm's other pages in that browser,
+        // so the caller hears of it once the device is clear (#691).
+        realmUnreached = ended.outcome === 'unreachable';
         if (ended.outcome === 'refused') {
           await this.post(
             endpoint('revoke'),
@@ -505,6 +509,7 @@ export class NativeAuthStrategy extends AuthService {
       }
 
       await this.abandonSession();
+      if (realmUnreached) throw new RealmSessionNotEnded();
     });
   }
 
