@@ -170,3 +170,18 @@ __pycache__/
 # too often to go through a PR.
 /TODO.md
 
+
+# Signing material, at any depth (#691). Capacitor's Android template leaves
+# its keystore lines commented out and the iOS one has none, so a release
+# keystore or a distribution certificate made under `android/` or `ios/` was
+# one `git add -A` from this public repository. #101 owns the signed build;
+# this only keeps what it will need out of the tree.
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile
+*.cer
+key.properties
+keystore.properties
