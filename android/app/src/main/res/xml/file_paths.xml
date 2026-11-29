@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The roots @capacitor/camera hands a content URI from, and no others (#691).
+  Its legacy flow shoots into getExternalFilesDir(DIRECTORY_PICTURES), so the
+  external root is that folder rather than the whole of external storage. Both
+  flows, and ioncamera-android's edit and capture files, write straight into
+  the cache directory's root, which is why that entry stays at ".".
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="Pictures/" />
     <cache-path name="my_cache_images" path="." />
 </paths>
