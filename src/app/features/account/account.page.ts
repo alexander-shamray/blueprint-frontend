@@ -641,7 +641,8 @@ export class AccountPage {
     // device must not see or check it out (#691). Emptied before the web
     // strategy leaves the page for the realm's logout. Not for the stored
     // session's Forget button, which nobody signed in pressed.
-    if (this.currentUser() !== null) this.cartOwnership.endSession();
+    const ended = this.currentUser() !== null;
+    if (ended) this.cartOwnership.endSession();
 
     // .catch(), matching signIn() — and here it matters even more than
     // symmetry: a swallowed rejection leaves the user believing they are
@@ -657,8 +658,9 @@ export class AccountPage {
         this.realmSessionLiveState.set(true);
         return;
       }
-      // Still signed in, so the basket is still theirs to own.
-      this.cartOwnership.resume();
+      // Still signed in, so the basket is still theirs to own; only where this
+      // sign-out forgot its owner, never for the stored session's Forget button.
+      if (ended) this.cartOwnership.resume();
       const displayed = mapError(failure);
       this.signOutFailure = displayed;
       this.errorState.set(displayed);

@@ -63,9 +63,10 @@ export class CartOwnership {
    * Adopts the basket for whoever is still signed in, for a sign-out that
    * failed after `endSession()` forgot the owner: without it the next basket
    * would be nobody's, and a different customer's sign-in would adopt it.
+   * Changes nothing when nobody is signed in or the owner was never forgotten,
+   * so a kept owner, an expired session's included, is never dropped by it.
    */
   resume(): void {
-    this.owner = null;
     this.signedIn(this.subject());
   }
 
