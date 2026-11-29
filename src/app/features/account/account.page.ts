@@ -11,14 +11,18 @@ import {
   IonSegmentButton, IonTitle, IonToolbar,
 } from '@ionic/angular';
 import { SavedAddressApi } from '@core/api/saved-address.api';
-import { Address } from '@core/api/types';
-import { AuthService } from '@core/auth/auth.service';
+import { Address, PERMISSIONS } from '@core/api/types';
+import { AuthService, RealmSessionNotEnded } from '@core/auth/auth.service';
+import { CartOwnership } from '@core/cart/cart-ownership';
 import { APPEARANCES, Appearance, AppearanceStore } from '@core/theme/appearance.store';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { ADDRESS_FIELDS, AddressField, splitAddressErrors } from '@shared/address/address-errors';
 import { countryOptions } from '@shared/address/countries';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+
+/** The permissions `permissionGuard` can name in a refusal, and the only ones shown. */
+const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
 
 /** Spec §5.6. */
 @Component({
@@ -45,7 +49,11 @@ import { ErrorBannerComponent } from '@shared/error-banner.component';
         <ion-item>
           <ion-label>
             <h2 i18n="@@account.refused">Route refused</h2>
-            <ion-note i18n="@@account.needsPermission">That page needs <code>{{ permission }}</code>, which this account does not hold.</ion-note>
+            @if (deniedKnown()) {
+              <ion-note i18n="@@account.needsPermission">That page needs <code>{{ permission }}</code>, which this account does not hold.</ion-note>
+            } @else {
+              <ion-note i18n="@@account.needsUnknownPermission">That page needs a permission this account does not hold.</ion-note>
+            }
           </ion-label>
         </ion-item>
       }
@@ -171,6 +179,11 @@ import { ErrorBannerComponent } from '@shared/error-banner.component';
 
         <ion-button expand="block" (click)="signOut()" i18n="@@account.signOut">Sign out</ion-button>
       } @else {
+        @if (realmSessionLive()) {
+          <ion-item lines="none" data-testid="realm-session-live">
+            <ion-note i18n="@@account.realmSessionLive">Signed out on this device. The sign-in server could not be reached, so its session may stay open in this device's browser until it times out.</ion-note>
+          </ion-item>
+        }
         <ion-button expand="block" (click)="signIn()" i18n="@@account.signIn">Sign in</ion-button>
         @if (storedSession()) {
           <ion-button expand="block" fill="outline" data-testid="forget-session"
@@ -201,6 +214,7 @@ import { ErrorBannerComponent } from '@shared/error-banner.component';
 })
 export class AccountPage {
   private readonly auth = inject(AuthService);
+  private readonly cartOwnership = inject(CartOwnership);
   private readonly route = inject(ActivatedRoute);
 
   private readonly savedAddressApi = inject(SavedAddressApi);
@@ -282,6 +296,16 @@ export class AccountPage {
   );
 
   /**
+   * Whether `denied` names a permission this client knows. Only those are
+   * shown: anybody can send a `?denied=` link, and its text would otherwise
+   * sit inside this page's own sentence as if the app had said it (#691).
+   */
+  readonly deniedKnown = computed(() => {
+    const permission = this.denied();
+    return KNOWN_PERMISSIONS.some((known) => known === permission);
+  });
+
+  /**
    * `signedInGuard`'s `?signIn=required`, read reactively for the reason
    * `denied` is. Hidden again once a user is signed in, because the sentence
    * is about a session that no longer exists and the query param outlives it.
@@ -309,6 +333,13 @@ export class AccountPage {
    * banner is the one this page must keep.
    */
   private readonly errorState = signal<DisplayError | null>(null);
+  /**
+   * Set when a sign-out cleared the device but not the realm's session, and
+   * shown as a note rather than a banner: nothing failed that a retry would
+   * mend. Cleared by the next sign-in or sign-out.
+   */
+  private readonly realmSessionLiveState = signal(false);
+  readonly realmSessionLive = this.realmSessionLiveState.asReadonly();
   /** The banner `signOut()`'s own failure set; the subject effect keeps only it. */
   private signOutFailure: DisplayError | null = null;
   readonly error = this.errorState.asReadonly();
@@ -356,6 +387,7 @@ export class AccountPage {
         const own = this.signOutFailure;
         this.signOutFailure = null;
         if (current !== null || this.errorState() !== own) this.errorState.set(null);
+        if (current !== null) this.realmSessionLiveState.set(false);
         this.readSavedAddress(current);
       });
     });
@@ -575,6 +607,7 @@ export class AccountPage {
 
   signIn(): void {
     this.errorState.set(null);
+    this.realmSessionLiveState.set(false);
 
     // .catch(), not a bare `void` — and this button matters more than the
     // cart's, because it is the application's primary sign-in affordance.
@@ -602,6 +635,13 @@ export class AccountPage {
     // tried, so every entry point clears it.
     this.errorState.set(null);
     this.signOutFailure = null;
+    this.realmSessionLiveState.set(false);
+
+    // The basket is the customer's who is leaving, and the next person on the
+    // device must not see or check it out (#691). Emptied before the web
+    // strategy leaves the page for the realm's logout. Not for the stored
+    // session's Forget button, which nobody signed in pressed.
+    if (this.currentUser() !== null) this.cartOwnership.endSession();
 
     // .catch(), matching signIn() — and here it matters even more than
     // symmetry: a swallowed rejection leaves the user believing they are
@@ -613,6 +653,10 @@ export class AccountPage {
     // stops a future AuthService implementation from rejecting for a
     // different reason.
     this.auth.signOut().catch((failure: unknown) => {
+      if (failure instanceof RealmSessionNotEnded) {
+        this.realmSessionLiveState.set(true);
+        return;
+      }
       const displayed = mapError(failure);
       this.signOutFailure = displayed;
       this.errorState.set(displayed);
