@@ -27,6 +27,7 @@ function mount(
   const signIn = vi.fn(async () => undefined);
   const signOut = vi.fn(async () => undefined);
   const endSession = vi.fn();
+  const resume = vi.fn();
   // Writable, so a test can end the session or hand it to somebody else.
   const session = signal(user);
   // Writable, so a test can hand the device a stored credential.
@@ -64,7 +65,7 @@ function mount(
         },
       },
       { provide: SavedAddressApi, useValue: { read, remove, save } },
-      { provide: CartOwnership, useValue: { endSession } },
+      { provide: CartOwnership, useValue: { endSession, resume } },
       { provide: AppearanceStore, useValue: { choice: chosen.asReadonly(), choose } },
     ],
   });
@@ -73,8 +74,8 @@ function mount(
   const fixture: ComponentFixture<AccountPage> = TestBed.createComponent(AccountPage);
   fixture.detectChanges();
   return {
-    fixture, signIn, signOut, endSession, queryParams, session, stored, read, remove, save, choose,
-    chosen,
+    fixture, signIn, signOut, endSession, resume, queryParams, session, stored, read, remove, save,
+    choose, chosen,
   };
 }
 
@@ -158,7 +159,7 @@ describe('AccountPage', () => {
     // signOut() is .catch()'d for the same reason signIn() is, and this one
     // matters more than symmetry: a swallowed rejection leaves the user
     // believing they signed out when they did not.
-    const { fixture, signOut } = mount(demo, true);
+    const { fixture, signOut, resume } = mount(demo, true);
     signOut.mockRejectedValueOnce('signOut rejected');
 
     findButton(fixture, 'Sign out').click();
@@ -167,10 +168,12 @@ describe('AccountPage', () => {
 
     expect(fixture.componentInstance.error()).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Something went wrong.');
+    // Still signed in, so the emptied basket is re-adopted rather than left ownerless.
+    expect(resume).toHaveBeenCalledOnce();
   });
 
   it('says the realm session may stay open when sign-out could not reach it, with no banner (#691)', async () => {
-    const { fixture, signOut, session } = mount(demo, false);
+    const { fixture, signOut, session, resume } = mount(demo, false);
     signOut.mockImplementationOnce(async () => {
       session.set(null);
       throw new RealmSessionNotEnded();
@@ -182,6 +185,7 @@ describe('AccountPage', () => {
 
     expect(fixture.componentInstance.error()).toBeNull();
     expect(fixture.componentInstance.realmSessionLive()).toBe(true);
+    expect(resume).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[data-testid="realm-session-live"]')).not.toBeNull();
 
     // The next customer's sign-in is a session the note does not describe.

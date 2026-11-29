@@ -657,6 +657,8 @@ export class AccountPage {
         this.realmSessionLiveState.set(true);
         return;
       }
+      // Still signed in, so the basket is still theirs to own.
+      this.cartOwnership.resume();
       const displayed = mapError(failure);
       this.signOutFailure = displayed;
       this.errorState.set(displayed);

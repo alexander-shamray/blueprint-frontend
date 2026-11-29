@@ -59,6 +59,16 @@ export class CartOwnership {
     void this.persistence.writeOwner(null).catch(() => undefined);
   }
 
+  /**
+   * Adopts the basket for whoever is still signed in, for a sign-out that
+   * failed after `endSession()` forgot the owner: without it the next basket
+   * would be nobody's, and a different customer's sign-in would adopt it.
+   */
+  resume(): void {
+    this.owner = null;
+    this.signedIn(this.subject());
+  }
+
   private signedIn(subject: string | null): void {
     if (subject === null || subject === this.owner) return;
     if (this.owner !== null) this.cart.clear();
