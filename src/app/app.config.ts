@@ -15,6 +15,7 @@ import { routes } from './app.routes';
 import { authInterceptor } from '@core/auth/auth.interceptor';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
 import { provideAuth } from '@core/auth/auth.providers';
+import { CartOwnership } from '@core/cart/cart-ownership';
 import { CartStore } from '@core/cart/cart.store';
 import { AppearanceStore } from '@core/theme/appearance.store';
 import { serviceWorkerEnabled } from '@core/config/service-worker';
@@ -76,7 +77,15 @@ export const appConfig: ApplicationConfig = {
     // up right even though storage does not. That race is closed inside
     // CartStore itself, by refusing to ever persist the array the store was
     // born with (see `CartStore.INITIAL`), not by anything here.
-    provideAppInitializer(() => inject(CartStore).restore()),
+    //
+    // Ownership is judged only once the restore has landed, so a basket it
+    // empties is not refilled by the stored one a moment later (#691).
+    provideAppInitializer(() => {
+      const ownership = inject(CartOwnership);
+      return inject(CartStore)
+        .restore()
+        .then(() => ownership.follow());
+    }),
     // The appearance the user chose, put on the root before the first screen is
     // built. `index.html` has already set it from localStorage on the web; on
     // native this is the first place the stored choice is read (#92).

@@ -1494,6 +1494,30 @@ waited is set aside, the retry rescheduled, and the page opened. And while
 nobody is signed in and a credential is held, `AuthService.storedSession()`
 is true and the account page offers to forget it, through `signOut()`.
 
+### The cart belongs to the customer who adopted it
+
+*The claim.* Spec §3: the cart is "persisted through Capacitor Preferences on
+every change and restored at startup", one entry for the device.
+
+*What is true.* One device-wide entry outlives sign-out and a change of
+customer, and `CartStore.clear()` ran only after an order was placed, so the
+next person on a shared device saw, and could check out, the last customer's
+basket (#691).
+
+*Where it shows.* `CartOwnership` (`core/cart/cart-ownership.ts`) records the
+subject that adopted the basket under `blueprint.cart.owner`. The first
+sign-in adopts a basket begun signed out; a sign-in as anybody else empties
+it; and `AccountPage.signOut()` empties it and forgets the owner through
+`endSession()`, writing storage itself before the web strategy leaves the
+page. A session that ends without a sign-out — a web reload, an expiry —
+keeps the basket, since its customer is the likely next sign-in, and that
+sign-in decides whose it is; until then a signed-out viewer can see it but
+not check it out, which needs a sign-in. An owner storage will not give back
+is taken as somebody else's. The judgement starts only once `restore()` has
+landed, in the same app initializer, so an emptied basket is not refilled from
+storage. Keying a cart per subject was rejected: it keeps every customer's
+basket on the device to serve one. Spec §3's sentence is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
