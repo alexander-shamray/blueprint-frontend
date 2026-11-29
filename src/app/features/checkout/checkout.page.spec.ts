@@ -703,6 +703,8 @@ describe('CheckoutPage', () => {
 
     const replays = controller.match('http://localhost:5000/api/v1/orders');
     expect(replays).toHaveLength(1);
+    // The second sign-in sends nothing, and the replay it would have sent is out.
+    expect(fixture.componentInstance.error()).toBeNull();
     replays[0].flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
   });
