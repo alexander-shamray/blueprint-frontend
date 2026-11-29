@@ -116,6 +116,17 @@ describe('CartOwnership (#691)', () => {
     expect(cart.isEmpty()).toBe(true);
   });
 
+  it('keeps an owner it was not asked to forget when resumed with nobody signed in', async () => {
+    const { cart, ownership, signIn } = setup('s1');
+    await ownership.follow();
+    cart.add(product);
+
+    ownership.resume();
+    signIn('s2');
+
+    expect(cart.isEmpty()).toBe(true);
+  });
+
   it('takes an owner storage would not give back as somebody else', async () => {
     const { cart, ownership, signIn } = setup(UNREAD_OWNER);
     await ownership.follow();

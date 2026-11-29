@@ -139,6 +139,20 @@ describe('AccountPage', () => {
     expect(findButton(fixture, 'Sign in')).toBeTruthy();
   });
 
+  it('leaves the basket owner alone when forgetting a stored session fails', async () => {
+    const { fixture, signOut, resume, stored } = mount(null, false);
+    stored.set(true);
+    fixture.detectChanges();
+    signOut.mockRejectedValueOnce(new Error('keychain'));
+
+    findButton(fixture, 'Forget the session saved on this device').click();
+    await fixture.whenStable();
+
+    // No owner was forgotten, so there is none to restore, and a kept one stays.
+    expect(resume).not.toHaveBeenCalled();
+    expect(findButton(fixture, 'Sign in')).toBeTruthy();
+  });
+
   it('offers a Sign out button, which calls AuthService.signOut() when clicked', () => {
     const { fixture, signOut, endSession } = mount(demo, true);
 
