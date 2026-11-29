@@ -13,6 +13,7 @@ import { ClientToolRegistry } from '@core/assistant/client-tools';
 import { AssistantStatus, OpenConversation } from '@core/assistant/protocol';
 import { AuthService } from '@core/auth/auth.service';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { pathOf } from '@core/log/client-log';
 import { shopCatalogue } from './shop-catalogue';
 import { shopTools } from './shop-tools';
 
@@ -152,10 +153,14 @@ export class AssistantStore {
     }
   }
 
-  /** Sends the customer's message, with the route they are on as its context (design §5.1). */
+  /**
+   * Sends the customer's message, with the route they are on as its context (design §5.1):
+   * its path alone, as the client log keeps it, since a query or fragment a link supplied
+   * would otherwise go on to the provider.
+   */
   async send(text: string): Promise<void> {
     if (!this.available() || this.noticePending()) return;
-    await this.conversation.send(text, { route: this.router.url }, this.locale);
+    await this.conversation.send(text, { route: pathOf(this.router.url) }, this.locale);
   }
 
   cancel(): Promise<void> {

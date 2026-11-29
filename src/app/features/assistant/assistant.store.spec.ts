@@ -172,6 +172,20 @@ describe('AssistantStore', () => {
     });
   });
 
+  it('sends the route without its query or fragment as the turn context', async () => {
+    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    const { store, host } = setup();
+    await settle();
+    await TestBed.inject(Router).navigateByUrl('/tabs/cart?code=abc&state=xyz#frag');
+
+    await store.send('what is in my cart?');
+
+    const turn = host.requests.find((r) => r.url.endsWith('/turns'))?.body as {
+      context: unknown;
+    };
+    expect(turn.context).toEqual({ route: '/tabs/cart' });
+  });
+
   it('lists Publish in the catalogue for a customer who may publish', async () => {
     await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
     const { store, host } = setup({ user: customer('s1', [PERMISSIONS.catalogWrite]) });
