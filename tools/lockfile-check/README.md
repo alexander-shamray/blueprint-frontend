@@ -24,6 +24,7 @@ Every entry under `packages` but the root is refused, and named, when:
 | it carries a `name`, which makes it an alias | an alias installs another package at this path, so the rule above cannot say which tarball is its own; none exists today, and the first one wanted teaches the check which is meant |
 | it has a `resolved` and no non-blank `integrity` | the tarball would be taken unhashed |
 | it has no `resolved` and is not `inBundle: true` | npm would fetch it by name and version with no hash; a bundled package ships inside its parent's tarball, which the parent's `integrity` pins |
+| it is `inBundle: true` and is not nested at `<parent>/node_modules/<name>` under a parent entry that has a non-blank `integrity` or is bundled itself | at the top level, or under a parent the lockfile does not hold or does not hash, no pinned tarball carries it, so the flag would exempt an unpinned fetch (#694, item 7) |
 | it is not an object | nothing above can be read from it |
 
 Exit 0 is a clean lockfile, 1 a refused one, each entry an `::error::` line,
