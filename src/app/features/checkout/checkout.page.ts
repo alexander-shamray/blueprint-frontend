@@ -648,10 +648,13 @@ export class CheckoutPage {
         // in: the banner would tell them otherwise, so it is dropped too
         // (#599). Pressing Place order again is safe, the command id is held,
         // and a spent bound says so rather than leaving nothing (#610); an
-        // open window needs no line, its countdown speaks.
+        // open window needs no line, its countdown speaks. Nor does a send
+        // still out, such as the replay a second 401's sign-in finds sent: its
+        // own reply says what became of the order (#653).
         if (this.replayedAfterSignIn || this.rateLimit.blocked()) {
           if (this.errorState()?.kind === 'signIn') {
-            this.errorState.set(this.rateLimit.blocked() ? null : notSentError());
+            const silent = this.rateLimit.blocked() || this.submitting();
+            this.errorState.set(silent ? null : notSentError());
           }
           return;
         }
