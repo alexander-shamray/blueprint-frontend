@@ -183,11 +183,33 @@ class Refusals(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("no `resolved`", found[0])
 
-    def test_a_bundled_entry_needs_neither(self):
-        self.assertEqual(self.refused(with_entry("node_modules/x", inBundle=True)), [])
+    def test_a_bundled_entry_under_a_pinned_parent_needs_neither(self):
+        self.assertEqual(self.refused(with_entry(
+            "node_modules/left-pad/node_modules/x", inBundle=True)), [])
+
+    def test_a_bundled_entry_under_a_bundled_parent_needs_neither(self):
+        document = with_entry(
+            "node_modules/@scope/pkg/node_modules/bundled/node_modules/deeper", inBundle=True)
+        self.assertEqual(self.refused(document), [])
+
+    def test_a_top_level_bundled_entry_is_refused(self):
+        found = self.refused(with_entry("node_modules/x", inBundle=True))
+        self.assertEqual(len(found), 1)
+        self.assertIn("no pinned parent", found[0])
+
+    def test_a_bundled_entry_whose_parent_is_missing_or_unpinned_is_refused(self):
+        missing = with_entry("node_modules/absent/node_modules/x", inBundle=True)
+        unpinned = with_entry("node_modules/left-pad/node_modules/x", inBundle=True)
+        unpinned["packages"]["node_modules/left-pad"].pop("integrity")
+        for name, document in (("missing", missing), ("unpinned", unpinned)):
+            with self.subTest(parent=name):
+                found = self.refused(document)
+                self.assertTrue(
+                    any("node_modules/x" in line and "no pinned parent" in line
+                        for line in found), found)
 
     def test_inbundle_must_be_true_not_merely_present(self):
-        found = self.refused(with_entry("node_modules/x", inBundle="yes"))
+        found = self.refused(with_entry("node_modules/left-pad/node_modules/x", inBundle="yes"))
         self.assertEqual(len(found), 1)
 
     def test_the_root_entry_is_never_checked(self):
