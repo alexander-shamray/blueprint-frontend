@@ -2372,8 +2372,12 @@ box is the change that would cost those kilobytes back.
 
 **The notice.** Before the first message the sheet names the provider the
 questions go to, and the box stays disabled until the customer acknowledges
-it (design §10). The acknowledgement is kept in Preferences per device, as
-the provider's name, so a different provider asks again.
+it (design §10). The acknowledgement is kept in Preferences per customer,
+under `assistant-notice:<subject>`, as the provider's name, so a different
+provider asks again. It was kept per device until #691: a second customer on
+a shared device was never told before their questions and orders went to the
+provider, and the notice is told to a person, not to a device. Each change of
+subject resets it and reads that customer's own.
 
 **The conversation and the session.** The conversation's id is kept in
 `sessionStorage` for the tab (design §5.5), so a reload redraws it from the

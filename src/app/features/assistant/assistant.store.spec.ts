@@ -14,8 +14,8 @@ import {
   AssistantStore,
   CLIENT,
   CONVERSATION_KEY,
-  NOTICE_KEY,
   STATUS_RETRY_MS,
+  noticeKey,
 } from './assistant.store';
 
 const BASE = '/bff/v1/assistant';
@@ -126,15 +126,33 @@ describe('AssistantStore', () => {
 
     await store.acknowledgeNotice();
     expect(store.noticePending()).toBe(false);
-    expect((await Preferences.get({ key: NOTICE_KEY })).value).toBe('anthropic');
+    expect((await Preferences.get({ key: noticeKey('s1') })).value).toBe('anthropic');
 
     const again = setup();
     await settle();
     expect(again.store.noticePending()).toBe(false);
   });
 
+  it('asks another customer on the same device again, and the first one not', async () => {
+    const { store, user } = setup();
+    await settle();
+    await store.acknowledgeNotice();
+    expect(store.noticePending()).toBe(false);
+
+    user.set(customer('s2'));
+    TestBed.tick();
+    await settle();
+    expect(store.noticePending()).toBe(true);
+    expect((await Preferences.get({ key: noticeKey('s2') })).value).toBeNull();
+
+    user.set(customer('s1'));
+    TestBed.tick();
+    await settle();
+    expect(store.noticePending()).toBe(false);
+  });
+
   it('asks again when the provider is not the one the customer was told about', async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'another' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'another' });
     const { store } = setup();
     await settle();
 
@@ -142,7 +160,7 @@ describe('AssistantStore', () => {
   });
 
   it("opens with the shop's client, locale, catalogue and tools, and sends the route", async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'anthropic' });
     const { store, host } = setup();
     await settle();
     await TestBed.inject(Router).navigateByUrl('/tabs/cart');
@@ -173,7 +191,7 @@ describe('AssistantStore', () => {
   });
 
   it('sends the route without its query, fragment or matrix parameters as the turn context', async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'anthropic' });
     const { store, host } = setup();
     await settle();
     await TestBed.inject(Router).navigateByUrl('/tabs;x=1/cart;code=abc?code=abc&state=xyz#frag');
@@ -187,7 +205,7 @@ describe('AssistantStore', () => {
   });
 
   it('lists Publish in the catalogue for a customer who may publish', async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'anthropic' });
     const { store, host } = setup({ user: customer('s1', [PERMISSIONS.catalogWrite]) });
     await settle();
 
@@ -231,7 +249,7 @@ describe('AssistantStore', () => {
   });
 
   it('drops the conversation and the assistant on sign-out, asking the host nothing', async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'anthropic' });
     const { store, host, user } = setup();
     await settle();
     await store.send('hello');
@@ -323,7 +341,7 @@ describe('AssistantStore', () => {
   });
 
   it('a UI tool opens the route and says so, so the panel can step aside', async () => {
-    await Preferences.set({ key: NOTICE_KEY, value: 'anthropic' });
+    await Preferences.set({ key: noticeKey('s1'), value: 'anthropic' });
     const { store, host } = setup();
     await settle();
     await store.send('show my cart');
