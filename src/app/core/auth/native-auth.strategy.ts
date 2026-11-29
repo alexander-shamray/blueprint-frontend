@@ -234,6 +234,14 @@ export class NativeAuthStrategy extends AuthService {
 
   private renewalTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * Whether secure storage holds a refresh token, as this strategy last read
+   * or wrote it. Signed out with one held, the account page offers to forget
+   * it, since a retry would otherwise restore its owner unasked (#694).
+   */
+  private readonly held = signal(false);
+  private readonly heldView = this.held.asReadonly();
+
   /** Fraction of the token's life at which renewal fires, as on the web (spec §4.1). */
   private static readonly RENEW_AT = 0.75;
 
@@ -274,7 +282,10 @@ export class NativeAuthStrategy extends AuthService {
       });
 
       const stored = await this.secure.get(REFRESH_TOKEN_KEY);
-      if (stored) await this.renewNow();
+      if (stored) {
+        this.held.set(true);
+        await this.renewNow();
+      }
     } catch {
       // Must never reject: `provideAuth()` hands this promise to
       // provideAppInitializer, and a rejected initializer aborts bootstrap —
@@ -293,8 +304,10 @@ export class NativeAuthStrategy extends AuthService {
    * customer's order on it, which under the old timing meant replaying with
    * the same expired token and collecting a second 401.
    *
-   * Resolves without opening the browser when a session other than the one at
-   * the call was adopted while the flow waited its turn (#675).
+   * Resolves without opening the browser when a renewal of the session at the
+   * call, for the same subject, was adopted while the flow waited its turn
+   * (#675). A session a retry restored beneath a sign-in begun signed out is
+   * not one: it may be another person's on a shared device (#694).
    *
    * Rejects when the exchange fails, the user dismisses the browser or a
    * sign-out abandons the flow, so a caller's failure path runs instead of its
@@ -331,16 +344,22 @@ export class NativeAuthStrategy extends AuthService {
         // Abandoned while it waited its turn or its digest (#8). Opening now
         // would put a dead flow's login page over whatever came after it.
         if (this.pending !== flow) return;
-        // A session adopted while this waited its turn — a renewal or a retry
-        // of the stored credential already in flight when Sign in was
-        // pressed — is the sign-in asked for. Opening the login page over it would
+        // A renewal of the session at the call, adopted while this waited its
+        // turn, is the sign-in asked for. Opening the login page over it would
         // fail its caller on a dismissal, or overwrite the token it holds
         // (#675).
         const now = this.token();
-        if (now !== null && now !== tokenAtCall) {
+        if (now !== null && now !== tokenAtCall && sameSubject(now, tokenAtCall)) {
           this.release(flow);
           resolve();
           return;
+        }
+        // Begun signed out, the stored credential a retry redeemed meanwhile is
+        // whoever used the device last, not who pressed Sign in (#694). Set it
+        // aside and ask; the retry resumes if the page is dismissed.
+        if (now !== null && now !== tokenAtCall) {
+          this.endInMemory();
+          this.scheduleRetry();
         }
 
         const params = new URLSearchParams({
@@ -495,6 +514,10 @@ export class NativeAuthStrategy extends AuthService {
 
   user(): Signal<CurrentUser | null> {
     return this.currentUser;
+  }
+
+  storedSession(): Signal<boolean> {
+    return this.heldView;
   }
 
   hasPermission(name: string): boolean {
@@ -697,7 +720,10 @@ export class NativeAuthStrategy extends AuthService {
     // keeping it would break the next renewal. Absent rather than new is not
     // expected from this realm, and overwriting a working credential with
     // nothing would be worse than leaving it, so absent means keep.
-    if (tokens.refresh_token) await this.secure.set(REFRESH_TOKEN_KEY, tokens.refresh_token);
+    if (tokens.refresh_token) {
+      await this.secure.set(REFRESH_TOKEN_KEY, tokens.refresh_token);
+      this.held.set(true);
+    }
 
     this.scheduleRenewal();
   }
@@ -749,6 +775,7 @@ export class NativeAuthStrategy extends AuthService {
 
     try {
       await this.secure.remove(REFRESH_TOKEN_KEY);
+      this.held.set(false);
       return;
     } catch (removeFailure) {
       // Second attempt by a different route: an empty value is what renewal
@@ -759,6 +786,7 @@ export class NativeAuthStrategy extends AuthService {
       } catch {
         throw removeFailure;
       }
+      this.held.set(false);
     }
   }
 
@@ -868,6 +896,12 @@ interface Flow {
  * so a discovery round trip at launch would buy nothing and cost the one
  * request that stands between a stored credential and a restored session.
  */
+/** Whether two access tokens name one subject; a missing or unreadable one names nobody. */
+function sameSubject(one: string | null, other: string | null): boolean {
+  const subject = one === null ? '' : (decodeUser(one)?.subject ?? '');
+  return subject !== '' && subject === (other === null ? '' : decodeUser(other)?.subject);
+}
+
 function endpoint(name: 'auth' | 'token' | 'logout' | 'revoke'): string {
   return `${environment.auth.issuer}/protocol/openid-connect/${name}`;
 }

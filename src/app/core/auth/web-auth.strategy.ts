@@ -100,6 +100,7 @@ export class HybridOAuthStorage implements OAuthStorage {
 @Injectable()
 export class WebAuthStrategy extends AuthService {
   readonly sessionEndsOnReload = true;
+  private static readonly nothingStored = signal(false).asReadonly();
 
   private readonly oauth = inject(OAuthService);
   private readonly token = signal<string | null>(null);
@@ -262,6 +263,11 @@ export class WebAuthStrategy extends AuthService {
 
   user(): Signal<CurrentUser | null> {
     return this.currentUser;
+  }
+
+  /** Always false: the realm issues the web no refresh token, and nothing is stored (spec §5.6). */
+  storedSession(): Signal<boolean> {
+    return WebAuthStrategy.nothingStored;
   }
 
   hasPermission(name: string): boolean {
