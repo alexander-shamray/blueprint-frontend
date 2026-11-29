@@ -48,6 +48,23 @@ def tarball(path, version):
     return f"{REGISTRY}{name}/-/{name.split('/')[-1]}-{version}.tgz"
 
 
+def bundle_parent(path):
+    """The path of the package whose tarball would carry the one at `path`, or None at the top."""
+    nested = re.fullmatch(r"(.+)/node_modules/(?:@[^/]+/)?[^/]+", path)
+    return nested.group(1) if nested else None
+
+
+def pins_its_bundle(entry):
+    """Whether a parent entry is one whose own tarball is held: an `integrity`, or bundled itself.
+
+    The parent's own entry is checked on its own turn, so a parent refused there
+    is still refused; this asks only that there is a tarball to carry the child."""
+    if not isinstance(entry, dict):
+        return False
+    integrity = entry.get("integrity")
+    return entry.get("inBundle") is True or (isinstance(integrity, str) and bool(integrity.strip()))
+
+
 def refusals(packages):
     """Every entry the lockfile would install unpinned or from elsewhere, as `path: reason`."""
     found = []
@@ -64,6 +81,11 @@ def refusals(packages):
             # name and version with no hash to hold it to.
             if entry.get("inBundle") is not True:
                 found.append(f"{path}: no `resolved`, so npm fetches it unpinned")
+                continue
+            parent = bundle_parent(path)
+            if parent is None or not pins_its_bundle(packages.get(parent)):
+                found.append(
+                    f"{path}: `inBundle` with no pinned parent entry whose tarball carries it")
             continue
         if not isinstance(resolved, str) or not resolved.startswith(REGISTRY):
             found.append(f"{path}: `resolved` {resolved!r} is not on {REGISTRY}")
