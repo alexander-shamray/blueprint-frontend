@@ -47,6 +47,12 @@ export abstract class AuthService {
   /** Null when signed out. Callers attach it; nobody stores it. */
   abstract accessToken(): string | null;
   abstract user(): Signal<CurrentUser | null>;
+  /**
+   * Whether this device holds a credential it would restore without a sign-in.
+   * Native only, where a renewal that cannot reach the realm keeps one while
+   * nobody is signed in, and the account page offers to forget it (#694).
+   */
+  abstract storedSession(): Signal<boolean>;
   abstract hasPermission(name: string): boolean;
   /**
    * True on the web, where a reload signs the user out because the realm

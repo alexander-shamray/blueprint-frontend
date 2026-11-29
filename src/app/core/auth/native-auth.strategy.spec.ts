@@ -870,25 +870,75 @@ describe('NativeAuthStrategy', () => {
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-2');
   });
 
-  it('opens no login page over a session a retry adopted after Sign in was pressed (#675)', async () => {
+  it('opens no login page over a renewal of the same subject adopted after Sign in was pressed (#675)', async () => {
+    store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+    fetchMock.mockResolvedValue(tokenResponse('refresh-2'));
+    await strategy.renewNow();
+    const before = strategy.accessToken();
+
+    // The renewal's request is out when the caller of a refused request asks
+    // for a sign-in; the clock has moved, so the rotated token differs.
+    let answer!: (value: unknown) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await vi.advanceTimersByTimeAsync(1_000);
+    const renewal = strategy.renewNow();
+    const flow = strategy.signIn();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    answer(tokenResponse('refresh-3'));
+    await renewal;
+
+    await expect(flow).resolves.toBeUndefined();
+    expect(browser.open).not.toHaveBeenCalled();
+    expect(strategy.accessToken()).not.toBe(before);
+    expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-3');
+    expect(strategy.pendingState()).toBeNull();
+  });
+
+  it('opens the login page over a stored session a retry adopted after a signed-out Sign in (#694)', async () => {
     store.set(REFRESH_TOKEN_KEY, 'refresh-1');
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await strategy.initialize();
+    expect(strategy.storedSession()()).toBe(true);
 
-    // The retry's request is out when the user presses Sign in.
+    // The retry's request is out when somebody presses Sign in.
     let answer!: (value: unknown) => void;
     fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await vi.advanceTimersByTimeAsync(15_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const flow = strategy.signIn();
-    answer(tokenResponse('refresh-2'));
+    let settled = false;
+    void flow.then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    answer(tokenResponse('refresh-2', 'previous'));
+    // The digest settles on a macrotask, so wait as `startSignIn` does.
+    await vi.waitFor(() => expect(browser.open).toHaveBeenCalled());
 
-    await expect(flow).resolves.toBeUndefined();
-    expect(browser.open).not.toHaveBeenCalled();
-    expect(strategy.accessToken()).not.toBeNull();
-    expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-2');
-    expect(strategy.pendingState()).toBeNull();
+    // Whoever used the device last is not who asked: the page opens, and the
+    // session the retry restored is set aside rather than handed to the caller.
+    expect(browser.open).toHaveBeenCalledOnce();
+    expect(settled).toBe(false);
+    expect(strategy.accessToken()).toBeNull();
+    expect(strategy.pendingState()).not.toBeNull();
+
+    browser.finished?.();
+    await expect(flow).rejects.toThrow();
+  });
+
+  it('says whether a credential is stored, and forgets it on sign-out (#694)', async () => {
+    store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(strategy.storedSession()()).toBe(false);
+
+    await strategy.initialize();
+    expect(strategy.accessToken()).toBeNull();
+    expect(strategy.storedSession()()).toBe(true);
+
+    await strategy.signOut();
+    expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
+    expect(strategy.storedSession()()).toBe(false);
   });
 
   it('does not redeem the stored token beneath an interactive sign-in, and retries once it is dismissed', async () => {

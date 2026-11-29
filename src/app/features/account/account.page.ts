@@ -172,6 +172,13 @@ import { ErrorBannerComponent } from '@shared/error-banner.component';
         <ion-button expand="block" (click)="signOut()" i18n="@@account.signOut">Sign out</ion-button>
       } @else {
         <ion-button expand="block" (click)="signIn()" i18n="@@account.signIn">Sign in</ion-button>
+        @if (storedSession()) {
+          <ion-button expand="block" fill="outline" data-testid="forget-session"
+            (click)="signOut()"
+            i18n="@@account.forgetSession">
+            Forget the session saved on this device
+          </ion-button>
+        }
       }
 
       <ion-item lines="none"><ion-label><h3 i18n="@@account.appearance">Appearance</h3></ion-label></ion-item>
@@ -208,6 +215,12 @@ export class AccountPage {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly currentUser = this.auth.user();
+
+  /**
+   * A credential this device would restore unasked once the realm answers, while
+   * nobody is signed in: offered to be forgotten, through the same sign-out (#694).
+   */
+  readonly storedSession = this.auth.storedSession();
 
   /**
    * The signed-in buyer's saved delivery address, shown for them to see,
