@@ -50,6 +50,43 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// A release build refuses what only the emulator sync writes (#694, items 1 and 3).
+// Those files outlive the sync, so an assembleRelease or bundleRelease made after
+// `npm run emulator:android` would ship cleartext, mixed content and a bundle
+// aimed at 10.0.2.2; CI's release-sync step reads only CI's own fresh sync.
+def refuseEmulatorSync = tasks.register('refuseEmulatorSync') {
+    def pluginsManifest = file('../capacitor-cordova-android-plugins/src/main/AndroidManifest.xml')
+    def capacitorConfig = file('src/main/assets/capacitor.config.json')
+    def publicDir = file('src/main/assets/public')
+    doLast {
+        def refused = []
+        if (pluginsManifest.exists() && pluginsManifest.text.contains('usesCleartextTraffic')) {
+            refused << "${pluginsManifest} enables cleartext traffic"
+        }
+        if (capacitorConfig.exists() && capacitorConfig.text.contains('allowMixedContent')) {
+            refused << "${capacitorConfig} allows mixed content"
+        }
+        if (publicDir.exists()) {
+            publicDir.eachFileRecurse(groovy.io.FileType.FILES) { asset ->
+                if (asset.name.endsWith('.map')) {
+                    refused << "${asset} is a source map"
+                } else if (asset.name.endsWith('.js') && asset.text.contains('10.0.2.2')) {
+                    refused << "${asset} points at the emulator host 10.0.2.2"
+                }
+            }
+        }
+        if (refused) {
+            throw new GradleException('A release build refuses the emulator sync:
+  '
+                + refused.join('
+  ')
+                + '
+Run `npm run build && npx cap sync android` before building a release.')
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn refuseEmulatorSync }
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {
