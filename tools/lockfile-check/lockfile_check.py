@@ -11,6 +11,13 @@ from pathlib import Path
 
 REGISTRY = "https://registry.npmjs.org/"
 SUPPORTED_VERSION = 3
+# Semantic versioning's own grammar, which every registry version follows: no
+# `/`, no empty identifier, so nothing a URL could read as a path segment.
+IDENTIFIER = r"[0-9A-Za-z-]+"
+SEMVER = re.compile(
+    rf"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    rf"(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?(?:\+{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
+)
 
 def default_lockfile():
     """The repository root's lockfile, found only when no path was given, so a copy of
@@ -46,6 +53,19 @@ def tarball(path, version):
     """The registry URL npm publishes the package installed at `path` under, at `version`."""
     name = re.split(r"(?:^|/)node_modules/", path)[-1]
     return f"{REGISTRY}{name}/-/{name.split('/')[-1]}-{version}.tgz"
+
+
+def unsafe_url_part(path, resolved):
+    """Why `path` or `resolved` could name another package's tarball once normalised, or None.
+
+    The tarball comparison is string equality, so a `..` or an empty segment the
+    two share would pass it and still resolve, on the registry, somewhere else."""
+    segments = path.split("/") + resolved[len(REGISTRY):].split("/")
+    if any(segment in ("", ".", "..") for segment in segments):
+        return "an empty, `.` or `..` path segment"
+    if any(character in resolved for character in "%\\?#"):
+        return "a `%`, `\\`, `?` or `#` in `resolved`"
+    return None
 
 
 def bundle_parent(path):
@@ -94,6 +114,12 @@ def refusals(packages):
             # is legitimately not this path's; none is admitted until one is
             # wanted and the check is taught which alias is meant.
             found.append(f"{path}: an alias (`name` {entry['name']!r}), which this check refuses")
+        elif not isinstance(entry.get("version"), str) or not SEMVER.fullmatch(entry["version"]):
+            # Checked before the URL is built from it: a version carrying `/../`
+            # paired with the same `resolved` would pass the equality below (#691).
+            found.append(f"{path}: `version` {entry.get('version')!r} is not a plain semver")
+        elif (unsafe := unsafe_url_part(path, resolved)) is not None:
+            found.append(f"{path}: {unsafe}, which could resolve to another package's tarball")
         elif resolved != tarball(path, entry.get("version")):
             # On the registry is not enough: any published package's tarball
             # is, and `npm audit` would still judge it by this path's name.

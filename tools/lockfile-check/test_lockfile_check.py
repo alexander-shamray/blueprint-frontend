@@ -132,6 +132,46 @@ class Refusals(unittest.TestCase):
         found = self.refused(with_entry("node_modules/left-pad", version=None))
         self.assertEqual(len(found), 1)
 
+    def test_a_version_that_walks_the_url_to_another_package_is_refused(self):
+        # `version` and `resolved` agree, so string equality alone passed it,
+        # and the URL normalises to evil-pkg's tarball on the same registry (#691).
+        version = "1.0.0/../../../evil-pkg/-/evil-pkg-1.0.0"
+        found = self.refused(with_entry(
+            "node_modules/left-pad", version=version,
+            resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("not a plain semver", found[0])
+
+    def test_versions_that_are_not_plain_semver_are_refused(self):
+        for version in ("1.0", "01.0.0", "1.0.0-", "1.0.0-a..b", "1.0.0+", "v1.0.0", 1):
+            with self.subTest(version=version):
+                found = self.refused(with_entry(
+                    "node_modules/left-pad", version=version,
+                    resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz"))
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("not a plain semver", found[0])
+
+    def test_semver_with_prerelease_and_build_is_admitted(self):
+        version = "2.0.0-rc.1+build-7"
+        document = with_entry(
+            "node_modules/left-pad", version=version,
+            resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz")
+        self.assertEqual(self.refused(document), [])
+
+    def test_a_dot_segment_or_an_escape_in_the_path_or_url_is_refused(self):
+        for path, resolved in (
+            ("node_modules/../evil", f"{REGISTRY}../evil/-/evil-1.0.0.tgz"),
+            ("node_modules/@scope//pkg", f"{REGISTRY}@scope//pkg/-/pkg-1.0.0.tgz"),
+            ("node_modules/left-pad", f"{REGISTRY}left-pad/-/left-pad-1.0.0.tgz?x=1"),
+            ("node_modules/%2e%2e", f"{REGISTRY}%2e%2e/-/%2e%2e-1.0.0.tgz"),
+        ):
+            with self.subTest(path=path):
+                document = with_entry(path, version="1.0.0", resolved=resolved,
+                                      integrity="sha512-DDDD")
+                found = [line for line in self.refused(document) if line.startswith(path)]
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("another package's tarball", found[0])
+
     def test_a_nested_scoped_package_resolves_to_its_own_tarball(self):
         document = with_entry(
             "node_modules/left-pad/node_modules/@scope/inner", version="0.1.0-rc.1",
