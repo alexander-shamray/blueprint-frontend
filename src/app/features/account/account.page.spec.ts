@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { Appearance, AppearanceStore } from '@core/theme/appearance.store';
 import { Address } from '@core/api/types';
-import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { AuthService, CurrentUser, RealmSessionNotEnded } from '@core/auth/auth.service';
+import { CartOwnership } from '@core/cart/cart-ownership';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { AccountPage } from './account.page';
 
@@ -25,6 +26,7 @@ function mount(
   TestBed.resetTestingModule();
   const signIn = vi.fn(async () => undefined);
   const signOut = vi.fn(async () => undefined);
+  const endSession = vi.fn();
   // Writable, so a test can end the session or hand it to somebody else.
   const session = signal(user);
   // Writable, so a test can hand the device a stored credential.
@@ -62,6 +64,7 @@ function mount(
         },
       },
       { provide: SavedAddressApi, useValue: { read, remove, save } },
+      { provide: CartOwnership, useValue: { endSession } },
       { provide: AppearanceStore, useValue: { choice: chosen.asReadonly(), choose } },
     ],
   });
@@ -70,7 +73,8 @@ function mount(
   const fixture: ComponentFixture<AccountPage> = TestBed.createComponent(AccountPage);
   fixture.detectChanges();
   return {
-    fixture, signIn, signOut, queryParams, session, stored, read, remove, save, choose, chosen,
+    fixture, signIn, signOut, endSession, queryParams, session, stored, read, remove, save, choose,
+    chosen,
   };
 }
 
@@ -120,7 +124,7 @@ describe('AccountPage', () => {
   });
 
   it('offers to forget a stored session while signed out, through AuthService.signOut() (#694)', () => {
-    const { fixture, signOut, stored } = mount(null, false);
+    const { fixture, signOut, endSession, stored } = mount(null, false);
     const forget = () => fixture.nativeElement.querySelector('[data-testid="forget-session"]');
     expect(forget()).toBeNull();
 
@@ -129,11 +133,13 @@ describe('AccountPage', () => {
     findButton(fixture, 'Forget the session saved on this device').click();
 
     expect(signOut).toHaveBeenCalledOnce();
+    // Nobody signed in pressed it, so the basket on screen is nobody's to empty.
+    expect(endSession).not.toHaveBeenCalled();
     expect(findButton(fixture, 'Sign in')).toBeTruthy();
   });
 
   it('offers a Sign out button, which calls AuthService.signOut() when clicked', () => {
-    const { fixture, signOut } = mount(demo, true);
+    const { fixture, signOut, endSession } = mount(demo, true);
 
     // Zero coverage before this test: signOut(), the button and its click
     // binding could all three be deleted and the suite would stay green.
@@ -141,6 +147,11 @@ describe('AccountPage', () => {
     findButton(fixture, 'Sign out').click();
 
     expect(signOut).toHaveBeenCalledOnce();
+    // The leaving customer's basket goes before the web strategy leaves the page (#691).
+    expect(endSession).toHaveBeenCalledOnce();
+    expect(endSession.mock.invocationCallOrder[0]).toBeLessThan(
+      signOut.mock.invocationCallOrder[0],
+    );
   });
 
   it('surfaces a sign-out failure rather than leaving the user unsure whether they signed out', async () => {
@@ -156,6 +167,28 @@ describe('AccountPage', () => {
 
     expect(fixture.componentInstance.error()).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Something went wrong.');
+  });
+
+  it('says the realm session may stay open when sign-out could not reach it, with no banner (#691)', async () => {
+    const { fixture, signOut, session } = mount(demo, false);
+    signOut.mockImplementationOnce(async () => {
+      session.set(null);
+      throw new RealmSessionNotEnded();
+    });
+
+    findButton(fixture, 'Sign out').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.error()).toBeNull();
+    expect(fixture.componentInstance.realmSessionLive()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="realm-session-live"]')).not.toBeNull();
+
+    // The next customer's sign-in is a session the note does not describe.
+    session.set(demo);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.realmSessionLive()).toBe(false);
   });
 
   it('clears the banner when sign-out is attempted, exactly as sign-in does', async () => {
@@ -258,6 +291,17 @@ describe('AccountPage', () => {
     expect(fixture.componentInstance.denied()).toBe('catalog:write');
     expect(fixture.nativeElement.textContent).toContain('Route refused');
     expect(deniedCode(fixture)).toBe('catalog:write');
+  });
+
+  it('names no permission a link supplied that the client does not know', () => {
+    const { fixture } = mount(demo, true, 'call 555-0100 to unlock');
+
+    expect(fixture.nativeElement.textContent).toContain('Route refused');
+    expect(fixture.nativeElement.textContent).toContain(
+      'That page needs a permission this account does not hold.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('555-0100');
+    expect(deniedCode(fixture)).toBeUndefined();
   });
 
   it('follows a later refusal on the same cached instance', async () => {
