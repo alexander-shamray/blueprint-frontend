@@ -2176,7 +2176,11 @@ Lighthouse installability audit are a hand's.
 A `<meta>` Content-Security-Policy in `src/index.html` sets `script-src 'self'`
 with the hashes of the appearance script and of the one the production build's
 critical-CSS inlining writes, `object-src 'none'` and `base-uri 'self'`;
-`src/app/core/config/csp.spec.ts` holds the hashes to the scripts. It comes
+`src/app/core/config/csp.spec.ts` holds the hashes to the source's inline
+script and to a hand-kept copy of the build's; nothing compares that copy with
+a built `index.html`, since the e2e suite runs the development server, where
+the build's script is never written, and a check after the `web` job's build is
+`ci.yml`'s to add. It comes
 before any script, since a meta policy governs only what follows it, which is
 also why Capacitor's Android bridge, injected straight after `<head>`, is not
 refused. `connect-src` is not limited: the gateway, the issuer and the object
