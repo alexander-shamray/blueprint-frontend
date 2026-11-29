@@ -39,6 +39,9 @@ function toCartLine(element: unknown): CartLine | null {
   return line as unknown as CartLine;
 }
 
+/** An owner storage would not give back, which matches no subject. */
+export const UNREAD_OWNER = Symbol('unread cart owner');
+
 /**
  * Capacitor Preferences on every platform, which on the web is localStorage
  * behind the same interface. The cart is not a secret and not a credential —
@@ -48,6 +51,7 @@ function toCartLine(element: unknown): CartLine | null {
 @Injectable({ providedIn: 'root' })
 export class CartPersistence {
   private static readonly KEY = 'blueprint.cart';
+  private static readonly OWNER_KEY = 'blueprint.cart.owner';
 
   async read(): Promise<readonly CartLine[]> {
     let value: string | null;
@@ -80,5 +84,25 @@ export class CartPersistence {
 
   async write(lines: readonly CartLine[]): Promise<void> {
     await Preferences.set({ key: CartPersistence.KEY, value: JSON.stringify(lines) });
+  }
+
+  /**
+   * The subject the stored cart belongs to, null for a basket nobody signed in
+   * has adopted, or `UNREAD_OWNER` when storage refuses the read: `CartOwnership`
+   * takes that as somebody else's, which costs at most a basket the refused
+   * cart read had already emptied.
+   */
+  async readOwner(): Promise<string | null | typeof UNREAD_OWNER> {
+    try {
+      const { value } = await Preferences.get({ key: CartPersistence.OWNER_KEY });
+      return value === null || value === '' ? null : value;
+    } catch {
+      return UNREAD_OWNER;
+    }
+  }
+
+  async writeOwner(subject: string | null): Promise<void> {
+    if (subject === null) await Preferences.remove({ key: CartPersistence.OWNER_KEY });
+    else await Preferences.set({ key: CartPersistence.OWNER_KEY, value: subject });
   }
 }

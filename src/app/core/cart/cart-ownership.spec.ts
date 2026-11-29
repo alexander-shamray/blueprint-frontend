@@ -1,0 +1,112 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProductSummary } from '@core/api/types';
+import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { CartOwnership } from './cart-ownership';
+import { CartPersistence, UNREAD_OWNER } from './cart.persistence';
+import { CartStore } from './cart.store';
+
+const product: ProductSummary = {
+  productId: 'p1',
+  name: 'Thing',
+  thumbnailUrl: null,
+  amount: 10,
+  currency: 'EUR',
+  publishedAt: '2026-09-10T00:00:00Z',
+  quantityAvailable: null,
+};
+
+const customer = (subject: string): CurrentUser => ({
+  username: subject,
+  subject,
+  permissions: [],
+  expiresAt: 0,
+});
+
+function setup(stored: string | null | typeof UNREAD_OWNER = null) {
+  TestBed.resetTestingModule();
+  const user = signal<CurrentUser | null>(null);
+  const write = vi.fn(async () => undefined);
+  const writeOwner = vi.fn(async () => undefined);
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: CartPersistence,
+        useValue: { read: async () => [], write, readOwner: async () => stored, writeOwner },
+      },
+      { provide: AuthService, useValue: { user: () => user } },
+    ],
+  });
+  const cart = TestBed.inject(CartStore);
+  const ownership = TestBed.inject(CartOwnership);
+  const signIn = (subject: string | null) => {
+    user.set(subject === null ? null : customer(subject));
+    TestBed.tick();
+  };
+  return { cart, ownership, signIn, write, writeOwner };
+}
+
+describe('CartOwnership (#691)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  it('lets the first sign-in adopt a basket begun signed out', async () => {
+    const { cart, ownership, signIn, writeOwner } = setup(null);
+    await ownership.follow();
+    cart.add(product);
+
+    signIn('s1');
+
+    expect(cart.count()).toBe(1);
+    expect(writeOwner).toHaveBeenCalledWith('s1');
+  });
+
+  it('keeps the basket for the customer who adopted it, across a session that ended unasked', async () => {
+    const { cart, ownership, signIn } = setup('s1');
+    await ownership.follow();
+    cart.add(product);
+
+    signIn('s1');
+    signIn(null);
+    signIn('s1');
+
+    expect(cart.count()).toBe(1);
+  });
+
+  it('empties a basket another customer adopted when somebody else signs in', async () => {
+    const { cart, ownership, signIn, writeOwner } = setup('s1');
+    await ownership.follow();
+    cart.add(product);
+
+    signIn('s2');
+
+    expect(cart.isEmpty()).toBe(true);
+    expect(writeOwner).toHaveBeenLastCalledWith('s2');
+  });
+
+  it('empties the basket and forgets its owner on a sign-out, writing storage itself', async () => {
+    const { cart, ownership, signIn, write, writeOwner } = setup(null);
+    await ownership.follow();
+    signIn('s1');
+    cart.add(product);
+
+    ownership.endSession();
+    signIn(null);
+    signIn('s2');
+
+    expect(cart.isEmpty()).toBe(true);
+    expect(write).toHaveBeenCalledWith([]);
+    expect(writeOwner).toHaveBeenCalledWith(null);
+    expect(writeOwner).toHaveBeenLastCalledWith('s2');
+  });
+
+  it('takes an owner storage would not give back as somebody else', async () => {
+    const { cart, ownership, signIn } = setup(UNREAD_OWNER);
+    await ownership.follow();
+    cart.add(product);
+
+    signIn('s1');
+
+    expect(cart.isEmpty()).toBe(true);
+  });
+});
