@@ -2137,6 +2137,20 @@ where no worker registers, so nothing in CI exercises an installed worker.
 Installing the build in a browser, going offline and reloading, and a
 Lighthouse installability audit are a hand's.
 
+**The shell admits script from itself and two inline scripts by hash (#691).**
+A `<meta>` Content-Security-Policy in `src/index.html` sets `script-src 'self'`
+with the hashes of the appearance script and of the one the production build's
+critical-CSS inlining writes, `object-src 'none'` and `base-uri 'self'`;
+`src/app/core/config/csp.spec.ts` holds the hashes to the scripts. It comes
+before any script, since a meta policy governs only what follows it, which is
+also why Capacitor's Android bridge, injected straight after `<head>`, is not
+refused. `connect-src` is not limited: the gateway, the issuer and the object
+store differ per environment and `index.html` is one file for all of them.
+`frame-ancestors` needs a response header, and the host that would send it is
+not in this repository; Angular's `security.autoCsp` would replace the hashes,
+and `angular.json` is not this change's to edit. A production build served
+locally and the development server both loaded with no violation reported.
+
 ---
 
 ## 17. Every user-facing string is marked, and the locale has one owner

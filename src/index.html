@@ -2,6 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!--
+      Script only from this origin, and the two inline scripts by hash (#691):
+      the appearance script below, and the one the production build's critical
+      CSS inlining adds to switch its stylesheet on. `src/app/core/config/csp.spec.ts`
+      holds both hashes to the scripts. Early in <head> because a meta policy
+      governs only what follows it: Capacitor's Android bridge, injected straight
+      after <head>, runs before it, and frame-ancestors needs a header.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="script-src 'self' 'sha256-f+lB7VD7uopMF5o253ZEJIL5MGfOwYbpitK5KJwch/A=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
+    />
     <title>BlueprintFrontend</title>
     <base href="/" />
     <!--
