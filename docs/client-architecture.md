@@ -1529,6 +1529,16 @@ landed, in the same app initializer, so an emptied basket is not refilled from
 storage. Keying a cart per subject was rejected: it keeps every customer's
 basket on the device to serve one. Spec §3's sentence is left as written.
 
+*What it costs at checkout.* Spec §5.3 says a sign-out alone changes
+nothing, so a held id is still the retry's. That is no longer so: emptying the
+basket moves `CartStore.version`, `CheckoutHandoff` stops handing out the
+quote, and Place order is disabled, so an id held after a 5xx or a network
+failure is given up with the basket, and History is where the buyer finds
+whether that order landed. Keeping the basket while checkout holds such an id
+was rejected: `core/cart` cannot see a feature's command state, and the basket
+on screen after a sign-out is the exposure this entry closes. A change of
+buyer already minted a new id. Spec §5.3's sentence is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the

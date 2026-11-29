@@ -335,11 +335,16 @@ export class CheckoutPage {
     // find the last one's address filled in under a live Place order, and
     // one tap would send it as an order on their own account. The banner, the
     // field messages and the id go with the address: each was about a request
-    // the previous buyer made. A sign-out alone, or the owner signing back
-    // in, changes nothing: after a 5xx or a network failure the id is held
-    // because the order may have been placed, and a fresh one for the same
-    // buyer is the second order the id exists to prevent. The first run is
-    // the construction's own and does nothing.
+    // the previous buyer made. The owner signing back in changes nothing here:
+    // after a 5xx or a network failure the id is held because the order may
+    // have been placed, and a fresh one for the same buyer is the second order
+    // the id exists to prevent. A sign-out from Account, though, empties the
+    // basket and so the quote (`CartOwnership.endSession()`, #691), which
+    // disables Place order: the held id is given up with the basket, and
+    // History is where that buyer finds whether the order landed
+    // (`docs/client-architecture.md` §12, *The cart belongs to the customer
+    // who adopted it*). The first run is the construction's own and does
+    // nothing.
     const user = this.auth.user();
     let owner = untracked(() => user()?.subject ?? null);
     effect(() => {
