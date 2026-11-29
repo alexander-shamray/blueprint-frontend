@@ -76,12 +76,9 @@ def refuseEmulatorSync = tasks.register('refuseEmulatorSync') {
             }
         }
         if (refused) {
-            throw new GradleException('A release build refuses the emulator sync:
-  '
-                + refused.join('
-  ')
-                + '
-Run `npm run build && npx cap sync android` before building a release.')
+            throw new GradleException('A release build refuses the emulator sync:\n  '
+                + refused.join('\n  ')
+                + '\nRun `npm run build && npx cap sync android` before building a release.')
         }
     }
 }
