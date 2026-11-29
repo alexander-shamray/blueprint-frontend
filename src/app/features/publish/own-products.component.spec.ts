@@ -422,7 +422,29 @@ describe('OwnProductsComponent', () => {
 
     const replays = controller.match(withdrawalOf('a'));
     expect(replays).toHaveLength(1);
+    expect(page().actionError()).toBeNull();
     replays[0].flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    mine().flush({ items: [product('a')], nextCursor: null });
+    await settle();
+  });
+
+  it('says nothing of a late 401 while the withdrawal’s replay is out (#653)', async () => {
+    mine().flush({ items: [product('a')], nextCursor: null });
+    await settle();
+
+    page().withdraw(page().products()[0]);
+    page().withdraw(page().products()[0]);
+    const [first, second] = controller.match(withdrawalOf('a'));
+    first.flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+    const replay = controller.expectOne(withdrawalOf('a'));
+    second.flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+
+    controller.expectNone(withdrawalOf('a'));
+    expect(page().actionError()).toBeNull();
+    replay.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
     mine().flush({ items: [product('a')], nextCursor: null });
     await settle();
@@ -1014,7 +1036,30 @@ describe('OwnProductsComponent', () => {
 
       const replays = controller.match(priceOf('a'));
       expect(replays).toHaveLength(1);
+      expect(page().actionError()).toBeNull();
       replays[0].flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      mine().flush({ items: [product('a')], nextCursor: null });
+      await settle();
+    });
+
+    it('says nothing of a late 401 while the reprice’s replay is out (#653)', async () => {
+      await listed(product('a'));
+
+      page().askToReprice(page().products()[0]);
+      type(9);
+      page().reprice(page().products()[0]);
+      page().reprice(page().products()[0]);
+      const [first, second] = controller.match(priceOf('a'));
+      first.flush(UNAUTH, UNAUTH_INIT);
+      await settle();
+      const replay = controller.expectOne(priceOf('a'));
+      second.flush(UNAUTH, UNAUTH_INIT);
+      await settle();
+
+      controller.expectNone(priceOf('a'));
+      expect(page().actionError()).toBeNull();
+      replay.flush(null, { status: 204, statusText: 'No Content' });
       await settle();
       mine().flush({ items: [product('a')], nextCursor: null });
       await settle();
