@@ -1625,9 +1625,9 @@ installs those too. It sits in `audit` rather than a job of its own because
 would not be until `docs/harness-local.md` *Ship checks* named it.
 The check also names, in `INSTALL_SCRIPTS`, the packages whose install script
 `npm ci` may run, so the first package to bring another turns `audit` red and
-its script is read before the pull request merges, though not before CI's
-other jobs, which install beside `audit` rather than after it, have run it
-(#694, item 5).
+its script is read before the pull request merges, though not before `web`,
+`e2e`, `android`, `ios-config` and `ios-build`, which install beside `audit`
+with no check, have run it (#694, item 5).
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
