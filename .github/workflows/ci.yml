@@ -168,6 +168,9 @@ jobs:
           # so a word, or a day-first date such as 31/12/2026, can sort after today's and never
           # expire.
           shape='^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4} [0-9]{4}-[0-9]{2}-[0-9]{2} [^ ].*$'
+          # A row expires within 90 days, so one added in a pull request cannot silence an
+          # advisory for good while still reading as time-limited (#694, item 10).
+          horizon=$(date -u -d "$today + 90 days" +%F)
           while IFS= read -r line; do
             [ -n "$line" ] || continue
             expiry=$(printf '%s' "$line" | cut -d' ' -f2)
@@ -175,10 +178,23 @@ jobs:
               || [ "$(date -u -d "$expiry" +%F 2>/dev/null)" != "$expiry" ]; then
               echo "::error::ALLOWED row is not '<GHSA id> <real YYYY-MM-DD> <reason>': $line"
               failed=1
+            elif [[ "$expiry" > "$horizon" ]]; then
+              echo "::error::ALLOWED row expires after $horizon, 90 days from today: $line"
+              failed=1
             fi
           done <<< "$ALLOWED"
-          while IFS=$'\t' read -r id title; do
-            [ -n "$id" ] || continue
+          # Each line split by hand: a tab is whitespace to `read`, so an empty id would take
+          # the title's place, and an id that is not a GHSA one fails, never skips (#694).
+          ghsa='^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$'
+          while IFS= read -r advisory; do
+            [ -n "$advisory" ] || continue
+            id=${advisory%%$'\t'*}
+            title=${advisory#*$'\t'}
+            if ! [[ $id =~ $ghsa ]]; then
+              echo "::error::an advisory whose url ends in no GHSA id: $title"
+              failed=1
+              continue
+            fi
             row=$(printf '%s\n' "$ALLOWED" | grep "^$id " || true)
             expiry=$(printf '%s' "$row" | cut -d' ' -f2)
             if [ -n "$expiry" ] && [[ ! "$today" > "$expiry" ]]; then
