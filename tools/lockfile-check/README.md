@@ -33,8 +33,9 @@ Every entry under `packages` but the root is refused, and named, when:
 already trusted to run a script at install is the bump the rest of this check
 and `npm audit` read, and a version pin here would only make every
 Dependabot bump of esbuild fail a check that has nothing new to say. A name
-is added in the pull request that brings its package, where the reviewer
-reads what the script does.
+is added in a pull request before the one that brings its package, since
+the base commit's copy judges that one, and its reviewer reads what the
+script does.
 
 Exit 0 is a clean lockfile, 1 a refused one, each entry an `::error::` line,
 and 2 a lockfile this check cannot read: missing, not JSON, a
@@ -45,7 +46,9 @@ check learns it.
 
 The suite's last class runs the check over this checkout's own lockfile,
 which is the file the gate exists to read. `.github/workflows/ci.yml` runs
-the suite and then the check in the `audit` job, before `npm ci`, and the
-`commits` job runs the checked-out tree's copy of the check over each earlier
-commit's lockfile before installing it; `docs/client-architecture.md` §14 says
-why those two jobs.
+the check in the `audit` job, before `npm ci`, and the `commits` job runs it
+over each earlier commit's lockfile before installing it. On a pull request
+both run the base commit's copy, and the head's suite runs after the
+verdict, so a change to what the check admits lands in a pull request before
+the lockfile that needs it (#694, item 9); `docs/client-architecture.md` §14
+says why those two jobs.

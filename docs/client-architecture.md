@@ -1617,17 +1617,22 @@ registry**: an entry is installed only from its own tarball on
 `https://registry.npmjs.org/`, held to an `integrity` (#449). `npm audit` judges
 a package by its name and version, so a commit that repoints a `resolved` and
 rewrites the `integrity` to match passes it and still runs foreign code on every
-install. The job runs the check's suite first, since a gate that has not been
-seen to refuse proves nothing, and the `commits` job runs the checked-out tree's
-copy over each earlier commit's lockfile before that commit's `npm ci`, since it
-installs those too. It sits in `audit` rather than a job of its own because
-`audit` is among the checks `/ship` step 6's wait requires, which a new job
-would not be until `docs/harness-local.md` *Ship checks* named it.
-The check also names, in `INSTALL_SCRIPTS`, the packages whose install script
-`npm ci` may run, so the first package to bring another turns `audit` red and
-its script is read before the pull request merges, though not before `web`,
-`e2e`, `android`, `ios-config` and `ios-build`, which install beside `audit`
-with no check, have run it (#694, item 5).
+install. The `commits` job runs the check too, over each earlier commit's
+lockfile before that commit's `npm ci`, since it installs those as well. On a
+pull request both judge with the base commit's copy of the check, since a head
+that relaxed the check and its suite beside the entry they should refuse would
+otherwise pass itself (#694, item 9); so a change to what the check admits
+lands in a pull request of its own, before the lockfile that needs it. The
+head's suite runs after the verdict. It sits in `audit` rather than a job of
+its own because `audit` is among the checks `/ship` step 6's wait requires,
+which a new job would not be until `docs/harness-local.md` *Ship checks* named
+it.
+The root `.npmrc` sets `ignore-scripts`, so no install runs a package's
+install script, CI's and a developer's alike (#694, item 5): each package
+that ships one works from the prebuilt binary its platform package carries.
+The check names those packages in `INSTALL_SCRIPTS`, so the first package to
+bring another fails it, and its pull request decides whether it needs an
+`npm rebuild`.
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
