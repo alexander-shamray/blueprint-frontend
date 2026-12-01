@@ -302,6 +302,12 @@ export class CheckoutPage {
    */
   private replayedAfterSignIn = false;
 
+  /**
+   * Orders out and unanswered, since the button stays live: each is its
+   * `stillFor`, false once the page will drop that reply.
+   */
+  private readonly outstanding = new Set<() => boolean>();
+
   /** Bumped each time the effect below starts the form again for a new owner. */
   private subjectChanges = 0;
 
@@ -524,9 +530,11 @@ export class CheckoutPage {
       this.identity.current() === command.commandId &&
       (this.auth.user()()?.subject ?? null) === issuedFor;
 
+    this.outstanding.add(stillFor);
     this.ordering.place(command).subscribe({
       next: (orderId) => {
         this.inFlightState.update((count) => count - 1);
+        this.outstanding.delete(stillFor);
         if (!stillFor()) {
           this.identity.onDropped(command.commandId);
           return;
@@ -541,6 +549,7 @@ export class CheckoutPage {
       },
       error: (failure: HttpErrorResponse) => {
         this.inFlightState.update((count) => count - 1);
+        this.outstanding.delete(stillFor);
         if (!stillFor()) {
           this.identity.onDropped(command.commandId);
           return;
@@ -654,11 +663,13 @@ export class CheckoutPage {
         // (#599). Pressing Place order again is safe, the command id is held,
         // and a spent bound says so rather than leaving nothing (#610); an
         // open window needs no line, its countdown speaks. Nor does a send
-        // still out, such as the replay a second 401's sign-in finds sent: its
-        // own reply says what became of the order (#653).
+        // still out whose reply the page will read, such as the replay a second
+        // 401's sign-in finds sent: it says what became of the order (#653,
+        // #727).
         if (this.replayedAfterSignIn || this.rateLimit.blocked()) {
           if (this.errorState()?.kind === 'signIn') {
-            const silent = this.rateLimit.blocked() || this.submitting();
+            const awaited = [...this.outstanding].some((stillFor) => stillFor());
+            const silent = this.rateLimit.blocked() || awaited;
             this.errorState.set(silent ? null : notSentError());
           }
           return;

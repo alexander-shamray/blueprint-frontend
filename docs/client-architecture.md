@@ -1466,6 +1466,22 @@ whether its reply will be read, and a publish still out keeps the line unsaid
 only while that test passes. This entry supersedes that clause of the entry
 above, which is left as written.
 
+### Only an order checkout will read keeps its line unsaid
+
+*The claim.* *A sign-in that sends nothing says so*, above: the four pages set
+the authored line where the replay is spent and no rate-limit window is open.
+`CheckoutPage` also left it unsaid while any order was unanswered (#653).
+
+*What is true.* As for a publish in the entry above, not every unanswered order
+has a reply the page will read: one sent for another buyer, or under an id since
+replaced, is dropped when it lands. Waiting on it cleared the sign-in banner and
+left the buyer with no line at all (#727).
+
+*Where it shows.* `CheckoutPage` holds each unanswered order's own test of
+whether its reply will be read, and an order still out keeps the line unsaid
+only while that test passes. The button's busy state still counts every
+unanswered order. The sentence the claim cites is left as written.
+
 ### Native sign-out ends the realm session, and a native sign-in always asks
 
 *The claim.* Spec §4.2: "Sign-out revokes the refresh token at Keycloak's
