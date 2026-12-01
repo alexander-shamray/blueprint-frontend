@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authInterceptor } from '@core/auth/auth.interceptor';
 import { AuthService } from '@core/auth/auth.service';
+import { REQUEST_TIMEOUT, REQUEST_TIMEOUT_MS } from '@core/errors/request-timeout.interceptor';
 import { ProductImagesApi } from './product-images.api';
 import { ProductImageUpload } from './types';
 
@@ -62,6 +63,22 @@ describe('ProductImagesApi', () => {
 
     request.flush(null, { status: 200, statusText: 'OK' });
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the upload a bound that grows with the file, inside the signed URL’s life', () => {
+    const boundFor = (bytes: number) => {
+      api.upload(UPLOAD, new Blob([new Uint8Array(bytes)], { type: 'image/png' })).subscribe();
+      const request = controller.expectOne(UPLOAD.uploadUrl);
+      request.flush(null);
+      return request.request.context.get(REQUEST_TIMEOUT);
+    };
+    // Backend `ProductImageKeys.MaxSizeBytes` and `ProductImageUploads.UrlLifetime`.
+    const largest = 5 * 1024 * 1024;
+    const urlLifetimeMs = 5 * 60 * 1000;
+
+    expect(boundFor(1)).toBeGreaterThan(REQUEST_TIMEOUT_MS);
+    expect(boundFor(largest)).toBeGreaterThan(boundFor(1) + REQUEST_TIMEOUT_MS);
+    expect(boundFor(largest)).toBeLessThan(urlLifetimeMs);
   });
 
   it('sends no bearer to the store, which is not the gateway', () => {

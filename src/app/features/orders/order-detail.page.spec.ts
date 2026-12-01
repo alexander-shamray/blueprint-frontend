@@ -9,6 +9,10 @@ import { OrderDetail } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
+import {
+  REQUEST_TIMEOUT_MS,
+  requestTimeoutInterceptor,
+} from '@core/errors/request-timeout.interceptor';
 import { OrderDetailPage, timelineOf } from './order-detail.page';
 
 const GUID_A = '44444444-4444-4444-4444-444444444444';
@@ -57,7 +61,7 @@ function mount(id: string, beforeCreate?: () => void) {
     imports: [OrderDetailPage],
     providers: [
       provideRouter([]),
-      provideHttpClient(withInterceptors([rateLimitInterceptor])),
+      provideHttpClient(withInterceptors([rateLimitInterceptor, requestTimeoutInterceptor])),
       provideHttpClientTesting(),
       {
         provide: AuthService,
@@ -282,6 +286,29 @@ describe('OrderDetailPage', () => {
       .expectOne((r) => r.url.endsWith('/cancel'))
       .flush(null, { status: 204, statusText: 'No Content' });
     controller.expectOne(`${READ}${GUID_A}`).flush(order());
+  });
+
+  it('releases a cancel nobody answers, and shows the retry banner (#697)', async () => {
+    const mounted = await mountWith(order());
+    controller = mounted.controller;
+    const page = mounted.fixture.componentInstance;
+
+    vi.useFakeTimers();
+    page.cancel();
+    const sent = controller.expectOne((r) => r.url.endsWith('/cancel'));
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    vi.useRealTimers();
+    mounted.fixture.detectChanges();
+
+    expect(sent.cancelled).toBe(true);
+    expect(page.error()?.kind).toBe('retry');
+    expect(
+      mounted.fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
+    ).not.toBeNull();
+
+    // Released: the next tap sends.
+    page.cancel();
+    controller.expectOne((r) => r.url.endsWith('/cancel'));
   });
 
   it('maps a 403 to a banner naming orders:cancel', async () => {
