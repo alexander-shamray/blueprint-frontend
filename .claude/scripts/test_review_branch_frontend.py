@@ -118,8 +118,11 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
     def test_the_auto_imported_names_are_not_all_tracked(self):
         # The positive control for the case above: at least one auto-imported
         # name is absent, so a test built on `git ls-files` cannot reach it.
+        # `.npmrc` is tracked once it holds `ignore-scripts`; a shrinkwrap never
+        # sits beside `package-lock.json`.
         tracked_now = tracked_root_files()
-        self.assertIn(".npmrc", [n for n in self.AUTO_IMPORTED if n not in tracked_now])
+        self.assertIn("npm-shrinkwrap.json",
+                      [n for n in self.AUTO_IMPORTED if n not in tracked_now])
 
     def test_the_users_memory_and_output_styles_are_denied(self):
         # Both sit outside the checkout, so no listing of its tree could reach them.
