@@ -93,6 +93,20 @@ describe('CartPersistence', () => {
     expect(stored.value).toBe(JSON.stringify([line('p1')]));
   });
 
+  it('knows the browser entry its own write changes', async () => {
+    await persistence.write([line('p1')]);
+
+    // The name the browser's `storage` event carries, as the plugin chose it.
+    expect(CartPersistence.changesCart(localStorage.key(0))).toBe(true);
+  });
+
+  it('takes a cleared storage as a changed cart, and no other entry', async () => {
+    await persistence.writeOwner('buyer-1');
+
+    expect(CartPersistence.changesCart(localStorage.key(0))).toBe(false);
+    expect(CartPersistence.changesCart(null)).toBe(true);
+  });
+
   it('treats a corrupt entry as an empty cart rather than throwing', async () => {
     // The most consequential line in the file. `CartStore` hydrates from this
     // in its constructor, so a throw here is not a lost cart — it is a root

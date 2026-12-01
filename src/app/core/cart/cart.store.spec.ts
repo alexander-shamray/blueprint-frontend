@@ -250,6 +250,35 @@ describe('CartStore', () => {
     expect(write).toHaveBeenCalledWith([{ ...stored[0], quantity: 7 }]);
   });
 
+  it("reads back another tab's cart, so this tab's next write keeps its lines", async () => {
+    // Two tabs are two stores over one storage; the `storage` event is what
+    // the browser fires in the tab that did not write.
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [CartStore, CartPersistence] });
+    const persistence = TestBed.inject(CartPersistence);
+    const here = TestBed.inject(CartStore);
+    const before = here.version();
+
+    await persistence.write([
+      { productId: 'p1', name: 'Thing', amount: 10, currency: 'EUR', quantity: 1 },
+    ]);
+    window.dispatchEvent(new StorageEvent('storage', { key: localStorage.key(0) }));
+
+    await vi.waitFor(() => expect(here.count()).toBe(1));
+    // A quote standing here was priced for the basket just replaced.
+    expect(here.version()).toBeGreaterThan(before);
+    localStorage.clear();
+  });
+
+  it('leaves the cart alone when another entry changes in another tab', async () => {
+    const before = store.version();
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'somebody.else' }));
+    await Promise.resolve();
+
+    expect(store.version()).toBe(before);
+  });
+
   it('clear empties the cart and persists the emptiness', () => {
     store.add(product('p1'));
     store.clear();

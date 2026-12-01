@@ -1544,6 +1544,13 @@ landed, in the same app initializer, so an emptied basket is not refilled from
 storage. Keying a cart per subject was rejected: it keeps every customer's
 basket on the device to serve one. Spec §3's sentence is left as written.
 
+*Across tabs.* On the web two tabs are two `CartStore`s over that one entry,
+each writing all of its own lines. `CartStore` therefore reads the cart again
+on the browser's `storage` event for it, which also moves
+`CartStore.version`, so a quote standing in that tab is dropped. Two writes
+that cross before either event arrives are still last-writer-wins. The owner
+is not read again: each tab judges sign-ins against the one it holds.
+
 *What it costs at checkout.* Spec §5.3 says a sign-out alone changes
 nothing, so a held id is still the retry's. That is no longer so: emptying the
 basket moves `CartStore.version`, `CheckoutHandoff` stops handing out the
