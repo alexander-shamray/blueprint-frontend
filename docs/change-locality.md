@@ -117,7 +117,7 @@ the change, so the PR body's `| Touch set |` row is the sharper check.
 | **B — shared mechanism** | change the error mapper, the rate-limit window, the auth interceptor, the cart store's persistence, a `shared/` component | one area under `src/app/core/<area>/**` or `src/app/shared/**`, and its specs; the *one* feature spec that proves the wiring; `src/app/core/boundaries.spec.ts` when the import rules themselves moved; the one `client-architecture.md` paragraph that states the rule; under `public/**`, `silent-refresh.html` when the auth mechanism is the area, since it is that mechanism's other half (`WebAuthStrategy.silentRefreshRedirectUri`) | every section that *mentions* the mechanism; two core areas in one PR; the spec; the plan |
 | **C — a rule moved** | a guard must refuse where it admitted; a 409 gains a third meaning; the client may now compute something it could not | code and specs; one new or superseded `client-architecture.md` section; the single spec section that section amends; Class E's set beside it, as `C+E`, when the rule brings a package | every historical paragraph describing the old rule — the new section is the correction and the spec points at it; the plan; `CLAUDE.md` |
 | **D — docs or harness** | a new `/command`, a style pass, a CI job, a native manifest change, this contract | only the documents, `.claude/**`, `.harness/**`, `.github/**`, `.vscode/**`, `android/**`, `ios/**`, `public/**`, `e2e/**` or `tools/**` tree the issue names, `CLAUDE.md`, and the repository's own configuration files at the root — or, when no issue was filed, the paths the touch-set row declares | inventories "while we are here"; application code |
-| **E — dependency graph** | add a package, raise a pin, add a path alias | `package.json` and `package-lock.json` together, always — the pin exact; `angular.json` and `tsconfig.json` when a path alias or a budget moved; the spec's §11 and the plan's *Versions* table, where the version is the decision | the sections that use the package |
+| **E — dependency graph** | add a package, raise a pin, add a path alias | `package.json` and `package-lock.json` together for a change the manifest states — the pin exact; `package-lock.json` alone for a transitive resolution inside every parent's range; `angular.json` and `tsconfig.json` when a path alias or a budget moved; the spec's §11 and the plan's *Versions* table, where the version is the decision | the sections that use the package |
 
 Notes that decide the edge cases:
 
@@ -135,9 +135,12 @@ Notes that decide the edge cases:
 - **`capacitor.config.ts` is native configuration and web configuration at
   once**, which is why it is a repo-wide mutex below. A change to it plus a
   feature change is `A+D`, never Class A with a quiet extra file.
-- **`package.json` and `package-lock.json` move together or not at all.** A
-  lockfile edited without the manifest — or the reverse — is the drift `npm
-  ci` fails on, and it fails in CI rather than locally.
+- **A dependency change the manifest states moves `package.json` and
+  `package-lock.json` together or not at all.** For a package added or a pin
+  moved, one file without the other is the drift `npm ci` fails on, and it
+  fails in CI rather than locally. A transitive resolution that stays inside
+  every parent's range, or inside the override that replaces one, is not such
+  a change: it moves `package-lock.json` alone.
 - **`android/` and `ios/` are committed, not generated here.** CI compiles the
   same manifest a developer edits (`ci.yml`'s `android` job says so in as many
   words), so a regenerated project is a diff somebody has to read, not a
