@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { ProductSummary } from '@core/api/types';
 import { CartPersistence } from './cart.persistence';
 
@@ -114,6 +114,15 @@ export class CartStore {
       }
       void this.persistence.write(lines);
     });
+
+    // Another tab of the web app wrote the cart. Without this read each tab
+    // keeps its own copy and its next write replaces the other's lines. A
+    // native build is one WebView and never hears the event.
+    const follow = (event: StorageEvent) => {
+      if (CartPersistence.changesCart(event.key)) void this.restore();
+    };
+    window.addEventListener('storage', follow);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', follow));
   }
 
   async restore(): Promise<void> {

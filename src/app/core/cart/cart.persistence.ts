@@ -53,6 +53,15 @@ export class CartPersistence {
   private static readonly KEY = 'blueprint.cart';
   private static readonly OWNER_KEY = 'blueprint.cart.owner';
 
+  /**
+   * Whether a browser `storage` event for `key` changed the stored cart. The
+   * name is the one Preferences gives the entry in localStorage, under its
+   * default group; null is a storage cleared whole.
+   */
+  static changesCart(key: string | null): boolean {
+    return key === null || key === `CapacitorStorage.${CartPersistence.KEY}`;
+  }
+
   async read(): Promise<readonly CartLine[]> {
     let value: string | null;
     try {
