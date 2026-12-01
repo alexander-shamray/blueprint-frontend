@@ -1926,11 +1926,11 @@ WebCrypto over it rather than asserting a stand-in digest.)
 **The emulator reaches the host at `10.0.2.2`, not `localhost`.** Inside an
 Android emulator `localhost` is the emulator. `environment.android.ts` carries
 the host alias for the gateway and for Keycloak, and `ng build --configuration
-android` is what selects it — through `npm run emulator:android`, which is that
-build plus the sync the next note is about. Which environment a
-build carries stays a build-time file replacement, as it is for the web: a
-client that sniffed its own host would be deciding its configuration from the
-thing the configuration is supposed to decide.
+emulator` is what selects it — through `npm run emulator:android`, the one
+script that runs that build, and runs it with the sync the next note is about.
+Which environment a build carries stays a build-time file replacement, as it is
+for the web: a client that sniffed its own host would be deciding its
+configuration from the thing the configuration is supposed to decide.
 
 **The emulator's cleartext is two blocks, and it takes two keys.**
 `environment.android.ts` points at `http://10.0.2.2:5000` and
