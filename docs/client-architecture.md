@@ -2533,10 +2533,11 @@ interceptor is listed last in `app.config.ts`, nearest the backend, because the
 interceptors before it see what it ends a request with, and so a command nobody
 answered reaches the client log.
 
-**What it does not bound.** The native auth strategy's requests and
-`AssistantClient.answer()` keep the bounds they already had, the first because
-it does not go through `HttpClient`, the second because it is shorter on
-purpose. `angular-oauth2-oidc`'s discovery and token calls do go through
-`HttpClient`, so they are bounded with the rest. No stalled connection has been
+**What keeps a bound of its own.** The native auth strategy's requests do not
+go through `HttpClient`, so the interceptor does not reach them and they keep
+the bound they had. `AssistantClient.answer()` does go through it, over the
+assistant's `fetch` shape, and its own signal is shorter on purpose, so it ends
+the request first. `angular-oauth2-oidc`'s discovery and token calls go through
+`HttpClient` too, and are bounded with the rest. No stalled connection has been
 produced on a device. The game day's `gateway-paused` scenario causes one in a
 browser; it runs on `workflow_dispatch` only (`e2e/game-day/README.md`).
