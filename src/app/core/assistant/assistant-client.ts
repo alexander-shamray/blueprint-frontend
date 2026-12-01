@@ -553,6 +553,8 @@ export class AssistantConversation {
         // The host answered, so it can be reached again.
         problem: this.state.problem?.code === 'unreachable' ? null : this.state.problem,
       });
+      // A turn the read finds over has no Stop left to try again.
+      if (!view.running) this.dropStopProblem();
       this.settleStream();
       for (const call of view.pendingCalls) this.run(call);
       return;

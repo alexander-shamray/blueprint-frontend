@@ -734,6 +734,22 @@ describe('AssistantConversation', () => {
     expect(conversation.current.problem).toBeNull();
   });
 
+  it('drops a refused cancel once a read after a lost stream finds the turn over', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host
+      .on('POST', /\/cancel$/, () => new Response(null, { status: 502 }))
+      .on('GET', /\/conversations\/c1$/, () =>
+        json({ id: 'c1', items: [], running: false, lastEventId: 0, pendingCalls: [] }),
+      );
+    await conversation.cancel();
+
+    host.stream.lose();
+    await settle();
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
   it('says nothing of a failed cancel once the conversation has been started over', async () => {
     const { host, conversation } = setup();
     await conversation.send('cart?', null, 'en-US');
