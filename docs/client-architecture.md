@@ -1949,11 +1949,14 @@ Capacitor's own declarations call both "not intended for use in production",
 and `capacitor.config.ts` is one committed file for every build with no
 `--config` answer to Angular's `fileReplacements`. So both keys are gated on
 the environment of the process running `cap sync`: `npm run emulator:android`
-builds with the android configuration and syncs with the flag set, and any
+builds with the emulator configuration and syncs with the flag set, and any
 other sync — a developer's, the ci `android` job's — produces a build with
-neither. The ci job asserts both directions, because a release APK that ships
-cleartext would pass every other check in that file, and a gate that only
-tested the off direction would keep passing if a Capacitor major moved a key.
+neither. A flagged sync says so on stderr, and one over any bundle but the
+emulator configuration's is refused, since an inherited `BLUEPRINT_EMULATOR=1`
+would otherwise relax a release build without a word (#694, item 2). The ci
+job asserts both directions, because a release APK that ships cleartext would
+pass every other check in that file, and a gate that only tested the off
+direction would keep passing if a Capacitor major moved a key.
 
 `server.androidScheme: 'http'` looks like a one-key alternative and is not
 one. It clears the second block only: `androidScheme` feeds the local asset

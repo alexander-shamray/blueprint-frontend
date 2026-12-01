@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
@@ -13,7 +15,10 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * variable because `BLUEPRINT_EMULATOR=1 cap sync` is not a line cmd.exe
  * runs, and adding `cross-env` for one boolean is a dependency for nothing.
  * The variable is honoured as well, for a shell or a CI job that would rather
- * say it outright.
+ * say it outright. Either way the sync says so on stderr, and is refused
+ * over any bundle but the `emulator` configuration's: an inherited
+ * `BLUEPRINT_EMULATOR=1` would otherwise relax a release sync without a word
+ * (#694, item 2).
  *
  * The direction of the default is the point: a sync nobody flagged produces a
  * build with none of the relaxations below, so the way to ship cleartext by
@@ -23,6 +28,40 @@ const emulator =
   process.env['BLUEPRINT_EMULATOR'] === '1' ||
   process.env['npm_lifecycle_event'] === 'emulator:android';
 
+/** Where `cap sync` reads the web build from; the config below names it. */
+const webDir = 'dist/blueprint-frontend/browser';
+
+/**
+ * Whether the bundle in `dir` is the `emulator` configuration's: one of its
+ * scripts names the emulator's host alias, which only
+ * `environment.android.ts` carries. A directory that cannot be read holds no
+ * bundle, so it is not one.
+ */
+function holdsEmulatorBundle(dir: string): boolean {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return false;
+  }
+  return names.some(
+    (name) => name.endsWith('.js') && readFileSync(join(dir, name), 'utf8').includes('10.0.2.2'),
+  );
+}
+
+if (emulator) {
+  if (!holdsEmulatorBundle(webDir)) {
+    throw new Error(
+      `An emulator sync over ${webDir}, which does not hold the emulator bundle. ` +
+        'Run `npm run emulator:android`, or unset BLUEPRINT_EMULATOR for a release sync.',
+    );
+  }
+  console.warn(
+    'Emulator sync: server.cleartext and android.allowMixedContent are on. ' +
+      'Run `npm run build && npx cap sync android` before a release build.',
+  );
+}
+
 /**
  * The native shell's whole configuration. `webDir` is the Angular build's
  * browser output, which is what `cap sync` copies into the two native
@@ -31,7 +70,7 @@ const emulator =
 const config: CapacitorConfig = {
   appId: 'dev.ashamray.blueprint',
   appName: 'Blueprint',
-  webDir: 'dist/blueprint-frontend/browser',
+  webDir,
   // Deliberately NOT here: the `blueprint://auth/callback` redirect URI. This
   // file carried it as `plugins.App.launchUrl`, which is not a key anything
   // reads — `@capacitor/app` declares the App plugin's whole configuration as
