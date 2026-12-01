@@ -130,10 +130,10 @@ export class CartStore {
     this.pendingRestore = lines;
     this.state.set(lines);
     // A restore replaces the basket wholesale, so anything priced for what
-    // was in memory a moment ago is priced for a different basket. Bumping
-    // here is belt-and-braces rather than load-bearing — `app.config.ts`
-    // blocks bootstrap on this promise, so no quote can exist yet — but the
-    // version's meaning is "the lines changed", and they did.
+    // was in memory a moment ago is priced for a different basket. The bump
+    // is load-bearing when another tab's write brought this restore: it is
+    // what drops a quote standing in this tab. At startup `app.config.ts`
+    // blocks bootstrap on this promise, so no quote exists yet.
     this.versionState.update((n) => n + 1);
   }
 
