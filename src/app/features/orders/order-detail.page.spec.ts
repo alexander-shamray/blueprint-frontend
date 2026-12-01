@@ -843,4 +843,32 @@ describe('OrderDetailPage', () => {
     controller.expectOne(`${READ}${GUID_A}`).flush(order());
     expect(page.cancelled()).toBe(true);
   });
+
+  it('replays once when two sign-ins are pending at once', async () => {
+    const mounted = await mountWith(order());
+    controller = mounted.controller;
+    const page = mounted.fixture.componentInstance;
+    const finish: (() => void)[] = [];
+    signIn.mockImplementation(() => new Promise<void>((resolve) => finish.push(resolve)));
+    const refuse = () =>
+      controller!
+        .expectOne((r) => r.url.endsWith('/cancel'))
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+
+    page.cancel();
+    refuse();
+    page.cancel();
+    refuse();
+
+    // The first sign-in sends the one replay, which is refused in turn.
+    finish[0]();
+    await mounted.fixture.whenStable();
+    refuse();
+
+    finish[1]();
+    await mounted.fixture.whenStable();
+
+    controller.expectNone((r) => r.url.endsWith('/cancel'));
+    expect(page.error()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
+  });
 });
