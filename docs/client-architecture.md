@@ -2103,6 +2103,12 @@ FileProvider shares `getExternalFilesDir(DIRECTORY_PICTURES)`, where the
 camera's legacy flow shoots, instead of the whole of external storage, and the
 cache root, where both flows and `ioncamera-android` write; neither has run on a
 device since. Signing material is ignored at any depth by the root `.gitignore`.
+Every artifact the Android build resolves, the build's own plugins included,
+is held to a SHA-256 in `android/gradle/verification-metadata.xml` (#694, item
+4), so a build refuses one a repository swapped; the `flatDir` and `libs` jar
+sources, which nothing hashes, are gone (#701). The price is that a Gradle
+dependency bump, Dependabot's included, fails `android` until the file is
+written again, which needs the Android SDK; `docs/testing.md` has the command.
 
 ---
 
