@@ -252,6 +252,35 @@ class Refusals(unittest.TestCase):
         found = self.refused(with_entry("node_modules/left-pad/node_modules/x", inBundle="yes"))
         self.assertEqual(len(found), 1)
 
+    def test_an_install_script_the_check_does_not_name_is_refused(self):
+        found = self.refused(with_entry("node_modules/left-pad", hasInstallScript=True))
+        self.assertEqual(len(found), 1)
+        self.assertIn("install script", found[0])
+
+    def test_an_install_script_is_judged_by_the_name_and_not_the_path(self):
+        nested = "node_modules/left-pad/node_modules/esbuild"
+        named = with_entry(nested, hasInstallScript=True, resolved=(
+            f"{REGISTRY}esbuild/-/esbuild-1.0.0.tgz"), integrity="sha512-CCCC")
+        self.assertEqual(self.refused(named), [])
+        unnamed = with_entry(
+            "node_modules/esbuild/node_modules/left-pad", hasInstallScript=True,
+            resolved=f"{REGISTRY}left-pad/-/left-pad-1.0.0.tgz", integrity="sha512-DDDD")
+        self.assertEqual(len(self.refused(unnamed)), 1)
+
+    def test_a_scoped_name_is_matched_whole(self):
+        found = self.refused(with_entry(
+            "node_modules/@scope/pkg", hasInstallScript=True))
+        self.assertEqual(len(found), 1)
+        self.assertIn("install script", found[0])
+
+    def test_an_install_script_flag_that_is_not_false_counts(self):
+        for value in ("yes", 1):
+            with self.subTest(value=value):
+                found = self.refused(with_entry("node_modules/left-pad", hasInstallScript=value))
+                self.assertEqual(len(found), 1)
+        self.assertEqual(self.refused(
+            with_entry("node_modules/left-pad", hasInstallScript=False)), [])
+
     def test_the_root_entry_is_never_checked(self):
         document = copy.deepcopy(GOOD)
         document["packages"][""]["resolved"] = "https://evil.example/root.tgz"

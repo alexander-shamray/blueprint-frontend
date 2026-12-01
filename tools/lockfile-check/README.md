@@ -26,7 +26,15 @@ Every entry under `packages` but the root is refused, and named, when:
 | it has a `resolved` and no non-blank `integrity` | the tarball would be taken unhashed |
 | it has no `resolved` and is not `inBundle: true` | npm would fetch it by name and version with no hash; a bundled package ships inside its parent's tarball, which the parent's `integrity` pins |
 | it is `inBundle: true` and is not nested at `<parent>/node_modules/<name>` under a parent entry that has a non-blank `integrity` or is bundled itself | at the top level, or under a parent the lockfile does not hold or does not hash, no pinned tarball carries it, so the flag would exempt an unpinned fetch (#694, item 7) |
+| it has a `hasInstallScript` that is not `false`, and its name, scope included, is not in `INSTALL_SCRIPTS` | `npm ci` runs that script on every install, CI's included, unless `ignore-scripts` stops it, and then a package that relies on it may not work; either way the first package to bring one is a review question rather than a bump (#694, item 5) |
 | it is not an object | nothing above can be read from it |
+
+`INSTALL_SCRIPTS` holds names, not versions: a new version of a package
+already trusted to run a script at install is the bump the rest of this check
+and `npm audit` read, and a version pin here would only make every
+Dependabot bump of esbuild fail a check that has nothing new to say. A name
+is added in the pull request that brings its package, where the reviewer
+reads what the script does.
 
 Exit 0 is a clean lockfile, 1 a refused one, each entry an `::error::` line,
 and 2 a lockfile this check cannot read: missing, not JSON, a
