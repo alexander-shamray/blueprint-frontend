@@ -298,6 +298,9 @@ export class PublishPage {
    */
   private replayedAfterSignIn = false;
 
+  /** Publishes out and unanswered; a count, since the button stays live. */
+  private readonly inFlight = signal(0);
+
   /** Bumped each time the effect below starts the form again for a new owner. */
   private subjectChanges = 0;
 
@@ -545,8 +548,10 @@ export class PublishPage {
       this.identity.current() === command.commandId &&
       (this.auth.user()()?.subject ?? null) === issuedFor;
 
+    this.inFlight.update((count) => count + 1);
     this.catalog.publish(command).subscribe({
       next: (productId) => {
+        this.inFlight.update((count) => count - 1);
         if (!stillFor()) {
           this.identity.onDropped(command.commandId);
           return;
@@ -582,6 +587,7 @@ export class PublishPage {
       // never trusts the annotation either way — but it is still a claim
       // this call site cannot back, which is reason enough not to make it.
       error: (failure: unknown) => {
+        this.inFlight.update((count) => count - 1);
         if (!stillFor()) {
           this.identity.onDropped(command.commandId);
           return;
@@ -675,9 +681,11 @@ export class PublishPage {
         }
         // Nothing was sent, a spent bound or a refused publish, and the seller
         // is signed in (#599): the banner says it was not sent (#610), unless
-        // an open window's countdown speaks instead.
+        // an open window's countdown speaks instead, or a publish still out,
+        // whose own reply says what became of it (#653).
         if (this.errorState()?.kind === 'signIn') {
-          this.errorState.set(this.rateLimit.blocked() ? null : notSentError());
+          const silent = this.rateLimit.blocked() || this.inFlight() > 0;
+          this.errorState.set(silent ? null : notSentError());
         }
       },
       (failure: unknown) => this.errorState.set(mapError(failure)),
