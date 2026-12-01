@@ -12,6 +12,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A release is proposed once it has been public a week, a major a month, so a
+    # hijacked one is likelier to be pulled before it is installed (#694, item 6).
+    # A security update is not held back.
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
     commit-message:
       prefix: chore
       include: scope
@@ -40,6 +46,9 @@ updates:
     directory: /android
     schedule:
       interval: weekly
+    # A week, as for npm.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
@@ -53,6 +62,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A week, as for npm.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
