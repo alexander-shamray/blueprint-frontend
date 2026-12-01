@@ -1203,4 +1203,32 @@ describe('CheckoutPage', () => {
       title: 'That was not sent.',
     });
   });
+
+  it('says it was not sent while the only order out is one it will drop (#727)', async () => {
+    const url = 'http://localhost:5000/api/v1/orders';
+    const unauthorized = () =>
+      controller
+        .expectOne(url)
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+
+    fixture.componentInstance.placeOrder();
+    const stranded = controller.expectOne(url);
+    user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue(validAddress);
+
+    fixture.componentInstance.placeOrder();
+    unauthorized();
+    await fixture.whenStable();
+    unauthorized(); // the one replay, refused again
+    await fixture.whenStable();
+
+    controller.expectNone(url);
+    expect(fixture.componentInstance.error()).toMatchObject({ title: 'That was not sent.' });
+    // The order that will be dropped is still out, so the button stays busy.
+    expect(fixture.componentInstance.submitting()).toBe(true);
+    stranded.flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
+    await fixture.whenStable();
+  });
 });
