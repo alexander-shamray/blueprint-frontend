@@ -494,11 +494,16 @@ export class PublishPage {
         // Read when the sign-in resolves, as the publish replay reads its own
         // (#533), and not sent into a window that opened meanwhile, which
         // leaves the replay owed (#584): Try again is disabled for the window.
-        const owed = !this.uploadReplayedAfterSignIn && !this.rateLimit.blocked();
-        if (owed && sameSubject && upload === this.uploads) {
+        if (!sameSubject || upload !== this.uploads) return;
+        if (!this.uploadReplayedAfterSignIn && !this.rateLimit.blocked()) {
           this.uploadReplayedAfterSignIn = true;
           this.upload(file);
+          return;
         }
+        // Nothing was sent and the seller is signed in, so the 401's banner
+        // goes (#599): the image line says it did not upload, and an open
+        // window's countdown shows in the banner's place.
+        if (this.imageErrorState()?.kind === 'signIn') this.imageErrorState.set(null);
       },
       (failure: unknown) => this.imageErrorState.set(mapError(failure)),
     );
