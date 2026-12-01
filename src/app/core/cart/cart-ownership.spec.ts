@@ -219,6 +219,10 @@ describe('CartOwnership across tabs (#724)', () => {
 
     expect(cart.count()).toBe(1);
     expect(stored()).toBe('s2');
+    // Owned by s2 here too, so s2 signing in to this tab keeps it.
+    signIn(null);
+    signIn('s2');
+    expect(cart.count()).toBe(1);
   });
 
   it('keeps the owner it holds when the storage that changed will not be read', async () => {
