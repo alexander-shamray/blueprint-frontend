@@ -154,6 +154,13 @@ function restoreEnv(key: string, original: string | undefined): void {
   process.env[key] = original;
 }
 
+/** The one script a stubbed `webDir` holds. */
+const STUB_SCRIPT = 'main-STUB.js';
+
+/** What it holds: the emulator build's names the host alias, a release build's does not. */
+const EMULATOR_BUNDLE = "gatewayBaseUrl: 'http://10.0.2.2:5000'";
+const RELEASE_BUNDLE = "gatewayBaseUrl: 'https://api.example.invalid'";
+
 /**
  * Loads the real root `capacitor.config.ts` under a chosen sync environment.
  *
@@ -162,12 +169,30 @@ function restoreEnv(key: string, original: string | undefined): void {
  * the module registry reset between loads. `npm_lifecycle_event` is `test`
  * when this suite runs under `npm test`, but a run through some other script
  * name would set something else, so both selectors are pinned explicitly
- * rather than assumed absent.
+ * rather than assumed absent. A flagged sync reads `webDir` (#694, item 2),
+ * so `node:fs` is stubbed with a one-script bundle, or with none for `null`.
  */
-async function loadConfig(env: Record<string, string>): Promise<CapacitorConfig> {
+async function loadConfig(
+  env: Record<string, string>,
+  bundle: string | null = EMULATOR_BUNDLE,
+): Promise<CapacitorConfig> {
   process.env['BLUEPRINT_EMULATOR'] = env['BLUEPRINT_EMULATOR'] ?? '';
   process.env['npm_lifecycle_event'] = env['npm_lifecycle_event'] ?? '';
   vi.resetModules();
+  vi.doMock('node:fs', async (original) => {
+    const fs = await original<typeof import('node:fs')>();
+    return {
+      ...fs,
+      readdirSync: (): string[] => {
+        if (bundle === null) {
+          throw new Error('ENOENT: no such file or directory');
+        }
+        return [STUB_SCRIPT];
+      },
+      readFileSync: (path: string): string =>
+        path.endsWith(STUB_SCRIPT) ? (bundle ?? '') : fs.readFileSync(path, 'utf8'),
+    };
+  });
   return (await import('../../../../capacitor.config')).default;
 }
 
@@ -341,11 +366,14 @@ describe('the WebView origin the realm grants', () => {
 
   beforeEach(() => {
     vi.resetModules();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     restoreEnv('npm_lifecycle_event', lifecycle);
     restoreEnv('BLUEPRINT_EMULATOR', emulator);
+    vi.doUnmock('node:fs');
+    vi.restoreAllMocks();
     vi.resetModules();
   });
 
@@ -394,5 +422,52 @@ describe('the WebView origin the realm grants', () => {
     const config = await loadConfig({});
 
     expect(webViewOrigin(config, 'android')).not.toBe(webViewOrigin(config, 'ios'));
+  });
+});
+
+/**
+ * A flagged sync over a bundle that is not the emulator one is what an
+ * inherited `BLUEPRINT_EMULATOR=1` produces: a release build relaxed without
+ * a word (#694, item 2). The config refuses it and says when it relaxes.
+ */
+describe('an emulator sync and the bundle it copies', () => {
+  const lifecycle = process.env['npm_lifecycle_event'];
+  const emulator = process.env['BLUEPRINT_EMULATOR'];
+
+  afterEach(() => {
+    restoreEnv('npm_lifecycle_event', lifecycle);
+    restoreEnv('BLUEPRINT_EMULATOR', emulator);
+    vi.doUnmock('node:fs');
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('is refused over a release bundle', async () => {
+    await expect(loadConfig({ BLUEPRINT_EMULATOR: '1' }, RELEASE_BUNDLE)).rejects.toThrow(
+      /does not hold the emulator bundle/,
+    );
+  });
+
+  it('is refused where there is no web build', async () => {
+    await expect(loadConfig({ BLUEPRINT_EMULATOR: '1' }, null)).rejects.toThrow(
+      /does not hold the emulator bundle/,
+    );
+  });
+
+  it('says on stderr what it relaxes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await loadConfig({ npm_lifecycle_event: 'emulator:android' });
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('server.cleartext'));
+  });
+
+  it('a release sync reads no bundle and says nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const config = await loadConfig({}, null);
+
+    expect(config.server?.cleartext).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -429,6 +429,8 @@ State this in a PR body rather than letting a green suite imply it:
   `android/app/build.gradle`'s `refuseEmulatorSync`, which `preReleaseBuild`
   depends on, refuses both relaxations and an emulator bundle left by an
   earlier sync (#694). CI builds only `assembleDebug`, so nothing runs it.
+  What the unit suite does see is `capacitor.config.ts` refusing a flagged
+  sync over any bundle but the emulator one, in `webview-origin.spec.ts`.
 - **The iOS project, on a device.** `ios-config` runs `npx cap sync ios`,
   which does not compile Swift; `ios-build` does, as an unsigned simulator
   build on a pinned macOS runner. Neither launches the app, so the project is
