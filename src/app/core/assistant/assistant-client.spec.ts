@@ -677,7 +677,92 @@ describe('AssistantConversation', () => {
       method: 'POST',
       url: `${BASE}/conversations/c1/cancel`,
       body: undefined,
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  const unreached = (): Response => {
+    throw new TypeError('The request reached no host.');
+  };
+
+  for (const [failure, answer] of [
+    ['reaches no host', unreached],
+    ['is refused', () => new Response(null, { status: 502 })],
+  ] as const) {
+    it(`says so, and keeps the turn running, when the cancel ${failure}`, async () => {
+      const { host, conversation } = setup();
+      await conversation.send('cart?', null, 'en-US');
+      host.on('POST', /\/cancel$/, answer);
+
+      await expect(conversation.cancel()).resolves.toBeUndefined();
+
+      expect(conversation.current.problem?.code).toBe('unreachable');
+      expect(conversation.current.running).toBe(true);
+    });
+  }
+
+  it('takes a cancel the host no longer knows as nothing left to stop', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 404 }));
+
+    await conversation.cancel();
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('drops the problem a failed cancel set once a later cancel lands', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host.on('POST', /\/cancel$/, unreached);
+    await conversation.cancel();
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 204 }));
+
+    await conversation.cancel();
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('drops the problem a failed cancel set once the turn ends', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host.on('POST', /\/cancel$/, unreached);
+    await conversation.cancel();
+
+    host.stream.emit('turn_ended', ENDED, 1);
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('says nothing of a failed cancel once the conversation has been started over', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host.on('POST', /\/cancel$/, unreached);
+
+    const cancelled = conversation.cancel();
+    await conversation.startOver();
+    await cancelled;
+
+    expect(conversation.current).toEqual(EMPTY_CONVERSATION);
+  });
+
+  it('reads again when reopened after a cancel that reached no host', async () => {
+    const { host, conversation } = setup();
+    conversation.setVisible(true);
+    await conversation.send('cart?', null, 'en-US');
+    host
+      .on('POST', /\/cancel$/, unreached)
+      .on('GET', /\/conversations\/c1$/, () =>
+        json({ id: 'c1', items: [], running: true, lastEventId: 0, pendingCalls: [] }),
+      );
+    await conversation.cancel();
+
+    conversation.setVisible(false);
+    conversation.setVisible(true);
+    await settle();
+
+    expect(conversation.current.problem).toBeNull();
+    expect(host.stream.url).toBe(`${BASE}/conversations/c1/events?after=0`);
   });
 
   it('starting over forgets the conversation on the host and in the tab', async () => {
