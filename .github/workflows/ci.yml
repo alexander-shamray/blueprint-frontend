@@ -78,7 +78,7 @@ jobs:
           echo "${#shas[@]} commit(s) besides the head"
           # The base commit's lockfile check, as the audit job runs it, copied out before the
           # loop checks older commits out: an earlier commit may predate it, and the head's
-          # copy is the pull request's own to relax (#694, item 9).
+          # copy is the pull request's own to relax.
           check="$RUNNER_TEMP/lockfile_check.py"
           git show "$BASE_SHA:tools/lockfile-check/lockfile_check.py" > "$check"
           installed=""
@@ -122,7 +122,7 @@ jobs:
           python-version: '3.12'
       # Before `npm ci` installs anything; tools/lockfile-check/README.md owns what the check
       # refuses. A pull request is judged by the base commit's copy, so a head that relaxes
-      # the check and its suite still meets the reviewed one (#694, item 9).
+      # the check and its suite still meets the reviewed one.
       - name: Every resolved in package-lock.json is on the registry with an integrity
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -169,7 +169,7 @@ jobs:
           # expire.
           shape='^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4} [0-9]{4}-[0-9]{2}-[0-9]{2} [^ ].*$'
           # A row expires within 90 days, so one added in a pull request cannot silence an
-          # advisory for good while still reading as time-limited (#694, item 10).
+          # advisory for good while still reading as time-limited.
           horizon=$(date -u -d "$today + 90 days" +%F)
           while IFS= read -r line; do
             [ -n "$line" ] || continue
@@ -184,7 +184,7 @@ jobs:
             fi
           done <<< "$ALLOWED"
           # Each line split by hand: a tab is whitespace to `read`, so an empty id would take
-          # the title's place, and an id that is not a GHSA one fails, never skips (#694).
+          # the title's place, and an id that is not a GHSA one fails, never skips.
           ghsa='^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$'
           while IFS= read -r advisory; do
             [ -n "$advisory" ] || continue
