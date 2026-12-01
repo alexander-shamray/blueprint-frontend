@@ -1175,6 +1175,53 @@ describe('PublishPage', () => {
     await fixture.whenStable();
   });
 
+  it('says nothing when a second 401 lands after the replay has gone out (#653)', async () => {
+    const url = 'http://localhost:5000/api/v1/catalog/products';
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+    fixture.componentInstance.publish();
+    fixture.componentInstance.publish();
+    const [first, second] = controller.match(url);
+    first.flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await fixture.whenStable();
+    const replay = controller.expectOne(url);
+
+    second.flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await fixture.whenStable();
+
+    expect(signIn).toHaveBeenCalledTimes(2);
+    controller.expectNone(url);
+    expect(fixture.componentInstance.error()).toBeNull();
+    replay.flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
+    await fixture.whenStable();
+  });
+
+  it('says it was not sent while the only publish out is one it will drop (#653)', async () => {
+    const url = 'http://localhost:5000/api/v1/catalog/products';
+    const unauthorized = () =>
+      controller
+        .expectOne(url)
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+
+    fixture.componentInstance.publish();
+    const stranded = controller.expectOne(url);
+    user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue({ name: 'A lamp', amount: 3, currency: 'EUR' });
+
+    fixture.componentInstance.publish();
+    unauthorized();
+    await fixture.whenStable();
+    unauthorized(); // the one replay, refused again
+    await fixture.whenStable();
+
+    controller.expectNone(url);
+    expect(fixture.componentInstance.error()).toMatchObject({ title: 'That was not sent.' });
+    stranded.flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
+    await fixture.whenStable();
+  });
+
   it('a sign-in that returns into an open window sends no replay and keeps the one replay (#542, #584)', async () => {
     const url = 'http://localhost:5000/api/v1/catalog/products';
     const window = TestBed.inject(RateLimitWindows).forPartition('authenticated');
