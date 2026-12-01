@@ -397,6 +397,25 @@ when the server's lifetime ends, which the script does by hand instead; the
 close on `delivered`, which an order for an out-of-stock product never reaches;
 and anything on iOS, which no host here can run.
 
+## The Gradle verification metadata
+
+`android/gradle/verification-metadata.xml` holds the SHA-256 of every
+artifact the Android build resolves, so any change to a Gradle dependency,
+a Dependabot bump's included, fails the `android` job until the file is
+written again; §15 says why. On a host with the Android SDK, after `npm ci`:
+
+```bash
+npm run build && npx cap sync android
+cd android && ./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease
+```
+
+Gradle hashes only the `aapt2` jar of the platform it runs on, and CI builds
+on Linux, so a new `aapt2` version takes its `-linux`, `-osx` and `-windows`
+jars' hashes by hand, from
+`https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/`.
+Delete each component the bump left unused before committing: the write
+adds and never removes.
+
 ## What no unit test covers
 
 State this in a PR body rather than letting a green suite imply it:
