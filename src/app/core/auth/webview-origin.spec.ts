@@ -161,6 +161,9 @@ const STUB_SCRIPT = 'main-STUB.js';
 const EMULATOR_BUNDLE = "gatewayBaseUrl: 'http://10.0.2.2:5000'";
 const RELEASE_BUNDLE = "gatewayBaseUrl: 'https://api.example.invalid'";
 
+/** The directories the stubbed `readdirSync` was asked to list, since the last load. */
+let bundleReads: string[] = [];
+
 /**
  * Loads the real root `capacitor.config.ts` under a chosen sync environment.
  *
@@ -179,11 +182,13 @@ async function loadConfig(
   process.env['BLUEPRINT_EMULATOR'] = env['BLUEPRINT_EMULATOR'] ?? '';
   process.env['npm_lifecycle_event'] = env['npm_lifecycle_event'] ?? '';
   vi.resetModules();
+  bundleReads = [];
   vi.doMock('node:fs', async (original) => {
     const fs = await original<typeof import('node:fs')>();
     return {
       ...fs,
-      readdirSync: (): string[] => {
+      readdirSync: (dir: string): string[] => {
+        bundleReads.push(dir);
         if (bundle === null) {
           throw new Error('ENOENT: no such file or directory');
         }
@@ -468,6 +473,7 @@ describe('an emulator sync and the bundle it copies', () => {
     const config = await loadConfig({}, null);
 
     expect(config.server?.cleartext).toBeUndefined();
+    expect(bundleReads).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
   });
 });
