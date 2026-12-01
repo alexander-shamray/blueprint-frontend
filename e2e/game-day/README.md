@@ -74,6 +74,7 @@ half-way included.
 | Scenario | Cause | The app is to | Way back |
 |---|---|---|---|
 | `gateway-down` | `stop gateway`, then reload the product list | show the `retry` banner: no response is status 0 | *Try again* loads the list |
+| `gateway-paused` | `pause gateway`, then reload | show the `retry` banner once its own request timeout ends a read nobody answers, rather than hang | *Try again* loads the list |
 | `catalog-down` | `stop catalog-api`, then reload | show a banner for the gateway's 5xx: `unavailable` for a 503, `retry` for any other | *Try again* loads the list |
 | `catalog-slow` | `pause catalog-api`, then reload | show the `retry` banner for the gateway's 504 at its route deadline, rather than hang | *Try again* loads the list |
 | `keycloak-down` | `stop keycloak`, then open the Account tab and press *Sign in* | stay in the app and show an error banner, rather than a button that does nothing | *Sign in* reaches Keycloak |
