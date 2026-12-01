@@ -62,6 +62,11 @@ export class CartPersistence {
     return key === null || key === `CapacitorStorage.${CartPersistence.KEY}`;
   }
 
+  /** As `changesCart`, for the entry naming the cart's owner. */
+  static changesOwner(key: string | null): boolean {
+    return key === null || key === `CapacitorStorage.${CartPersistence.OWNER_KEY}`;
+  }
+
   async read(): Promise<readonly CartLine[]> {
     let value: string | null;
     try {

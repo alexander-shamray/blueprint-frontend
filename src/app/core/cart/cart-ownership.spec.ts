@@ -137,3 +137,108 @@ describe('CartOwnership (#691)', () => {
     expect(cart.isEmpty()).toBe(true);
   });
 });
+
+describe('CartOwnership across tabs (#724)', () => {
+  // The real persistence over localStorage, so the entry name the listener
+  // matches is the one Preferences really writes.
+  const OWNER_ENTRY = 'CapacitorStorage.blueprint.cart.owner';
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+  });
+
+  async function tab() {
+    const user = signal<CurrentUser | null>(null);
+    TestBed.configureTestingModule({
+      providers: [{ provide: AuthService, useValue: { user: () => user } }],
+    });
+    const cart = TestBed.inject(CartStore);
+    const persistence = TestBed.inject(CartPersistence);
+    const ownership = TestBed.inject(CartOwnership);
+    await ownership.follow();
+    const readOwner = vi.spyOn(persistence, 'readOwner');
+    const signIn = (subject: string | null) => {
+      user.set(subject === null ? null : customer(subject));
+      TestBed.tick();
+    };
+    /** Another tab changed the owner entry; the browser tells this one. */
+    const otherTabStores = async (owner: string | null, key: string | null = OWNER_ENTRY) => {
+      await persistence.writeOwner(owner);
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const stored = () => localStorage.getItem(OWNER_ENTRY);
+    return { cart, signIn, otherTabStores, stored, readOwner };
+  }
+
+  it("writes the owner back when another tab's sign-out removed it", async () => {
+    const { cart, signIn, otherTabStores, stored } = await tab();
+    signIn('s1');
+    await vi.waitFor(() => expect(stored()).toBe('s1'));
+
+    await otherTabStores(null);
+
+    await vi.waitFor(() => expect(stored()).toBe('s1'));
+    cart.add(product);
+    signIn(null);
+    signIn('s2');
+    expect(cart.isEmpty()).toBe(true);
+  });
+
+  it('writes the owner back when another tab cleared storage whole', async () => {
+    const { signIn, otherTabStores, stored } = await tab();
+    signIn('s1');
+    await vi.waitFor(() => expect(stored()).toBe('s1'));
+
+    await otherTabStores(null, null);
+
+    await vi.waitFor(() => expect(stored()).toBe('s1'));
+  });
+
+  it('forgets the owner another tab removed while nobody is signed in here', async () => {
+    const { cart, signIn, otherTabStores, stored } = await tab();
+    signIn('s1');
+    signIn(null);
+
+    await otherTabStores(null);
+    expect(stored()).toBeNull();
+
+    // A basket begun signed out now, so the next sign-in adopts it.
+    cart.add(product);
+    signIn('s2');
+    expect(cart.count()).toBe(1);
+  });
+
+  it("takes another customer's adoption without emptying their basket", async () => {
+    const { cart, signIn, otherTabStores, stored } = await tab();
+    signIn('s1');
+    cart.add(product);
+
+    await otherTabStores('s2');
+
+    expect(cart.count()).toBe(1);
+    expect(stored()).toBe('s2');
+  });
+
+  it('keeps the owner it holds when the storage that changed will not be read', async () => {
+    const { cart, signIn, otherTabStores, readOwner } = await tab();
+    signIn('s1');
+    cart.add(product);
+    readOwner.mockResolvedValueOnce(UNREAD_OWNER);
+
+    await otherTabStores('s1');
+    signIn(null);
+    signIn('s1');
+
+    expect(cart.count()).toBe(1);
+  });
+
+  it('leaves the owner alone when another entry changes', async () => {
+    const { otherTabStores, readOwner } = await tab();
+
+    await otherTabStores(null, 'somebody.else');
+
+    expect(readOwner).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,12 @@
-import { Injectable, Injector, computed, effect, inject, untracked } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  Injector,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { AuthService } from '@core/auth/auth.service';
 import { CartPersistence, UNREAD_OWNER } from './cart.persistence';
 import { CartStore } from './cart.store';
@@ -25,6 +33,7 @@ export class CartOwnership {
   private readonly persistence = inject(CartPersistence);
   private readonly auth = inject(AuthService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly subject = computed(() => this.auth.user()()?.subject ?? null);
   private owner: string | null | typeof UNREAD_OWNER = null;
   private following = false;
@@ -45,6 +54,15 @@ export class CartOwnership {
       },
       { injector: this.injector },
     );
+
+    // Another tab of the web app wrote the owner. Listened for on the owner's
+    // own entry, not the cart's: a sign-out writes the two separately, and an
+    // already empty cart raises no event at all. A native build never hears it.
+    const reread = (event: StorageEvent) => {
+      if (CartPersistence.changesOwner(event.key)) void this.readOwnerAgain();
+    };
+    window.addEventListener('storage', reread);
+    this.destroyRef.onDestroy(() => window.removeEventListener('storage', reread));
   }
 
   /**
@@ -68,6 +86,21 @@ export class CartOwnership {
    */
   resume(): void {
     this.signedIn(this.subject());
+  }
+
+  /**
+   * Takes the stored owner as this tab's own (#724). Where another tab's
+   * sign-out removed it, a customer still signed in here adopts the basket
+   * again, or the lines this tab stores next would be nobody's and the next
+   * sign-in by anybody would take them. Never empties the basket: a different
+   * owner is another tab's adoption, and two tabs judging each other's would
+   * empty it by turns. An owner storage will not give back changes nothing.
+   */
+  private async readOwnerAgain(): Promise<void> {
+    const stored = await this.persistence.readOwner();
+    if (stored === UNREAD_OWNER) return;
+    this.owner = stored;
+    if (stored === null) this.signedIn(this.subject());
   }
 
   private signedIn(subject: string | null): void {
