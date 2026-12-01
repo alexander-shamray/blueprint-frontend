@@ -765,6 +765,21 @@ describe('AssistantConversation', () => {
     expect(host.stream.url).toBe(`${BASE}/conversations/c1/events?after=0`);
   });
 
+  it('skips an event whose data is not JSON and reads the one after it', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    const emitRaw = (data: string, id: number) => {
+      for (const listener of host.stream.listeners.get('text') ?? []) {
+        listener(new MessageEvent('text', { data, lastEventId: String(id) }));
+      }
+    };
+
+    expect(() => emitRaw('{ not json', 1)).not.toThrow();
+    emitRaw(JSON.stringify({ delta: 'Two items.' }), 2);
+
+    expect(conversation.current.items.at(-1)).toEqual({ kind: 'reply', text: 'Two items.' });
+  });
+
   it('starting over forgets the conversation on the host and in the tab', async () => {
     const ids = memoryIds();
     const { host, conversation } = setup(ids);
