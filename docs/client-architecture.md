@@ -1634,8 +1634,10 @@ The root `.npmrc` sets `ignore-scripts`, so no install runs a package's
 install script, CI's and a developer's alike (#694, item 5): each package
 that ships one works from the prebuilt binary its platform package carries.
 The check names those packages in `INSTALL_SCRIPTS`, so the first package to
-bring another fails it, and its pull request decides whether it needs an
-`npm rebuild`.
+bring another fails it, and its pull request decides whether the package
+works without its script or needs `npm rebuild <package>
+--ignore-scripts=false`, since a bare `npm rebuild` honours the same setting
+and runs nothing.
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
