@@ -14,6 +14,7 @@ import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
 import { routes } from './app.routes';
 import { authInterceptor } from '@core/auth/auth.interceptor';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
+import { requestTimeoutInterceptor } from '@core/errors/request-timeout.interceptor';
 import { provideAuth } from '@core/auth/auth.providers';
 import { CartOwnership } from '@core/cart/cart-ownership';
 import { CartStore } from '@core/cart/cart.store';
@@ -44,14 +45,22 @@ export const appConfig: ApplicationConfig = {
     // a page-local workaround.
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideRouter(routes),
-    // Order between these three does not matter, and that is deliberate rather
-    // than lucky: `rateLimitInterceptor` picks its bucket from the route and
-    // the method, which is how the gateway picks its limiter policy, so it
+    // Order between the first three does not matter, and that is deliberate
+    // rather than lucky: `rateLimitInterceptor` picks its bucket from the route
+    // and the method, which is how the gateway picks its limiter policy, so it
     // reads nothing off the request that `authInterceptor` has to have
     // written first. `clientLogInterceptor` reads the URL, the method and the
     // body's `commandId`, and none of those is written by the other two.
+    // `requestTimeoutInterceptor` is listed last, nearest the backend, so the
+    // others see the error it ends a request with, and a command nobody
+    // answered is logged (`docs/client-architecture.md` §20).
     provideHttpClient(
-      withInterceptors([authInterceptor, rateLimitInterceptor, clientLogInterceptor]),
+      withInterceptors([
+        authInterceptor,
+        rateLimitInterceptor,
+        clientLogInterceptor,
+        requestTimeoutInterceptor,
+      ]),
     ),
     provideAuth(),
     provideClientLog(),

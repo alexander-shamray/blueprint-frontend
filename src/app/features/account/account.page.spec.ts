@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
@@ -10,6 +11,10 @@ import { Address } from '@core/api/types';
 import { AuthService, CurrentUser, RealmSessionNotEnded } from '@core/auth/auth.service';
 import { CartOwnership } from '@core/cart/cart-ownership';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import {
+  REQUEST_TIMEOUT_MS,
+  requestTimeoutInterceptor,
+} from '@core/errors/request-timeout.interceptor';
 import { AccountPage } from './account.page';
 
 const savedHome: Address = {
@@ -1065,5 +1070,46 @@ describe('AccountPage inside an open authenticated rate-limit window (#572)', ()
     expect(fixture.nativeElement.querySelector('app-error-banner').textContent).toContain(
       'Too many requests',
     );
+  });
+});
+
+describe('a save nobody answers (#697)', () => {
+  const url = 'http://localhost:5000/bff/v1/saved-address';
+
+  it('is ended by the request timeout, which releases Save and shows the retry banner', async () => {
+    // The real API over the real interceptor, in place of `mount`'s fake.
+    const { fixture } = mount(demo, true, undefined, null, () =>
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([requestTimeoutInterceptor])),
+          provideHttpClientTesting(),
+          { provide: SavedAddressApi, useClass: SavedAddressApi },
+        ],
+      }),
+    );
+    const controller = TestBed.inject(HttpTestingController);
+    const page = fixture.componentInstance;
+    controller.expectOne(url).flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    page.editAddress();
+    page.addressForm.setValue({
+      line1: '1 Example Street', line2: '', city: 'Doha', postalCode: '00000', country: 'QA',
+    });
+    vi.useFakeTimers();
+    page.saveAddress();
+    const sent = controller.expectOne((r) => r.method === 'PUT' && r.url === url);
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    vi.useRealTimers();
+    fixture.detectChanges();
+
+    expect(sent.cancelled).toBe(true);
+    expect(page.savingAddress()).toBe(false);
+    expect(page.editingAddress()).toBe(true);
+    expect(page.error()?.kind).toBe('retry');
+    expect(
+      fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
+    ).not.toBeNull();
+    controller.verify();
   });
 });
