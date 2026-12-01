@@ -352,9 +352,9 @@ export class AccountPage {
    *
    * Both branches are live as of plan Task 19: `sessionEndsOnReload` is
    * `true` in `WebAuthStrategy` and `false` in `NativeAuthStrategy`, whose
-   * refresh token really does sit in the Keychain or
-   * EncryptedSharedPreferences and really is replaced on every renewal
-   * (the realm's `revokeRefreshToken: true`, `refreshTokenMaxReuse: 0`).
+   * refresh token really does sit in secure storage (the Keychain, or on
+   * Android a value encrypted under an `AndroidKeyStore` key) and really is
+   * replaced on every renewal (the realm's `revokeRefreshToken: true`, `refreshTokenMaxReuse: 0`).
    * Which sentence a user sees is decided by the factory in
    * auth.providers.ts and by nothing on this page, which is spec §4's
    * one-interface-two-implementations doing its job.

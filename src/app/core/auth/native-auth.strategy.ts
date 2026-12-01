@@ -177,10 +177,11 @@ type PostResult =
  * with the rest of the device rather than sealed inside one app.
  *
  * The access token lives in memory, as it does on the web. The refresh token
- * lives in secure storage — the Keychain on iOS, EncryptedSharedPreferences
- * on Android — and NOT in Capacitor Preferences, where the cart lives: the
- * cart is a list of product ids, and this is a credential that mints access
- * tokens. Because it is stored, a relaunch restores the session, which is why
+ * lives in secure storage — the Keychain on iOS; on Android, a
+ * `SharedPreferences` file of the plugin's own, each value encrypted under a
+ * key held in `AndroidKeyStore` — and NOT in Capacitor Preferences, where the
+ * cart lives: the cart is a list of product ids, and this is a credential that
+ * mints access tokens. Because it is stored, a relaunch restores the session, which is why
  * `sessionEndsOnReload` is false here and true on the web (spec §5.6).
  *
  * The realm rotates: `revokeRefreshToken: true` with `refreshTokenMaxReuse: 0`
