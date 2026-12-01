@@ -815,4 +815,32 @@ describe('OrderDetailPage', () => {
       title: 'That was not sent.',
     });
   });
+
+  it('leaves the not-sent line unsaid while a cancel it will read is out (#730)', async () => {
+    const mounted = await mountWith(order());
+    controller = mounted.controller;
+    const page = mounted.fixture.componentInstance;
+    const sent = () => controller!.expectOne((r) => r.url.endsWith('/cancel'));
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+    page.cancel();
+    sent().flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await mounted.fixture.whenStable();
+    // The replay is refused too, and this sign-in stays pending.
+    let finishSignIn: () => void = () => undefined;
+    signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
+    sent().flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+
+    page.cancel();
+    const pressed = sent();
+    finishSignIn();
+    await mounted.fixture.whenStable();
+
+    controller.expectNone((r) => r.url.endsWith('/cancel'));
+    expect(page.error()).toBeNull();
+
+    pressed.flush(null, { status: 204, statusText: 'No Content' });
+    controller.expectOne(`${READ}${GUID_A}`).flush(order());
+    expect(page.cancelled()).toBe(true);
+  });
 });

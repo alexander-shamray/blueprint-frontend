@@ -566,9 +566,13 @@ export class OrderDetailPage {
         // buyer is signed in, so the 401's sign-in banner gives way.
         if (!replay || this.rateLimit.blocked()) {
           // A spent bound says it was not sent (#610); an open window's own
-          // countdown speaks, so that case just drops the banner.
+          // countdown speaks, so that case just drops the banner. So does a
+          // cancel still out whose reply the page will read, which is what
+          // `cancelling` holds: the effects release it as they start dropping
+          // that reply, and the reply says what became of the order (#730).
           if (this.cancelErrorState()?.kind === 'signIn') {
-            this.cancelErrorState.set(this.rateLimit.blocked() ? null : notSentError());
+            const silent = this.rateLimit.blocked() || this.cancelling();
+            this.cancelErrorState.set(silent ? null : notSentError());
           }
           return;
         }
