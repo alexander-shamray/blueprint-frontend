@@ -185,7 +185,7 @@ async function problem(response: Response): Promise<AssistantProblem> {
 
 /** Why the last action failed, as a code the client words, with the host's detail if any. */
 export interface ConversationProblem {
-  readonly code: 'turn-running' | 'failed' | 'provider' | 'gone' | 'unreachable';
+  readonly code: 'turn-running' | 'failed' | 'provider' | 'gone' | 'stop-failed' | 'unreachable';
   readonly detail: string | null;
 }
 
@@ -357,13 +357,21 @@ export class AssistantConversation {
       // waited has nothing left to stop.
       if (sent !== this.sends || !this.state.running) return;
       // Still running: the host never took the cancel, so Stop stays.
+      // A host that answered was reached, so its refusal is worded apart.
+      const code = e instanceof AssistantProblem ? 'stop-failed' : 'unreachable';
       this.update({
         ...this.state,
-        problem: { code: 'unreachable', detail: e instanceof Error ? e.message : String(e) },
+        problem: { code, detail: e instanceof Error ? e.message : String(e) },
       });
       return;
     }
-    if (sent === this.sends && this.state.problem?.code === 'unreachable') {
+    if (sent === this.sends) this.dropStopProblem();
+  }
+
+  /** Clears what a Stop that failed said, once it no longer holds. */
+  private dropStopProblem(): void {
+    const code = this.state.problem?.code;
+    if (code === 'unreachable' || code === 'stop-failed') {
       this.update({ ...this.state, problem: null });
     }
   }
@@ -451,11 +459,9 @@ export class AssistantConversation {
       case 'turn_ended':
         items.push({ kind: 'end', reason: event.data.reason, category: event.data.category });
         running = false;
-        // The host was heard from and the turn is over: a Stop that never
-        // reached it no longer matters.
-        if (this.state.problem?.code === 'unreachable') {
-          this.update({ ...this.state, problem: null });
-        }
+        // The host was heard from and the turn is over: a Stop that failed no
+        // longer matters.
+        this.dropStopProblem();
         break;
       case 'error':
         this.update({
