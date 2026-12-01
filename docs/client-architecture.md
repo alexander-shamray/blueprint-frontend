@@ -1451,6 +1451,21 @@ with the same silence the line was written for (#573).
 or a publish is still out, whose own reply says what became of it. This entry
 supersedes that sentence of the entry above, which is left as written.
 
+### Only a publish the page will read keeps the line unsaid
+
+*The claim.* The entry above: `PublishPage.signInAndReplay()` sets the line
+unless a window is open or a publish is still out.
+
+*What is true.* Not every unanswered publish has a reply the page will read.
+One sent for another seller, or under an id since replaced, is dropped when it
+lands, so it says nothing. Waiting on it cleared the banner and left the
+seller with no line at all (#653).
+
+*Where it shows.* `PublishPage` holds each unanswered publish's own test of
+whether its reply will be read, and a publish still out keeps the line unsaid
+only while that test passes. This entry supersedes that clause of the entry
+above, which is left as written.
+
 ### Native sign-out ends the realm session, and a native sign-in always asks
 
 *The claim.* Spec §4.2: "Sign-out revokes the refresh token at Keycloak's
