@@ -1163,6 +1163,9 @@ describe('PublishPage', () => {
 
     const replays = controller.match(url);
     expect(replays).toHaveLength(1);
+    // The second sign-in sends nothing, but the first's replay is still out:
+    // its own reply says what became of the publish (#653).
+    expect(fixture.componentInstance.error()).toBeNull();
     replays[0].flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
   });
