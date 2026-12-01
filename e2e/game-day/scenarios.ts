@@ -112,6 +112,18 @@ const gatewayDown = catalogOutage({
   ready: `${GATEWAY}/health/ready`,
 });
 
+const gatewayPaused = catalogOutage({
+  name: 'gateway-paused',
+  service: 'gateway',
+  how: 'pause',
+  kinds: ['retry'],
+  promise:
+    'with the gateway paused, so that no request is answered, the client’s own timeout ends the read and the list shows the retry banner rather than hanging',
+  source: 'src/app/core/errors/request-timeout.interceptor.ts:10',
+  deadlineSeconds: 60,
+  ready: `${GATEWAY}/health/ready`,
+});
+
 const catalogDown = catalogOutage({
   name: 'catalog-down',
   service: 'catalog-api',
@@ -279,6 +291,7 @@ const offline: Scenario = {
 
 export const SCENARIOS: readonly Scenario[] = [
   gatewayDown,
+  gatewayPaused,
   catalogDown,
   catalogSlow,
   keycloakDown,
