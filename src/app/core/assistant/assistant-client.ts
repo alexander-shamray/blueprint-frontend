@@ -134,7 +134,16 @@ export class AssistantClient {
         // a dropped connection fires with no data; only an event the host
         // sent carries any.
         if (typeof e.data !== 'string') return;
-        onEvent({ name, data: JSON.parse(e.data), id: Number(e.lastEventId) } as AssistantEvent);
+        // A throw here would drop the later frames of the same chunk, so a
+        // frame that is not JSON is skipped; the read as a turn ends repairs
+        // the items.
+        let data: unknown;
+        try {
+          data = JSON.parse(e.data);
+        } catch {
+          return;
+        }
+        onEvent({ name, data, id: Number(e.lastEventId) } as AssistantEvent);
       });
     }
     source.addEventListener('error', () => {
