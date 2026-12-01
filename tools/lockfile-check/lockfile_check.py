@@ -20,6 +20,11 @@ SEMVER = re.compile(
     rf"(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?(?:\+{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
 )
 
+# The packages whose install script `npm ci` may run, by name. README.md says why a name
+# and not a version, and what adding one asks of the reviewer.
+INSTALL_SCRIPTS = frozenset({"@parcel/watcher", "esbuild", "fsevents", "lmdb", "msgpackr-extract"})
+
+
 def default_lockfile():
     """The repository root's lockfile, found only when no path was given, so a copy of
     this script anywhere, `/tmp` included, still runs with an explicit one."""
@@ -50,9 +55,14 @@ def packages_of(document):
     return packages
 
 
+def package_name(path):
+    """The name of the package installed at `path`, its scope included."""
+    return re.split(r"(?:^|/)node_modules/", path)[-1]
+
+
 def tarball(path, version):
     """The registry URL npm publishes the package installed at `path` under, at `version`."""
-    name = re.split(r"(?:^|/)node_modules/", path)[-1]
+    name = package_name(path)
     return f"{REGISTRY}{name}/-/{name.split('/')[-1]}-{version}.tgz"
 
 
@@ -95,6 +105,9 @@ def refusals(packages):
         if not isinstance(entry, dict):
             found.append(f"{path}: the entry is not an object")
             continue
+        if entry.get("hasInstallScript", False) is not False and (
+                package_name(path) not in INSTALL_SCRIPTS):
+            found.append(f"{path}: an install script, and the package is not in INSTALL_SCRIPTS")
         resolved = entry.get("resolved")
         if resolved is None:
             # A bundled package ships inside its parent's tarball, which the
