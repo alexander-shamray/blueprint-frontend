@@ -213,6 +213,12 @@ export class OwnProductsComponent {
    */
   private readonly replayedAfterSignIn = new Set<string>();
 
+  /**
+   * Requests out and unanswered: each is its `ownsId`, false once the id it
+   * went under is retired, mapped to its replay key.
+   */
+  private readonly outstanding = new Map<() => boolean, string>();
+
   private readonly productsSignal = signal<readonly OwnProduct[]>([]);
   private readonly errorSignal = signal<DisplayError | null>(null);
   private readonly actionErrorSignal = signal<DisplayError | null>(null);
@@ -442,14 +448,17 @@ export class OwnProductsComponent {
     this.setPending(product.productId, true);
     this.actionErrorSignal.set(null);
 
+    this.outstanding.set(ownsId, `withdraw:${product.productId}`);
     this.catalog.withdraw(product.productId, { commandId: identity.begin() }).subscribe({
       next: () => {
+        this.outstanding.delete(ownsId);
         if (this.subjectChanges !== changesAtIssue) return;
         this.setPending(product.productId, false);
         if (!ownsId()) return;
         this.withdrawn(product.productId);
       },
       error: (failure: unknown) => {
+        this.outstanding.delete(ownsId);
         if (this.subjectChanges !== changesAtIssue) return;
         this.setPending(product.productId, false);
         // A success of another press retired this id: what this reply says
@@ -472,11 +481,7 @@ export class OwnProductsComponent {
         // at the edge, so nothing was withdrawn, and the same command sent
         // again after a sign-in is the first one arriving with a token.
         if (displayed.kind === 'signIn') {
-          this.signInAndReplay(
-            `withdraw:${product.productId}`,
-            () => this.withdraw(product),
-            () => this.isPending(product),
-          );
+          this.signInAndReplay(`withdraw:${product.productId}`, () => this.withdraw(product));
           return;
         }
 
@@ -518,7 +523,7 @@ export class OwnProductsComponent {
    * page does not survive (spec §4.1); the native strategy returns with the
    * page still standing.
    */
-  private signInAndReplay(key: string, resend: () => boolean, isOut: () => boolean): void {
+  private signInAndReplay(key: string, resend: () => boolean): void {
     const refusedSubject = this.auth.user()()?.subject ?? null;
     const changesAtRefusal = this.subjectChanges;
 
@@ -540,11 +545,14 @@ export class OwnProductsComponent {
         // is signed in: the 401's banner would say otherwise and outrank the
         // window's countdown (#599). A spent bound says it was not sent
         // (#610); a refused resend leaves the window's countdown to speak, and
-        // a send of this command still out leaves its own reply to (#653).
+        // a send of this command still out whose reply will be read leaves it
+        // to that reply (#653, #732). A retired id's reply is dropped, bar an
+        // `idReused` nothing can foresee, so it is not waited on.
         if (this.actionErrorSignal()?.kind === 'signIn') {
           const spent = this.replayedAfterSignIn.has(key);
+          const awaited = [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
           this.actionErrorSignal.set(
-            spent && !this.rateLimit.blocked() && !isOut() ? notSentError() : null,
+            spent && !this.rateLimit.blocked() && !awaited ? notSentError() : null,
           );
         }
       },
@@ -605,6 +613,7 @@ export class OwnProductsComponent {
     this.actionErrorSignal.set(null);
     this.clearPriceMessages(product.productId);
 
+    this.outstanding.set(ownsId, `price:${product.productId}`);
     this.catalog
       .changePrice(product.productId, {
         commandId: identity.begin(),
@@ -613,12 +622,14 @@ export class OwnProductsComponent {
       })
       .subscribe({
         next: () => {
+          this.outstanding.delete(ownsId);
           if (this.subjectChanges !== changesAtIssue) return;
           this.adjustCount(this.repricingSignal, product.productId, -1);
           if (!ownsId()) return;
           this.repriced(product.productId);
         },
         error: (failure: unknown) => {
+          this.outstanding.delete(ownsId);
           if (this.subjectChanges !== changesAtIssue) return;
           this.adjustCount(this.repricingSignal, product.productId, -1);
           const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
@@ -664,10 +675,8 @@ export class OwnProductsComponent {
 
           // Spec §6's 401 row, as a withdrawal answers it.
           if (displayed.kind === 'signIn') {
-            this.signInAndReplay(
-              `price:${product.productId}`,
-              () => this.sendReprice(product, amount),
-              () => this.isRepricing(product),
+            this.signInAndReplay(`price:${product.productId}`, () =>
+              this.sendReprice(product, amount),
             );
             return;
           }
