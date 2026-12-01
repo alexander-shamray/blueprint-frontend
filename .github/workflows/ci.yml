@@ -486,7 +486,7 @@ jobs:
       # both keys land in files `cap sync` generates. `npm_lifecycle_event` matches a script
       # NAME, so a rename would silently break every documented command while a check setting
       # only the variable stayed green. So this step runs the real command with
-      # BLUEPRINT_EMULATOR pinned to '0', and is the only `--configuration android` build.
+      # BLUEPRINT_EMULATOR pinned to '0', and is the only `--configuration emulator` build.
       - name: The documented emulator command asks for cleartext and mixed content
         env:
           BLUEPRINT_EMULATOR: '0'

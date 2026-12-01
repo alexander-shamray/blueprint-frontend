@@ -28,7 +28,7 @@ import type { Environment } from './environment.model';
  *    `mobile-app` client keeps `blueprint://auth/callback` as its redirect
  *    URI, which does not depend on the host address at all.
  *
- * Selected with `ng build --configuration android` (angular.json), not by
+ * Selected with `ng build --configuration emulator` (angular.json), not by
  * anything at runtime: which environment file a build carries is a build-time
  * replacement, and a client that sniffed its own host would be deciding its
  * configuration from the thing the configuration is supposed to decide.
