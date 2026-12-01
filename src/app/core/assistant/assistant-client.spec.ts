@@ -685,9 +685,9 @@ describe('AssistantConversation', () => {
     throw new TypeError('The request reached no host.');
   };
 
-  for (const [failure, answer] of [
-    ['reaches no host', unreached],
-    ['is refused', () => new Response(null, { status: 502 })],
+  for (const [failure, answer, code] of [
+    ['reaches no host', unreached, 'unreachable'],
+    ['is refused', () => new Response(null, { status: 502 }), 'stop-failed'],
   ] as const) {
     it(`says so, and keeps the turn running, when the cancel ${failure}`, async () => {
       const { host, conversation } = setup();
@@ -696,7 +696,7 @@ describe('AssistantConversation', () => {
 
       await expect(conversation.cancel()).resolves.toBeUndefined();
 
-      expect(conversation.current.problem?.code).toBe('unreachable');
+      expect(conversation.current.problem?.code).toBe(code);
       expect(conversation.current.running).toBe(true);
     });
   }
