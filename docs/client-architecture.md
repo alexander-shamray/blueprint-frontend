@@ -1482,6 +1482,20 @@ whether its reply will be read, and an order still out keeps the line unsaid
 only while that test passes. The button's busy state still counts every
 unanswered order. The sentence the claim cites is left as written.
 
+### A cancel the order page will read keeps its line unsaid
+
+*The claim.* *A sign-in that sends nothing says so*, above: the four pages set
+the authored line where the replay is spent and no rate-limit window is open.
+
+*What is true.* On the order page too, a cancel can be out at that moment: one
+pressed while the sign-in was pending. Its reply says what became of the order,
+and the line would first say that nothing was sent (#730).
+
+*Where it shows.* `OrderDetailPage` keeps the line unsaid while its in-flight
+guard is held. The id and subject changes release the guard as they start
+dropping the earlier cancel's reply, so it is held only for a reply the page
+will read. The sentence the claim cites is left as written.
+
 ### Native sign-out ends the realm session, and a native sign-in always asks
 
 *The claim.* Spec §4.2: "Sign-out revokes the refresh token at Keycloak's
