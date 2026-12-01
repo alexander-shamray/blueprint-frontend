@@ -546,8 +546,8 @@ export class OwnProductsComponent {
         // window's countdown (#599). A spent bound says it was not sent
         // (#610); a refused resend leaves the window's countdown to speak, and
         // a send of this command still out whose reply will be read leaves it
-        // to that reply (#653, #732). A retired id's reply is dropped, bar an
-        // `idReused` nothing can foresee, so it is not waited on.
+        // to that reply (#653, #732). A retired id's reply is dropped, bar a
+        // reprice's `idReused` nothing can foresee, so it is not waited on.
         if (this.actionErrorSignal()?.kind === 'signIn') {
           const spent = this.replayedAfterSignIn.has(key);
           const awaited = [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
