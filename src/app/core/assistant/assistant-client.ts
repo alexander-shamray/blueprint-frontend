@@ -94,13 +94,20 @@ export class AssistantClient {
     // rest.
     const response = await this.http(`${this.conversation(id)}/tool-results`, {
       ...json('POST', result),
-      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
     });
     if (!response.ok && response.status !== 404) throw await problem(response);
   }
 
   async cancel(id: string): Promise<void> {
-    await this.http(`${this.conversation(id)}/cancel`, { method: 'POST' });
+    // With a deadline: a Stop that hangs would otherwise say nothing.
+    const response = await this.http(`${this.conversation(id)}/cancel`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+    });
+    // A 404 is a conversation the host no longer holds, so nothing is left to
+    // stop; any other refusal left the turn running.
+    if (!response.ok && response.status !== 404) throw await problem(response);
   }
 
   async forget(id: string): Promise<void> {
@@ -147,8 +154,8 @@ export class AssistantClient {
   }
 }
 
-/** How long the host is given to take a client tool's answer before the client gives up on it. */
-const ANSWER_TIMEOUT_MS = 15_000;
+/** How long the host is given to take a tool's answer or a cancel before the client gives up. */
+const POST_TIMEOUT_MS = 15_000;
 
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -272,8 +279,9 @@ export class AssistantConversation {
     // Reopened after the host could not be reached: read again, which clears
     // the problem on an answer, ends the conversation on a 404 and keeps the
     // problem on another failure, rather than follow a stream that may stay
-    // silent and leave the alert standing.
-    if (visible && this.state.problem?.code === 'unreachable' && !this.close) {
+    // silent and leave the alert standing. A stream still open after a failed
+    // cancel is no exception: the read replaces it.
+    if (visible && this.state.problem?.code === 'unreachable') {
       void this.lost();
       return;
     }
@@ -328,8 +336,27 @@ export class AssistantConversation {
     }
   }
 
+  /** A cancel the host did not take is a problem to show, never a rejection. */
   async cancel(): Promise<void> {
-    if (this.state.id && this.state.running) await this.client.cancel(this.state.id);
+    const id = this.state.id;
+    if (!id || !this.state.running) return;
+    const sent = this.sends;
+    try {
+      await this.client.cancel(id);
+    } catch (e) {
+      // A turn that ended, or a conversation replaced, while the request
+      // waited has nothing left to stop.
+      if (sent !== this.sends || !this.state.running) return;
+      // Still running: the host never took the cancel, so Stop stays.
+      this.update({
+        ...this.state,
+        problem: { code: 'unreachable', detail: e instanceof Error ? e.message : String(e) },
+      });
+      return;
+    }
+    if (sent === this.sends && this.state.problem?.code === 'unreachable') {
+      this.update({ ...this.state, problem: null });
+    }
   }
 
   /** Forgets the conversation here and on the host; the next message opens a new one. */
@@ -415,6 +442,11 @@ export class AssistantConversation {
       case 'turn_ended':
         items.push({ kind: 'end', reason: event.data.reason, category: event.data.category });
         running = false;
+        // The host was heard from and the turn is over: a Stop that never
+        // reached it no longer matters.
+        if (this.state.problem?.code === 'unreachable') {
+          this.update({ ...this.state, problem: null });
+        }
         break;
       case 'error':
         this.update({
