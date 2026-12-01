@@ -1496,6 +1496,24 @@ guard is held. The id and subject changes release the guard as they start
 dropping the earlier cancel's reply, so it is held only for a reply the page
 will read. The sentence the claim cites is left as written.
 
+### A row's action the list will read keeps its line unsaid
+
+*The claim.* *A sign-in that sends nothing says so*, above: the four pages set
+the authored line where the replay is spent and no rate-limit window is open.
+`OwnProductsComponent` also left it unsaid while any reprice or withdrawal of
+the product was unanswered (#653).
+
+*What is true.* Here too not every unanswered request has a reply the list will
+read: a success retires the id, and a second press's reply under that id is then
+dropped when it lands. Waiting on it cleared the sign-in banner and left the
+seller with no line at all (#732). A retired reprice's `command.id_reused` is
+the one reply still read, and nothing can tell before it lands.
+
+*Where it shows.* `OwnProductsComponent` holds each unanswered request's own
+test of whether it still owns its id, and a request still out keeps the line
+unsaid only while that test passes. The row's pending notes still count every
+unanswered request. The sentence the claim cites is left as written.
+
 ### Native sign-out ends the realm session, and a native sign-in always asks
 
 *The claim.* Spec §4.2: "Sign-out revokes the refresh token at Keycloak's
