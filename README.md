@@ -90,7 +90,8 @@ filter in `AndroidManifest.xml` and the matching `CFBundleURLTypes` in
 `Info.plist`. Those are what hand the system browser's redirect back to the
 app, and without them sign-in opens, succeeds, and returns nowhere.
 
-`emulator:android` rather than `build:android` plus a bare `cap sync`, because
+`emulator:android` is the one script that builds the `emulator` configuration,
+and it syncs in the same line, because
 the emulator's `http://10.0.2.2` addresses are refused twice over — by the
 platform's cleartext policy and as mixed content on an `https://localhost`
 page — and the two Capacitor keys that lift those are gated on a flag only that

@@ -94,7 +94,7 @@
                 }
               ]
             },
-            "android": {
+            "emulator": {
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
