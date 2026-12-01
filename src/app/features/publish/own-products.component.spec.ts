@@ -450,6 +450,32 @@ describe('OwnProductsComponent', () => {
     await settle();
   });
 
+  it('says it was not sent while only a withdrawal it will drop is out (#732)', async () => {
+    mine().flush({ items: [product('a')], nextCursor: null });
+    await settle();
+
+    page().withdraw(page().products()[0]);
+    page().withdraw(page().products()[0]);
+    const [first, retired] = controller.match(withdrawalOf('a'));
+    first.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    const reread = mine();
+
+    // The row still reads unwithdrawn until the list lands, so a press goes
+    // out under a new id.
+    page().withdraw(page().products()[0]);
+    controller.expectOne(withdrawalOf('a')).flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+    controller.expectOne(withdrawalOf('a')).flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+
+    controller.expectNone(withdrawalOf('a'));
+    expect(page().actionError()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
+    retired.flush(null, { status: 204, statusText: 'No Content' });
+    reread.flush({ items: [product('a', '2026-10-18T02:57:29Z')], nextCursor: null });
+    await settle();
+  });
+
   it('drops a second press’s late reply once the first has withdrawn the product (#533)', async () => {
     mine().flush({ items: [product('a')], nextCursor: null });
     await settle();
@@ -1062,6 +1088,33 @@ describe('OwnProductsComponent', () => {
       replay.flush(null, { status: 204, statusText: 'No Content' });
       await settle();
       mine().flush({ items: [product('a')], nextCursor: null });
+      await settle();
+    });
+
+    it('says it was not sent while only a reprice it will drop is out (#732)', async () => {
+      await listed(product('a'));
+
+      page().askToReprice(page().products()[0]);
+      type(9);
+      page().reprice(page().products()[0]);
+      page().reprice(page().products()[0]);
+      const [first, retired] = controller.match(priceOf('a'));
+      first.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      mine().flush({ items: [product('a')], nextCursor: null });
+      await settle();
+
+      page().askToReprice(page().products()[0]);
+      type(10);
+      page().reprice(page().products()[0]);
+      controller.expectOne(priceOf('a')).flush(UNAUTH, UNAUTH_INIT);
+      await settle();
+      controller.expectOne(priceOf('a')).flush(UNAUTH, UNAUTH_INIT);
+      await settle();
+
+      controller.expectNone(priceOf('a'));
+      expect(page().actionError()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
+      retired.flush({ title: 'Bad Gateway', status: 502 }, { status: 502, statusText: '' });
       await settle();
     });
 
