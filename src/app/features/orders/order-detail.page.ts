@@ -547,7 +547,6 @@ export class OrderDetailPage {
    * goes through instead of being retyped.
    */
   private signInAndReplay(issuedForId: string): void {
-    const replay = !this.replayedAfterSignIn;
     // Who was refused. With nobody signed in there is no principal to hold
     // the replay to, so the buyer presses Cancel again instead.
     const refusedSubject = this.subject();
@@ -561,10 +560,12 @@ export class OrderDetailPage {
         ) {
           return;
         }
+        // The bound is read here, not when the 401 landed: two 401s pending
+        // at once would both have read it unspent and replayed twice (#533).
         // A window that opened while the sign-in was pending is not sent
         // into (#589), and a spent bound sends nothing either (#599): the
         // buyer is signed in, so the 401's sign-in banner gives way.
-        if (!replay || this.rateLimit.blocked()) {
+        if (this.replayedAfterSignIn || this.rateLimit.blocked()) {
           // A spent bound says it was not sent (#610); an open window's own
           // countdown speaks, so that case just drops the banner. So does a
           // cancel still out whose reply the page will read, which is what
