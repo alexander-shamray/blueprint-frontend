@@ -2484,3 +2484,59 @@ and every turn streams one fixed reply. `e2e/assistant.spec.ts` signs in,
 acknowledges the notice, which names `scripted`, sends a message and reads
 that reply, through the gateway with the bearer. A real provider's round trip
 is still run by nothing in CI.
+
+## 20. Every request has a bound, and one interceptor owns it
+
+**The fact.** A browser or a WebView gives a request no deadline of its own, so
+one that gets no answer at all waits until the operating system gives up on the
+connection. The platform's deadlines do not reach that case: every backend host
+answers 504 at its own (backend ADR-066: `ServiceOptions.OperationTimeout`,
+under the gateway's `GatewayLimits.RequestTimeout`), and that answers a slow
+service behind a gateway that can be reached. A stalled gateway, a network that
+drops packets without refusing the connection, and the image upload, which goes
+to the object store and past no gateway (§11), are not covered by it. Every
+guard released only in a request's `next` or `error` stayed held, with nothing
+on screen and nothing to retry (#697).
+
+**What answers it.** `requestTimeoutInterceptor`
+(`core/errors/request-timeout.interceptor.ts`) bounds every request
+`HttpClient` sends, and no API class pipes a timeout of its own.
+`REQUEST_TIMEOUT_MS` is longer than the gateway's deadline, so where the
+gateway can be reached its 504 still arrives first, with the correlation id a
+bound of this client's own could not give. A request that needs another bound
+states it in the `REQUEST_TIMEOUT` context token.
+
+**The bound is on silence.** It runs from the start of a request and again from
+each `HttpEvent`. A request that reports no progress emits nothing between
+`Sent` and its response, so for it the bound is a total one. The two streams
+report progress, so each is cut only when it falls silent, and neither states a
+bound of its own: the order stream writes a heartbeat
+(`OrderEventStream.HeartbeatInterval`) and the BFF ends both on a lifetime
+(`OrderEventStream.Lifetime`, `AssistantEndpoints.StreamLifetime`), each
+shorter than the default. A backend that lengthened both past it would have its
+quiet streams cut and reopened.
+
+**The upload states its own.** `ProductImagesApi.upload` sends the whole file
+before the store answers and asks for no progress, so its bound is a total one,
+sized to the file at the slowest uplink it is waited out on. The largest file
+the BFF signs for (`ProductImageKeys.MaxSizeBytes`) is given less time than the
+signed URL lives (`ProductImageUploads.UrlLifetime`).
+
+**It fails as a request that reached nobody fails**: an `HttpErrorResponse` of
+status 0. An rxjs `TimeoutError` would have been a second shape for the same
+fact. As it is, `mapError` gives it the `retry` kind, the streams reconnect as
+after a dropped connection, the assistant's `fetch` shape rejects, the
+rate-limit window learns nothing from it (§10), and a command keeps its id
+(§4), so the user's retry is the same idempotent request. The platform may
+have done the work: a bound that fires says only that no answer came. The
+interceptor is listed last in `app.config.ts`, nearest the backend, because the
+interceptors before it see what it ends a request with, and so a command nobody
+answered reaches the client log.
+
+**What it does not bound.** The native auth strategy's requests and
+`AssistantClient.answer()` keep the bounds they already had, the first because
+it does not go through `HttpClient`, the second because it is shorter on
+purpose. `angular-oauth2-oidc`'s discovery and token calls do go through
+`HttpClient`, so they are bounded with the rest. No stalled connection has been
+produced on a device. The game day's `gateway-paused` scenario causes one in a
+browser; it runs on `workflow_dispatch` only (`e2e/game-day/README.md`).

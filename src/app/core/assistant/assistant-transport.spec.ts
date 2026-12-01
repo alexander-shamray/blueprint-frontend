@@ -1,10 +1,20 @@
-import { HttpClient, HttpEventType, provideHttpClient } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpEventType,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVICE_LIMITER } from '@core/errors/rate-limit.interceptor';
-import { STREAM_CLOSED } from './assistant-client';
+import {
+  REQUEST_TIMEOUT_MS,
+  requestTimeoutInterceptor,
+} from '@core/errors/request-timeout.interceptor';
+import { AssistantConversation, STREAM_CLOSED } from './assistant-client';
 import { ASSISTANT_STREAM, AssistantTransport, HttpEventSource } from './assistant-transport';
+import { ClientToolRegistry } from './client-tools';
 
 describe('AssistantTransport', () => {
   let transport: AssistantTransport;
@@ -12,7 +22,10 @@ describe('AssistantTransport', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([requestTimeoutInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     transport = TestBed.inject(AssistantTransport);
     controller = TestBed.inject(HttpTestingController);
@@ -92,6 +105,65 @@ describe('AssistantTransport', () => {
       await expect(transport.fetch(transport.base, { signal: abort.signal })).rejects.toThrow(
         'timed out',
       );
+    });
+  });
+
+  describe('a conversation whose requests nobody answers (#697)', () => {
+    function conversation() {
+      return new AssistantConversation(
+        transport.client(),
+        new ClientToolRegistry(),
+        () => ({
+          client: { name: 'web', version: '1' },
+          locale: 'en-GB',
+          catalogue: [],
+          clientTools: [],
+          hostOptions: null,
+        }),
+        { get: () => null, set: () => undefined },
+        () => undefined,
+      );
+    }
+
+    it('releases a send whose open is never answered, and says it failed', async () => {
+      vi.useFakeTimers();
+      const chat = conversation();
+
+      const sent = chat.send('hello', null, 'en-GB');
+      const open = controller.expectOne(`${transport.base}/conversations`);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await sent;
+
+      expect(open.cancelled).toBe(true);
+      expect(chat.current.running).toBe(false);
+      expect(chat.current.problem?.code).toBe('failed');
+
+      // Released: the next message is sent.
+      const again = chat.send('hello again', null, 'en-GB');
+      controller.expectOne(`${transport.base}/conversations`);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await again;
+    });
+
+    it('releases a turn that is never answered, and closes its silent stream', async () => {
+      vi.useFakeTimers();
+      const chat = conversation();
+
+      const sent = chat.send('hello', null, 'en-GB');
+      controller.expectOne(`${transport.base}/conversations`).flush('{"id":"c1"}');
+      await vi.advanceTimersByTimeAsync(0);
+      const turn = controller.expectOne(`${transport.base}/conversations/c1/turns`);
+      const events = controller.expectOne((r) => r.url.includes('/conversations/c1/events'));
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await sent;
+
+      expect(turn.cancelled).toBe(true);
+      expect(events.cancelled).toBe(true);
+      expect(chat.current.running).toBe(false);
+      expect(chat.current.problem?.code).toBe('failed');
+      // Nothing reconnects an idle, hidden conversation.
+      await vi.advanceTimersByTimeAsync(ASSISTANT_STREAM.maxMs);
+      controller.expectNone((r) => r.url.includes('/events'));
     });
   });
 

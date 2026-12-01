@@ -10,6 +10,10 @@ import { CartPersistence } from '@core/cart/cart.persistence';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import {
+  REQUEST_TIMEOUT_MS,
+  requestTimeoutInterceptor,
+} from '@core/errors/request-timeout.interceptor';
 import { CheckoutPage } from './checkout.page';
 
 const validAddress = {
@@ -44,7 +48,7 @@ describe('CheckoutPage', () => {
         // rate-limit binding nothing can ever set. `authInterceptor` is not
         // here because nothing in that window depends on it any more: the
         // bucket is picked from the route, not from the bearer.
-        provideHttpClient(withInterceptors([rateLimitInterceptor])),
+        provideHttpClient(withInterceptors([rateLimitInterceptor, requestTimeoutInterceptor])),
         provideHttpClientTesting(),
         CartStore,
         { provide: CartPersistence, useValue: { read: async () => [], write: async () => undefined } },
@@ -127,6 +131,29 @@ describe('CheckoutPage', () => {
     // that ends on an unawaited flush leaves that work to whichever test
     // runs next.
     await fixture.whenStable();
+  });
+
+  it('releases an order nobody answers, shows the retry banner and keeps the id (#697)', () => {
+    const page = fixture.componentInstance;
+
+    vi.useFakeTimers();
+    page.placeOrder();
+    const first = controller.expectOne('http://localhost:5000/api/v1/orders');
+    vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+    vi.useRealTimers();
+    fixture.detectChanges();
+
+    expect(first.cancelled).toBe(true);
+    expect(page.submitting()).toBe(false);
+    expect(page.error()?.kind).toBe('retry');
+    expect(
+      fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
+    ).not.toBeNull();
+
+    page.placeOrder();
+    const second = controller.expectOne('http://localhost:5000/api/v1/orders');
+    expect(second.request.body.commandId).toBe(first.request.body.commandId);
+    second.flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
   });
 
   it('mints a new commandId after the form is edited following a validation failure', async () => {
