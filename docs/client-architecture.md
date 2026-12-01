@@ -1436,6 +1436,21 @@ the bound is spent and no rate-limit window is open, since an open window's
 countdown already speaks and its button is disabled. §6's sentence is
 narrowed to this one line and the rest of it stands.
 
+### A publish the form refuses after the sign-in says it was not sent too
+
+*The claim.* The entry above: the four pages set the authored line only where
+the replay is spent and no rate-limit window is open.
+
+*What is true.* A publish can also be refused with the replay still owed, when
+the form turns invalid or an image is on its way while the sign-in is
+pending. Nothing is sent then either, and the signed-in seller would be left
+with the same silence the line was written for (#573).
+
+*Where it shows.* `PublishPage.signInAndReplay()` spends its replay only when
+`publish()` reports a send. Otherwise it sets the line unless a window is open
+or a publish is still out, whose own reply says what became of it. This entry
+supersedes that sentence of the entry above, which is left as written.
+
 ### Native sign-out ends the realm session, and a native sign-in always asks
 
 *The claim.* Spec §4.2: "Sign-out revokes the refresh token at Keycloak's
