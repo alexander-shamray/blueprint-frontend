@@ -1548,8 +1548,13 @@ basket on the device to serve one. Spec §3's sentence is left as written.
 each writing all of its own lines. `CartStore` therefore reads the cart again
 on the browser's `storage` event for it, which also moves
 `CartStore.version`, so a quote standing in that tab is dropped. Two writes
-that cross before either event arrives are still last-writer-wins. The owner
-is not read again: each tab judges sign-ins against the one it holds.
+that cross before either event arrives are still last-writer-wins.
+`CartOwnership` reads the owner again on its entry's own event: a tab that
+read it only at startup went on holding an owner another tab's sign-out had
+removed, so what it stored next was nobody's and the next sign-in adopted it
+(#724). Where the entry is gone, a tab still signed in writes itself back. A
+different stored owner is taken as it stands, and the basket is not emptied
+for it, since two tabs judging each other's adoption would empty it by turns.
 
 *What it costs at checkout.* Spec §5.3 says a sign-out alone changes
 nothing, so a held id is still the retry's. That is no longer so: emptying the
