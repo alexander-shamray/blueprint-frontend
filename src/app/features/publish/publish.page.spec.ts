@@ -999,6 +999,8 @@ describe('PublishPage', () => {
       expect(signIn).toHaveBeenCalledTimes(1);
       controller.expectNone(ISSUE);
       expect(fixture.componentInstance.image()?.status).toBe('failed');
+      // The stale sign-in banner gives way to the window's own.
+      expect(fixture.componentInstance.imageError()).toBeNull();
       window.close();
     });
 
