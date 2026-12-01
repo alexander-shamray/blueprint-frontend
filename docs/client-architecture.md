@@ -2180,6 +2180,27 @@ ignore. It also asks for an update at start and whenever the connection
 returns. The cost is that a user who never opens Products keeps the old shell
 until they reload; the page they are on is still the build they loaded.
 
+> **Superseded on 2026-12-01 as to when a waiting shell is taken, and what the
+> load costs** (#696). The list of what a load drops left out the session. The
+> worker is the web build's, and there tokens are held in memory only and
+> starting up signs nobody back in (§2), so loading the page signed a
+> signed-in user out at their next visit to Products. `ShellUpdates` now takes
+> a waiting shell there only while nobody is signed in. While somebody is, it
+> neither activates the new version nor loads anything; it keeps the shell as
+> waiting and takes it at the first visit to Products with nobody signed in.
+> §2's posture is unchanged: signing back in silently at startup was the other
+> way out, and it was left, because it changes what a reload means in order to
+> serve an update. Telling the user why they were signed out was left too,
+> since it keeps the loss. A signed-in tab picks the new shell up at its next
+> full load, which a sign-out's redirect or the user's own reload is. That
+> rests on the worker giving a new page the newest version it has installed,
+> read in `@angular/service-worker`'s `ngsw-worker.js` (`assignVersion` maps a
+> client it has not seen to `latestHash`) and, as below, not observed in a
+> browser. The cost grows by one case: a user who stays signed in and never
+> reloads keeps the old shell. The paragraph above is the claim as it stood,
+> kept for why the shell is taken at Products and not on a prompt, which has
+> not changed.
+
 **The bundle.** `@angular/service-worker` is a runtime dependency (exact pin,
 the lockfile in the same commit, as for every dependency), and §13's budget is
 unchanged. The production build measures 1.22 MB raw and 239.12 kB

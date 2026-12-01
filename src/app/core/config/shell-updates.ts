@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, effect, inject, untracked } from '@angular/core
 import { NavigationStart, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { filter } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { OnlineStatus } from '@core/network/online-status';
 
 /** The only destination a waiting shell is taken at: the products tab, with or without a query. */
@@ -22,9 +23,14 @@ export const SHELL_TAKEN_AT = /^\/tabs\/products\/?(\?[^#]*)?(#.*)?$/;
  *   again discards everything held only in memory: the checkout's quote
  *   (`CheckoutHandoff`, whose guard sends a reloaded app back to the cart), a
  *   publish form not yet sent, and any other page Ionic's tab stack is
- *   keeping alive. The cart is the one thing that survives, by design. The
- *   products tab is where the user starts browsing again, and its listing is
- *   fetched afresh anyway, so it is the one destination that costs nothing.
+ *   keeping alive. The cart survives, by design. The products tab is where the
+ *   user starts browsing again, and its listing is fetched afresh anyway.
+ * - Not while somebody is signed in, because the worker is the web build's, and
+ *   there the same load ends the session: the tokens are held in memory only
+ *   (`WebAuthStrategy`) and starting up signs nobody back in. A shell that is
+ *   waiting is kept, and taken at the products tab once nobody is signed in;
+ *   until then the tab gets it at its next full load, which a sign-out or a
+ *   reload is.
  * - Not on a prompt, because a banner asking for permission to be current is
  *   one more thing to ignore, and an ignored one is the stale shell again.
  *
@@ -33,9 +39,10 @@ export const SHELL_TAKEN_AT = /^\/tabs\/products\/?(\?[^#]*)?(#.*)?$/;
  * default, and is taken the next time the user lands on products.
  *
  * So `VERSION_READY` only records that a newer shell is waiting, and the next
- * `NavigationStart` to the products tab activates it and loads that address
- * fresh. It also asks for an update when the connection returns, since a
- * browser that was offline for a day has not heard of the release it missed.
+ * `NavigationStart` to the products tab with nobody signed in activates it and
+ * loads that address fresh. It also asks for an update when the connection
+ * returns, since a browser that was offline for a day has not heard of the
+ * release it missed.
  *
  * Without a worker (development, native, a browser that has none)
  * `SwUpdate.isEnabled` is false and this does nothing.
@@ -46,6 +53,7 @@ export class ShellUpdates {
   private readonly router = inject(Router);
   private readonly location = inject(DOCUMENT).location;
   private readonly online = inject(OnlineStatus);
+  private readonly user = inject(AuthService).user();
   private newerShellWaiting = false;
 
   constructor() {
@@ -60,6 +68,7 @@ export class ShellUpdates {
       .pipe(filter((event): event is NavigationStart => event instanceof NavigationStart))
       .subscribe((event) => {
         if (!this.newerShellWaiting || !SHELL_TAKEN_AT.test(event.url)) return;
+        if (this.user() !== null) return;
         this.newerShellWaiting = false;
         void this.updates
           .activateUpdate()

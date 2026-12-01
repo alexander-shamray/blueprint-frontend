@@ -5,10 +5,18 @@ import { NavigationStart, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { OnlineStatus } from '@core/network/online-status';
 import { ShellUpdates } from './shell-updates';
 
-function setup(options: { enabled: boolean; online?: boolean }) {
+const CUSTOMER: CurrentUser = {
+  username: 'demo',
+  subject: 'subject-demo',
+  permissions: [],
+  expiresAt: 4_102_444_800,
+};
+
+function setup(options: { enabled: boolean; online?: boolean; signedIn?: boolean }) {
   const versions = new Subject<{ type: string }>();
   const routerEvents = new Subject<unknown>();
   const updates = {
@@ -19,8 +27,10 @@ function setup(options: { enabled: boolean; online?: boolean }) {
   };
   const online = signal(options.online ?? true);
   const assign = vi.fn();
+  const user = signal<CurrentUser | null>(options.signedIn ? CUSTOMER : null);
   TestBed.configureTestingModule({
     providers: [
+      { provide: AuthService, useValue: { user: () => user.asReadonly() } },
       { provide: SwUpdate, useValue: updates },
       { provide: Router, useValue: { events: routerEvents.asObservable() } },
       { provide: OnlineStatus, useValue: { online: online.asReadonly() } },
@@ -29,7 +39,7 @@ function setup(options: { enabled: boolean; online?: boolean }) {
     ],
   });
   const shell = TestBed.inject(ShellUpdates);
-  return { shell, versions, routerEvents, updates, online, assign };
+  return { shell, versions, routerEvents, updates, online, assign, user };
 }
 
 const navigateTo = (url: string) => new NavigationStart(1, url);
@@ -58,6 +68,30 @@ describe('ShellUpdates', () => {
     versions.next({ type: 'VERSION_READY' });
     routerEvents.next(navigateTo('/tabs/products'));
 
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/tabs/products'));
+    expect(updates.activateUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take it while somebody is signed in, since the load would end the session', () => {
+    const { versions, routerEvents, updates, assign } = setup({ enabled: true, signedIn: true });
+    versions.next({ type: 'VERSION_READY' });
+    routerEvents.next(navigateTo('/tabs/products'));
+
+    expect(updates.activateUpdate).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('keeps a shell it refused, and takes it at products once nobody is signed in', async () => {
+    const { versions, routerEvents, updates, assign, user } = setup({
+      enabled: true,
+      signedIn: true,
+    });
+    versions.next({ type: 'VERSION_READY' });
+    routerEvents.next(navigateTo('/tabs/products'));
+    expect(updates.activateUpdate).not.toHaveBeenCalled();
+
+    user.set(null);
+    routerEvents.next(navigateTo('/tabs/products'));
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/tabs/products'));
     expect(updates.activateUpdate).toHaveBeenCalledTimes(1);
   });
