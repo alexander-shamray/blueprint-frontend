@@ -958,6 +958,9 @@ describe('PublishPage', () => {
       await fixture.whenStable();
       controller.expectNone(ISSUE);
       expect(fixture.componentInstance.image()?.status).toBe('failed');
+      // The seller has signed in, so the second 401's banner goes too (#653).
+      expect(signIn).toHaveBeenCalledTimes(2);
+      expect(fixture.componentInstance.imageError()).toBeNull();
     });
 
     it('asks again only once the sign-in has completed, not merely been started', async () => {
