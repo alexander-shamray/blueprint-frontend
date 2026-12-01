@@ -62,9 +62,9 @@ describe('CartStore', () => {
     });
 
     it('moves when a restore replaces the basket wholesale', async () => {
-      // Belt and braces rather than load-bearing — app.config.ts blocks
-      // bootstrap on restore(), so no quote can exist yet — but the version
-      // means "the lines changed", and a restore changes them.
+      // Load-bearing when another tab's write brings the restore, since it
+      // drops a quote standing in this tab: the version means "the lines
+      // changed", and a restore changes them.
       const before = store.version();
 
       await store.restore();
