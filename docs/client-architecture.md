@@ -1624,8 +1624,10 @@ installs those too. It sits in `audit` rather than a job of its own because
 `audit` is among the checks `/ship` step 6's wait requires, which a new job
 would not be until `docs/harness-local.md` *Ship checks* named it.
 The check also names, in `INSTALL_SCRIPTS`, the packages whose install script
-`npm ci` may run, so the first package to bring one fails it rather than
-running its script unread (#694, item 5).
+`npm ci` may run, so the first package to bring another turns `audit` red and
+its script is read before the pull request merges, though not before CI's
+other jobs, which install beside `audit` rather than after it, have run it
+(#694, item 5).
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
