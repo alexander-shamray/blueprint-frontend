@@ -1593,9 +1593,12 @@ The `audit` job runs `npm audit --omit=dev` at `high` on its own, so a new
 advisory fails one job with one meaning and not `web`. Every pin is exact, so a
 finding is closed by a deliberate bump with `package-lock.json` in the same
 commit. An advisory with no fixed version, or one whose path this client does
-not have, is allowed by id in the job's `ALLOWED` list with an expiry and a
-reason; an expired row fails the job again, which is the difference between an
-allow-list and a disabled job. The rows live in the job and nowhere else.
+not have, is allowed by id in the job's `ALLOWED` list with an expiry, at most
+90 days out, and a reason; an expired row fails the job again, which is the
+difference between an allow-list and a disabled job, and the horizon keeps a
+row from silencing an advisory for good while reading as time-limited (#694,
+item 10). An advisory whose url ends in no GHSA id fails the job rather than
+matching no row (#694, item 11). The rows live in the job and nowhere else.
 The same step audits the whole tree, the build toolchain every `npm ci`
 installs included, at every severity, and its findings pass through the same
 `ALLOWED` rows. **`npm ci` must finish clean**: no advisory outside an
