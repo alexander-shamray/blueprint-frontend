@@ -48,6 +48,7 @@ D:
   - '.gitignore'
   - '.codeindexignore'
   - '.mcp.json'
+  - '.npmrc'
   - '.nvmrc'
   - '.prettierrc'
   - 'capacitor.config.ts'
