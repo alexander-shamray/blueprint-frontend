@@ -57,16 +57,12 @@ case "$mode" in
 esac
 
 # One line of how long the run took, for harness_timings.py report
-# (docs/harness-boundaries.md, *The suite's shard runner*). A failed record is
-# said by the recorder and swallowed here; a machine with no Python records nothing.
+# (docs/harness-boundaries.md, *The suite's shard runner*). The interpreter is
+# pick-python.sh's, the one rule every launcher takes. A failed record is said by
+# the recorder and swallowed here; a machine with no Python, or no helper to
+# choose one, records nothing.
 timings="$here/harness_timings.py"
-if command -v py >/dev/null 2>&1; then
-  interpreter=(py -3.12)
-elif command -v python3 >/dev/null 2>&1; then
-  interpreter=(python3)
-else
-  interpreter=(python)
-fi
-"${interpreter[@]}" "$timings" record --script npm-checks.sh --mode "$label" \
-  --wall "$((SECONDS - started))" --exit "$status" || true
+{ [ -e "$here/pick-python.sh" ] && . "$here/pick-python.sh" && pick_python &&
+  $python "$timings" record --script npm-checks.sh --mode "$label" \
+    --wall "$((SECONDS - started))" --exit "$status"; } || true
 exit "$status"
