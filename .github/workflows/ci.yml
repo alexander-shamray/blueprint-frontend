@@ -32,6 +32,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Node's bundled npm is older than packageManager's and refuses a lockfile that leaves out
+      # an optional peer nothing installs (docs/testing.md, *Four things hold first*), so every
+      # job that runs npm installs the declared one first.
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       - run: npm run lint
       # Each test's duration, kept for a week, so a test growing slow shows without reading a log.
@@ -61,6 +66,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -117,6 +124,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -236,6 +245,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       # The browsers are cached under the version of Playwright that fixes their revisions, so a
       # hit downloads none of them; the system packages are not, and `install-deps` installs those
@@ -508,6 +519,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -586,6 +599,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
@@ -610,6 +625,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios

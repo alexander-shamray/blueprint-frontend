@@ -36,13 +36,21 @@ admit any script the manifest names — its own header argues that, and
 `.claude/commands/review-branch.md` argues the other half. **It has no `e2e`
 mode on purpose**, for the reason the next section gives.
 
-## Three things hold first
+## Four things hold first
 
 **Node is pinned by `.nvmrc` and the lockfile is the dependency list.** CI
 uses `node-version-file: .nvmrc` and `npm ci`. A local `npm install` may
 rewrite `package-lock.json`, which then arrives in somebody's review as a diff
 nobody chose; `npm ci` cannot, and it also fails loudly when the manifest and
 the lockfile have drifted apart, which is the failure worth having.
+
+**npm is pinned by `package.json`'s `packageManager`, not by Node.** The npm
+Node bundles is older, and the two disagree on which optional peers a lockfile
+must hold: a lockfile the declared npm writes can leave out a peer nothing
+installs, and the bundled npm's `npm ci` then refuses it as missing before it
+installs anything. So every workflow job installs the declared npm after
+`setup-node` and before `npm ci`, and a lockfile is written here with that
+npm too: `npx -y <packageManager> install --package-lock-only`.
 
 **A new worktree has no `node_modules`.** It is gitignored, so the worktree
 `/branch` forks under `.claude/worktrees/` carries the lockfile and none of
