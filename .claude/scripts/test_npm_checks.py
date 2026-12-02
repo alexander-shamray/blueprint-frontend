@@ -354,7 +354,7 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
         base, env = self.scratch(0, timings)
         copy = base / ".claude" / "scripts"
         copy.mkdir(parents=True)
-        for name in ("npm-checks.sh", "harness_timings.py"):
+        for name in ("npm-checks.sh", "harness_timings.py", "pick-python.sh"):
             shutil.copy(SCRIPTS / name, copy / name)
         sub = base / "sub"
         sub.mkdir()
