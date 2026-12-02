@@ -334,16 +334,23 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
                 self.assertIn("was not recorded", out.stderr)
 
     def test_a_recorder_that_cannot_run_changes_no_exit(self):
-        # Every interpreter the script may pick exits 1, so the exit is npm's
-        # only while `|| true` swallows the recorder's: delete it and this fails.
+        # pick_python takes `python3`, whose probe passes and whose record
+        # exits 1, so the exit is npm's only while `|| true` swallows the
+        # recorder's: delete it and this fails. The log shows the record ran.
         holder = tempfile.TemporaryDirectory(prefix="npm-timings-")
         self.addCleanup(holder.cleanup)
         timings = Path(holder.name) / "timings.jsonl"
+        probe_only = '$([ "$1" = -I ] && echo 0 || echo 1)'
         for npm_exit in (0, 7):
             with self.subTest(npm_exit=npm_exit):
-                out = self.run_mode("test", npm_exit, timings,
-                                    stubs={"py": 1, "python3": 1, "python": 1})
+                base, env = self.scratch(npm_exit, timings,
+                                         {"py": 1, "python3": probe_only, "python": 1})
+                out = subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), "test"],
+                                     capture_output=True, text=True, encoding="utf-8",
+                                     cwd=str(base), env=env)
                 self.assertEqual(npm_exit, out.returncode, out.stderr)
+                log = (base / "argv.log").read_text(encoding="utf-8")
+                self.assertIn("harness_timings.py record", log)
 
     def test_a_relative_call_from_a_subdirectory_still_records(self):
         # The recorder is found beside the script, not beside the path the
