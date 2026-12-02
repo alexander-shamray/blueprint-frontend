@@ -34,9 +34,11 @@ jobs:
           cache: npm
       # Node's bundled npm is older than packageManager's and refuses a lockfile that leaves out
       # an optional peer nothing installs (docs/testing.md, *Four things hold first*), so every
-      # job that runs npm installs the declared one first.
+      # job that runs npm installs the declared one first: an exact version, and no scripts.
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
       - run: npm run lint
       # Each test's duration, kept for a week, so a test growing slow shows without reading a log.
@@ -67,7 +69,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -124,8 +128,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -148,6 +150,11 @@ jobs:
       - name: Test the lockfile check
         working-directory: tools/lockfile-check
         run: python -m unittest
+      # After the lockfile check, so nothing is installed before it.
+      - name: The npm package.json declares
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - name: Install, refusing a deprecated package
         run: |
           set -o pipefail
@@ -246,7 +253,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
       # The browsers are cached under the version of Playwright that fixes their revisions, so a
       # hit downloads none of them; the system packages are not, and `install-deps` installs those
@@ -520,7 +529,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -600,7 +611,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
@@ -626,7 +639,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: The npm package.json declares
-        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
