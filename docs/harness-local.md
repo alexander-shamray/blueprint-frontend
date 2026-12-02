@@ -172,10 +172,14 @@ per-command grant the payload could carry would close it, and that is the
 harness's to build.
 
 **In this checkout's own tree a shell write is refused where an edit is denied,
-and nowhere else.** The git guard this repository had before the sync refused a
-redirection, `cp` or `rm` into its own tables of trees and root files. The
-payload's guard takes that list from the settings denies instead, so a shell
-write now reaches whatever the `Edit` tool already could. The paths that lost
+and into `package.json`, and nowhere else.** The git guard this repository had
+before the sync refused a redirection, `cp` or `rm` into its own tables of
+trees and root files. The payload's guard takes that list from the settings
+denies instead, so a shell write now reaches whatever the `Edit` tool already
+could, but for the manifests `.harness/config.json` names under `manifests`,
+which the edit guard holds by content rather than by a deny and the shell may
+not write at all (`docs/harness-boundaries.md`, *Dependency manifests*). The
+paths that lost
 the refusal are those the settings never denied: `android`, `ios`,
 `.gitattributes`, `.gitignore`, `.editorconfig`, `.nvmrc`, `ionic.config.json`,
 `eslint.config.js` and `.prettierrc`. Nothing became writable that was not,
