@@ -209,12 +209,12 @@ write what it is then told to run (blueprint-frontend#115), and `package.json`'s
 `scripts` is held for the same reason by `guard-edit-target.py`'s content rule,
 over the manifests `.harness/config.json` names (blueprint-harness#764); the
 server starts without a shell because the first `bash` on a stdio server's
-Windows PATH is WSL's launcher (blueprint-frontend#134), and through a Node launcher that judges the index
-first (blueprint-frontend#138); the CLI's pin is blueprint-frontend#147 and its
-hashed install blueprint-frontend#309. `/review-branch` says "do not fix the
-findings" while holding `Write` and `Edit`, and its input is prose in the
-branch under review, so its deny list is tested against the tree rather than
-against what it contains.
+Windows PATH is WSL's launcher (blueprint-frontend#134), and through a Node
+launcher that judges the index first (blueprint-frontend#138); the CLI's pin is
+blueprint-frontend#147 and its hashed install blueprint-frontend#309.
+`/review-branch` says "do not fix the findings" while holding `Write` and
+`Edit`, and its input is prose in the branch under review, so its deny list is
+tested against the tree rather than against what it contains.
 
 **`npm-checks.sh` closes the executor and not the manifest.** `npm run <name>`
 executes whatever `package.json` says under that name, a script a session has

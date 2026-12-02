@@ -65,10 +65,10 @@ class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
                 self.assertIn(f"Edit({path})", config)
 
     def test_package_json_is_not_denied(self):
-        # blueprint-harness#764: guard-edit-target.py admits a dependency
-        # change to a manifest the config names under `manifests` and refuses
-        # `scripts` and the rest, so the outright deny, which sent every
-        # version bump to the owner, is gone.
+        # guard-edit-target.py admits a dependency change to a manifest the
+        # config names under `manifests` and refuses `scripts` and the rest,
+        # so the outright deny, which sent every version bump to the owner,
+        # is gone (docs/harness-boundaries.md, *Dependency manifests*).
         for rule in edit_rules():
             for path in ("package.json", "web/package.json"):
                 with self.subTest(rule=rule, path=path):
