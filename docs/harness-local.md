@@ -177,8 +177,9 @@ guard this repository had before the sync refused a redirection, `cp` or `rm`
 into its own tables of trees and root files. The payload's guard takes that
 list from the settings denies instead, so a shell write now reaches whatever
 the `Edit` tool already could, but for the files it names whatever the denies
-say: the version and mise files (*The edit-target guard*), the dispatcher's
-state under the main checkout's `artifacts/dispatch/`, and the manifests
+say: the version and mise files (*The edit-target guard*), in a dispatched
+session the dispatcher's state under the main checkout's `artifacts/dispatch/`
+(*Headless dispatched sessions*), and the manifests
 `.harness/config.json` names under `manifests`, here `package.json`, which the
 edit guard holds by content rather than by a deny and a redirection, copy,
 move or in-place edit may not write (*Dependency manifests*, whose residuals
