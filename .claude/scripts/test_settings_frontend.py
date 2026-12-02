@@ -39,7 +39,7 @@ def edit_rules():
 
 class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
     ALSO_IN_SETTINGS = (
-        ".github/**", "package.json", "**/package.json", ".npmrc", "**/.npmrc",
+        ".github/**", ".npmrc", "**/.npmrc",
         "angular.json", "tsconfig.json", "tsconfig.app.json", "tsconfig.spec.json",
         "**/tsconfig*.json", "**/*.config.cjs", "**/*.config.mjs", "**/*.config.mts",
         "**/vitest.config.ts", "**/vite.config.ts", "**/playwright.config.ts",
@@ -63,6 +63,16 @@ class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
         for path in self.ALSO_IN_SETTINGS:
             with self.subTest(path=path):
                 self.assertIn(f"Edit({path})", config)
+
+    def test_package_json_is_not_denied(self):
+        # blueprint-harness#764: guard-edit-target.py admits a dependency
+        # change to a manifest the config names under `manifests` and refuses
+        # `scripts` and the rest, so the outright deny, which sent every
+        # version bump to the owner, is gone.
+        for rule in edit_rules():
+            for path in ("package.json", "web/package.json"):
+                with self.subTest(rule=rule, path=path):
+                    self.assertFalse(rule_matches(rule, path))
 
     def test_the_linters_own_config_is_the_stated_exception(self):
         # `/style-pass` records a corrected form in `eslint.config.js` and
