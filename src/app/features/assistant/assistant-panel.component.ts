@@ -314,9 +314,12 @@ export class AssistantPanelComponent {
 
   private scrollToEnd(): void {
     try {
-      void this.content()?.scrollToBottom(150);
+      this.content()
+        ?.scrollToBottom(150)
+        .catch(() => undefined);
     } catch {
-      // Not yet upgraded, as under a test: there is nothing to scroll.
+      // Not yet upgraded, as under a test: there is nothing to scroll. Upgraded but
+      // not loaded, Ionic rejects instead of throwing, which the `.catch` absorbs.
     }
   }
 }
