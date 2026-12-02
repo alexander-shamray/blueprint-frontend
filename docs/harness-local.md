@@ -151,9 +151,10 @@ either: a managed command has no per-target route for them, so the settings
 denies are the whole of what holds.
 
 **A new tool's `.config.ts` stays editable until someone names it.** The
-settings denies bind every session: an edit to `package.json`, a `tsconfig`,
+settings denies bind every session: an edit to a `tsconfig`,
 `capacitor.config.ts` or `playwright.config.ts` takes the owner's hand, as an
-edit to `.claude/**` does. `src/app/app.config.ts`, the composition root,
+edit to `.claude/**` does; `package.json` is held by its content instead
+(blueprint-harness#764). `src/app/app.config.ts`, the composition root,
 does not (blueprint-frontend#227): the list names the build configs that
 execute — `vitest`, `vite`, `playwright` and `capacitor`, each as
 `**/<name>.config.ts` — and not the `.ts` extension, which had matched the
@@ -202,12 +203,13 @@ out of the files** (blueprint-frontend#383). `test_codebase_index_frontend.py`,
 backend's plan 5 Task 7, and stay local because each reads this repository's
 own files, which no payload suite could hold; the harness's `IMPORT.md`,
 *Frontend audit, pinned at 41a3f45*, clusters A and F, records it. Each case's
-issue: the settings denies exist because `npm-checks.sh` runs `package.json`'s
-scripts and the JavaScript configuration on the host while `/ship` holds
-`Write`, so a session must not write what it is then told to run
-(blueprint-frontend#115); the server starts without a shell because the first
-`bash` on a stdio server's Windows PATH is WSL's launcher
-(blueprint-frontend#134), and through a Node launcher that judges the index
+issue: the settings denies exist because `npm-checks.sh` runs the JavaScript
+configuration on the host while `/ship` holds `Write`, so a session must not
+write what it is then told to run (blueprint-frontend#115), and `package.json`'s
+`scripts` is held for the same reason by `guard-edit-target.py`'s content rule,
+over the manifests `.harness/config.json` names (blueprint-harness#764); the
+server starts without a shell because the first `bash` on a stdio server's
+Windows PATH is WSL's launcher (blueprint-frontend#134), and through a Node launcher that judges the index
 first (blueprint-frontend#138); the CLI's pin is blueprint-frontend#147 and its
 hashed install blueprint-frontend#309. `/review-branch` says "do not fix the
 findings" while holding `Write` and `Edit`, and its input is prose in the
