@@ -51,6 +51,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # As in ci.yml's `web` job: the declared npm, before `npm ci` reads the lockfile.
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       - name: The game day's suite
         run: node --test e2e/game-day/harness-suite.mts
@@ -67,6 +70,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
       # A name with no scenario fails here, before any stack is started for it.
       - name: The scenarios to run, one job each
@@ -99,6 +104,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: The npm package.json declares
+        run: npm install -g "$(node -p 'require("./package.json").packageManager')"
       - run: npm ci
 
       # Apart from the retried download, as in ci.yml's e2e job: a `timeout` that kills npx
