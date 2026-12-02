@@ -10,7 +10,7 @@ means**: the two environmental failures that look like defects and are not.
 Read it before concluding a red smoke is a defect. What a local run needs is
 the table under *What the Playwright suite needs, and why it is CI's*,
 below.
-What follows is the rest: the prerequisites, the wrapper, and the three things
+What follows is the rest: the prerequisites, the wrapper, and the four things
 that have actually cost time here.
 
 ## The invocations
