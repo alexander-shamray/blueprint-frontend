@@ -170,6 +170,11 @@ __pycache__/
 # too often to go through a PR.
 /TODO.md
 
+# A release's hosts, written by tools/release-check/release_check.py from CI's
+# variables and never committed (#698): docs/client-architecture.md §12, *A
+# release build's hosts are generated, not committed*.
+/src/app/core/config/environment.release.ts
+
 
 # Signing material, at any depth (#691). Capacitor's Android template leaves
 # its keystore lines commented out and the iOS one has none, so a release
