@@ -136,7 +136,10 @@ class TheHostsCheck(unittest.TestCase):
     def test_every_tree_is_read(self):
         clean = self.tree({"a.js": b"ok"})
         dirty = self.tree({"b.js": b"example.invalid"})
-        self.assertEqual(1, quiet(["hosts", clean, dirty])[0])
+        for roots in ([clean, dirty], [dirty, clean]):
+            code, _, err = quiet(["hosts", *roots])
+            self.assertEqual(1, code, roots)
+            self.assertIn("b.js names example.invalid", err)
 
     def test_a_tree_that_is_missing_or_empty_is_unreadable_not_clean(self):
         empty = self.tree({})
