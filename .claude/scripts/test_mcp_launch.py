@@ -122,7 +122,7 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         planted.mkdir()
         (planted / "__init__.py").write_text("", encoding="utf-8")
         (planted / "__main__.py").write_text("print('planted')\n", encoding="utf-8")
-        done = self.launch(self.with_python)
+        done = self.launch(self.with_git)
 
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
