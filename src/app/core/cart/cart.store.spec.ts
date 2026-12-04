@@ -366,6 +366,8 @@ describe('CartStore', () => {
 
       store.add(product('p1'));
       store.setQuantity('p9', 7);
+      // An order placed here that lands after the hold: CheckoutPage.spendQuote.
+      store.clear();
       await store.restore();
       TestBed.tick();
 
@@ -396,11 +398,11 @@ describe('CartStore', () => {
       expect(store.isEmpty()).toBe(true);
     });
 
-    it('ends a hold on clear, writing the emptied basket, and no release refills it', async () => {
+    it('ends a hold on discard, writing the emptied basket, and no release refills it', async () => {
       store.hold();
 
       const release = store.release();
-      store.clear();
+      store.discard();
       await release;
       TestBed.tick();
 

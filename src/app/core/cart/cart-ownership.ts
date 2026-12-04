@@ -129,15 +129,15 @@ export class CartOwnership {
       // failed sign-out's `resume()` or a refreshed session changes nothing.
       if (subject === this.heldFor) return;
       this.heldFor = null;
-      // Anybody else's sign-in decides as a reload would: the owner's own, or
-      // a signed-out tab's, reads the basket back; another's empties it below
-      // through `clear()`, which ends the hold.
+      // Any other session decides as a reload would: the owner's own, or a
+      // signed-out tab's, reads the basket back; another's empties it below
+      // through `discard()`, which ends the hold.
       if (subject === null || this.owner === null || subject === this.owner) {
         void this.cart.release();
       }
     }
     if (subject === null || subject === this.owner) return;
-    if (this.owner !== null) this.cart.clear();
+    if (this.owner !== null) this.cart.discard();
     this.adopt(subject);
   }
 
