@@ -4,6 +4,7 @@
 Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_npm_checks.py'
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -20,14 +21,29 @@ GIT = shutil.which("git")
 
 # The programs a command may be granted, and no other; a forbidden list passes
 # every one it does not name. `git` and `gh` run a program through an alias,
-# so each needs a subcommand word, and `py` and `bash` are granted only pinned.
-# None of the rest is a package runner, an interpreter, a shell or a wrapper
-# that runs whatever follows it.
+# so each needs a subcommand word from its list below, and `py` and `bash`
+# are granted only pinned. None of the rest is a package runner, an
+# interpreter, a shell or a wrapper that runs whatever follows it.
 ALLOWED_PROGRAMS = frozenset({"git", "gh", "ls", "wc", "rm"})
-# The subcommands that define a program, or run whatever follows them.
-GH_RUNNERS = frozenset({"alias", "config", "extension", "extensions", "ext"})
-GIT_RUNNERS = frozenset({"config", "submodule", "bisect", "difftool", "mergetool", "filter-branch",
-                         "rebase", "grep"})
+# The git and gh subcommands a grant may name, and no other, for the same
+# reason: an unlisted one may run a program, as `git archive --exec`, `git
+# clone -c core.fsmonitor=` and a gh extension or alias do.
+GIT_SUBCOMMANDS = frozenset({"add", "branch", "commit", "diff", "log", "merge-base", "remote",
+                             "rev-parse", "show", "status", "worktree"})
+GH_SUBCOMMANDS = frozenset({"pr"})
+# These take `--upload-pack` or `--receive-pack`, which runs a program when
+# the remote is a path, so a grant of one names `origin` after bare flags,
+# whose URL only a refused `git config` moves, or ends without a wildcard.
+GIT_REMOTE_SUBCOMMANDS = frozenset({"fetch", "pull", "push"})
+TO_ORIGIN = re.compile(
+    r"\S+ [a-z]+(?: -[a-z]| --(?!upload-pack|receive-pack|exec)[a-z][a-z-]*)*"
+    r"(?: origin(?:[\s:].*)?)?", re.DOTALL)
+# What test_pick_python.py reads a launcher with; it leaves out every `local`
+# path, this suite's runner among them, and hands that one to this suite.
+_spec = importlib.util.spec_from_file_location("pick_python_cases",
+                                               SCRIPTS / "test_pick_python.py")
+PICK = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(PICK)
 # The suffixes Windows runs a program by: npm installs `npx.cmd` beside `npx`.
 SHIM_SUFFIXES = (".exe", ".cmd", ".bat", ".ps1")
 # `py` is the launcher `.harness/agent-rules.md` requires, so it is granted,
@@ -67,9 +83,13 @@ def refused_grant(grant):
         return True
     word = program_word(grant)
     if word in ("git", "gh"):
-        subcommand = re.match(r"\S+ ([a-z][a-z-]*)(?=[\s:*]|$)", grant.strip())
-        runners = GH_RUNNERS if word == "gh" else GIT_RUNNERS
-        return subcommand is None or subcommand.group(1) in runners
+        # A `*` right after the word ends no word: `git d*` admits `difftool`.
+        subcommand = re.match(r"\S+ ([a-z][a-z-]*)(?=\s|:\*|$)", grant.strip())
+        if subcommand is None:
+            return True
+        if word == "git" and subcommand.group(1) in GIT_REMOTE_SUBCOMMANDS:
+            return not TO_ORIGIN.fullmatch(grant.strip())
+        return subcommand.group(1) not in (GH_SUBCOMMANDS if word == "gh" else GIT_SUBCOMMANDS)
     if word == "py":
         return not PINNED_PY.fullmatch(grant.strip())
     if word == "bash":
@@ -84,6 +104,20 @@ def code(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     return "\n".join(re.sub(r'"[^"\n]*"', '""', line) for line in lines
                      if not line.lstrip().startswith("#"))
+
+
+def pick_python_breaches(source):
+    """What holds a launcher off the pick-python rule, read with
+    test_pick_python.py's own patterns: a code line naming an interpreter
+    itself, no `$python` run, or one with no `pick-python.sh` sourced."""
+    lines = [line for line in source.splitlines() if not line.lstrip().startswith("#")]
+    found = [line.strip() for line in lines if PICK.NAMED.search(PICK.MESSAGE.sub("", line))]
+    text = "\n".join(lines)
+    if not re.search(r"(?<![\w{])\$python\b", text):
+        found.append("no $python run")
+    elif not re.search(r"(?:^|[\s;&|{(])(?:\.|source)\s+\S*pick-python\.sh", text, re.MULTILINE):
+        found.append("a $python run with no pick-python.sh sourced")
+    return found
 
 
 def setUpModule():
@@ -165,6 +199,20 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
                       "gh extensions:*", "git config:*", "git submodule foreach:*",
                       "git bisect run:*", "git difftool:*", "git rebase:*", "git grep:*",
                       "gh config set:*",
+                      # A `*` straight after the word ends no word, so each
+                      # admits a runner: `difftool`, `rebase`, `extension`.
+                      "git diff*", "git d*", "git re*", "gh ex*", "gh pr*",
+                      # A subcommand off the list runs a program by a flag,
+                      # and a gh word may be an extension or an alias.
+                      "git ls-remote:*", "git archive:*", "git clone:*",
+                      "git fetch:*", "git pull:*", "git push:*", "gh co:*",
+                      "gh my-extension:*", "gh api:*",
+                      # A remote that is a path runs the pack program named.
+                      "git fetch /tmp/x:*", "git fetch originx:*",
+                      "git fetch origin*", "git push -u origin*",
+                      "git fetch --upload-pack=x origin:*",
+                      "git fetch --upload-pack origin:*",
+                      "git push --receive-pack=x origin:*",
                       # A path picks the program outright.
                       "/tmp/x/git diff:*", "/tmp/x/ls:*", "C:\\x\\git.exe diff:*"):
             with self.subTest(grant=grant):
@@ -180,10 +228,25 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
                       "py -3.12 .claude/scripts/dispatch_board.py tasks start:*",
                       "py -3.12 .claude/scripts/dispatch_board.py tasks back:*",
                       "py -3.12 .claude/scripts/shard-harness-suite.py --selective",
-                      "git diff:*",
+                      "git diff:*", "git diff", "git branch", "git remote -v",
+                      "git merge-base --is-ancestor:*", "git worktree list:*",
+                      "git fetch origin:*", "git push -u origin:*", "git push origin:*",
+                      "git pull --ff-only",
                       "gh pr checks:*", "ls:*"):
             with self.subTest(grant=grant):
                 self.assertFalse(refused_grant(grant))
+
+    def test_the_settings_git_and_gh_grants_hold_to_the_same_lists(self):
+        # The subcommand lists were read from the commands and these grants;
+        # a sync that adds one off them fails here, not at its first run.
+        settings = json.loads((SCRIPTS.parent / "settings.json").read_text(encoding="utf-8"))
+        grants = [inner.group(1) for rule in settings["permissions"]["allow"]
+                  if (inner := re.fullmatch(r"Bash\((.*)\)", rule, re.DOTALL))
+                  and program_word(inner.group(1)) in ("git", "gh")]
+        for grant in grants:
+            with self.subTest(grant=grant):
+                self.assertFalse(refused_grant(grant))
+        self.assertGreater(len(grants), 5, "found almost no git grants in settings")
 
     def test_the_check_runner_helper_takes_no_free_parameter(self):
         # The script names and the flags are literals, and the one argument is
@@ -249,6 +312,32 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
         for word in ("e2e", "playwright"):
             with self.subTest(word=word):
                 self.assertNotIn(word, source)
+
+
+class TheCheckRunnerTakesTheRulesPython(unittest.TestCase):
+    """docs/harness-boundaries.md, *The guard launcher*, hands this check to
+    the target's suite for a `local` launcher, which test_pick_python.py no
+    longer reads; the recorder case below only sees that a record ran."""
+
+    def test_the_recorder_runs_the_chosen_python_and_names_none(self):
+        source = (SCRIPTS / "npm-checks.sh").read_text(encoding="utf-8")
+        self.assertEqual([], pick_python_breaches(source))
+
+    def test_the_reader_sees_each_way_off_the_rule(self):
+        # The subject of the case above: each copy breaks the rule once.
+        source = (SCRIPTS / "npm-checks.sh").read_text(encoding="utf-8")
+        run, sourced = '$python "$timings" record', '. "$here/pick-python.sh" && '
+        self.assertIn(run, source)
+        self.assertIn(sourced, source)
+        for copy in (source.replace(run, 'python3 "$timings" record'),
+                     source.replace(run, 'py -3.12 "$timings" record'),
+                     source.replace(run, '$python "$timings" record || python "$timings" record'),
+                     source.replace(sourced, ""),
+                     source.replace(sourced, "").replace(
+                         "\ntimings=", '\n# . "$here/pick-python.sh"\ntimings=', 1),
+                     source + 'printf "%s" x | python3 -c pass\n'):
+            with self.subTest(copy=copy[-120:]):
+                self.assertNotEqual([], pick_python_breaches(copy))
 
 
 class TheCheckRunnerRunsOnlyItsFixedCommands(unittest.TestCase):
