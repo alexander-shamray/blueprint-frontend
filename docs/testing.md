@@ -247,9 +247,10 @@ broke.
 
 **So no command runs it.** `npm-checks.sh` offers no `e2e` mode, `/ship` and
 `/review-branch` both say plainly that the suite was not run rather than
-implying it was green. CI's `e2e` job is where it runs — on pull requests
-that reach anything it tests (`tools/e2e-reach/README.md`), and on every push
-to `main` — split into shards (`docs/client-architecture.md` §14).
+implying it was green. CI's `e2e-shard` jobs are where it runs, one per shard
+— on pull requests that reach anything it tests (`tools/e2e-reach/README.md`),
+and on every push to `main` — and the required `e2e` check reads their result
+(`docs/client-architecture.md` §14).
 **Not on every push**, which this said and which `ci.yml` contradicts in its
 own opening comment: the triggers are `push: branches: [main]` and
 `pull_request`, deliberately, because an unqualified `push:` ran both jobs
