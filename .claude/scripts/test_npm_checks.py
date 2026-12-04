@@ -28,16 +28,20 @@ ALLOWED_PROGRAMS = frozenset({"git", "gh", "ls", "wc", "rm"})
 # The git and gh subcommands a grant may name, and no other, for the same
 # reason: an unlisted one may run a program, as `git archive --exec`, `git
 # clone -c core.fsmonitor=` and a gh extension or alias do.
-GIT_SUBCOMMANDS = frozenset({"add", "branch", "commit", "diff", "log", "merge-base", "remote",
+GIT_SUBCOMMANDS = frozenset({"add", "branch", "commit", "diff", "log", "merge-base",
                              "rev-parse", "show", "status", "worktree"})
 GH_SUBCOMMANDS = frozenset({"pr"})
 # These take `--upload-pack` or `--receive-pack`, which runs a program when
-# the remote is a path, so a grant of one names `origin` after bare flags,
-# whose URL only a refused `git config` moves, or ends without a wildcard.
+# the remote is a path, so a grant of one names `origin` after valueless flags
+# from a fixed set, or ends without a wildcard: a flag that takes a value takes
+# `origin` as it, and git reads `--upload` as `--upload-pack`.
 GIT_REMOTE_SUBCOMMANDS = frozenset({"fetch", "pull", "push"})
 TO_ORIGIN = re.compile(
-    r"\S+ [a-z]+(?: -[a-z]| --(?!upload-pack|receive-pack|exec)[a-z][a-z-]*)*"
+    r"\S+ [a-z]+(?: -u| --(?:set-upstream|ff-only|prune|tags))*"
     r"(?: origin(?:[\s:].*)?)?", re.DOTALL)
+# `git remote` only lists: `set-url`, `add` or `rename` moves the URL the
+# origin rule above trusts, which otherwise only a refused `git config` moves.
+READ_REMOTE = re.compile(r"\S+ remote(?: -v)?")
 # What test_pick_python.py reads a launcher with; it leaves out every `local`
 # path, this suite's runner among them, and hands that one to this suite.
 _spec = importlib.util.spec_from_file_location("pick_python_cases",
@@ -89,6 +93,8 @@ def refused_grant(grant):
             return True
         if word == "git" and subcommand.group(1) in GIT_REMOTE_SUBCOMMANDS:
             return not TO_ORIGIN.fullmatch(grant.strip())
+        if word == "git" and subcommand.group(1) == "remote":
+            return not READ_REMOTE.fullmatch(grant.strip())
         return subcommand.group(1) not in (GH_SUBCOMMANDS if word == "gh" else GIT_SUBCOMMANDS)
     if word == "py":
         return not PINNED_PY.fullmatch(grant.strip())
@@ -213,6 +219,12 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
                       "git fetch --upload-pack=x origin:*",
                       "git fetch --upload-pack origin:*",
                       "git push --receive-pack=x origin:*",
+                      # A flag that takes a value takes `origin` as it, an
+                      # abbreviation is the flag, and a remote write moves origin.
+                      "git push -o origin:*", "git push --repo origin:*",
+                      "git fetch --upload origin:*",
+                      "git remote:*", "git remote set-url:*", "git remote add:*",
+                      "git remote rename:*", "git remote -v:*",
                       # A path picks the program outright.
                       "/tmp/x/git diff:*", "/tmp/x/ls:*", "C:\\x\\git.exe diff:*"):
             with self.subTest(grant=grant):
@@ -353,7 +365,8 @@ class TheCheckRunnerRunsOnlyItsFixedCommands(unittest.TestCase):
         base, env = TheCheckRunnerRecordsItsTime.scratch(
             self, 0, Path(holder.name) / "timings.jsonl")
         out = subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), *args],
-                             capture_output=True, text=True, cwd=str(base), env=env)
+                             capture_output=True, text=True, encoding="utf-8",
+                             cwd=str(base), env=env)
         log = base / "argv.log"
         lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return out, [line for line in lines if line.split(" ", 1)[0] in ("npm", "npx")]
