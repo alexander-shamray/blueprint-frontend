@@ -178,13 +178,16 @@ class Reads(unittest.TestCase):
     build, server or specs read would be a change the job runs on and the decision skips."""
 
     def test_no_configuration_the_job_reads_names_a_listed_path(self):
-        files = tracked("package.json", "angular.json", "tsconfig*.json", "playwright.config.*",
-                        ".npmrc")
-        self.assertTrue(any(f.name == "angular.json" for f in files), files)
+        files = tracked("package.json", "angular.json", "tsconfig*.json", "e2e/tsconfig*.json",
+                        "playwright.config.*", ".npmrc")
+        names = {f.relative_to(ROOT).as_posix() for f in files}
+        self.assertLessEqual({"angular.json", "e2e/tsconfig.json"}, names)
         for file in files:
+            # A value is read from its own file's directory, so `../docs/x` in e2e/ is docs/x.
+            here = file.parent.relative_to(ROOT).as_posix()
             for value in QUOTED.findall(file.read_text(encoding="utf-8")):
-                path = value.removeprefix("./")
-                with self.subTest(file=file.name, value=value):
+                path = os.path.normpath(os.path.join(here, value)).replace(os.sep, "/")
+                with self.subTest(file=file.relative_to(ROOT).as_posix(), value=value):
                     self.assertFalse(unread(path) or unread(path + "/"))
 
     def test_no_spec_imports_from_a_listed_path(self):
