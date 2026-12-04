@@ -144,7 +144,8 @@ class TheHostsCheck(unittest.TestCase):
         self.assertEqual(2, quiet(["hosts", str(Path(empty, "absent"))])[0])
 
     def test_an_empty_tree_beside_a_clean_one_is_unreadable(self):
-        # The Android call reads the build and the synced assets; a sync not run is no pass.
+        # The signed Android path (#101) will read the build and the synced assets; a sync not
+        # run is no pass.
         clean = self.tree({"a.js": b"ok"})
         empty = self.tree({})
         self.assertEqual(2, quiet(["hosts", clean, empty])[0])
