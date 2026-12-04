@@ -222,9 +222,10 @@ part lives.
 
 **Taken against `main` at `e6e580d`**, with 79 transcript directories read,
 over the responses from 2026-11-13, the day after the last section, to
-2026-12-04: three weeks, against that section's four days. It is the
-longer span `token-plan.md`, *Owed*, asked of the wake share, and the first
-with blueprint-backend#857 closed, so step 7d's table is the settled one.
+2026-12-04: three weeks, against that section's four days, which it said
+settle no exit. It is the longer span of the wake share #370 asked for, and
+the first with blueprint-backend#857 closed, so step 7d's table is the
+settled one.
 
 | | |
 |---|---|
