@@ -148,7 +148,10 @@ class TheHostsCheck(unittest.TestCase):
         # run is no pass.
         clean = self.tree({"a.js": b"ok"})
         empty = self.tree({})
-        self.assertEqual(2, quiet(["hosts", clean, empty])[0])
+        code, _, err = quiet(["hosts", clean, empty])
+        self.assertEqual(2, code)
+        self.assertIn(f"no file to read under {empty}", err)
+        self.assertNotIn(clean, err)
 
 
 APPEARANCE = "document.documentElement.classList.add('x')"
