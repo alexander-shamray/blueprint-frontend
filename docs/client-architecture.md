@@ -1818,6 +1818,21 @@ minutes, and runs the Playwright smoke against it. It is deliberately not
 any outcome it captures `docker compose logs`; on failure it uploads those logs
 together with `test-results/`.
 
+Since #750 and #751 that work runs as three jobs, and the required check is
+still the one named `e2e`. `e2e-reach` decides whether a pull request reaches
+anything the suite tests, by the rule `tools/e2e-reach/README.md` owns, and a
+push to `main` always tests. `e2e-shard` runs the steps above once per
+Playwright shard, each on its own runner against a stack of its own, so the
+suite's wall time is split while its specs still run one at a time against an
+unshared `demo` user. `e2e` passes only when the decision ran and either said
+the change reaches nothing or every shard passed; it runs on every outcome, so
+a shard that failed, was cancelled or never started fails it rather than
+leaving the check skipped, which the ruleset would read as a pass. The
+platform's images are pulled on every run, not cached: the pull is about a
+third of the platform's start, its images run to gigabytes, and a cache that
+size would not load faster than a parallel pull and would evict the npm and
+browser caches from the repository's allowance.
+
 The same job is where wire-type drift is noticed (#98): `e2e/wire-drift.spec.ts`
 fetches the Catalog and Ordering OpenAPI documents with the `demo` user's token
 and holds `core/api/types.ts` against them, failing when the backend removes,
