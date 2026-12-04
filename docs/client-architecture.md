@@ -1661,10 +1661,11 @@ replaced; `.gitignore` keeps the result out of the repository, and
 `angular.json`'s `release` configuration swaps it in, through `npm run
 build:release`. The committed file keeps its placeholders, since the unit
 specs load it (`native-auth.strategy.spec.ts`), and `npm run build` still
-builds them: it is CI's build, not a release. A release artefact is read
-before it leaves CI by the same tool's `hosts` check, which refuses a tree
-naming `example.invalid`; §14 says where it runs, and the signed Android path
-#101 will add is to run it over the synced assets. A runtime `config.json`
+builds them: it is CI's build, not a release. The same tool's `hosts` check,
+which refuses a tree naming `example.invalid`, reads CI's own builds; §14 says
+where it runs. No release artefact leaves CI yet: the signed Android path #101
+will add is to run the check over the synced assets before one does. A
+runtime `config.json`
 read before bootstrap was rejected: the service worker's cache boundary (§16)
 and both native shells would each have to fetch, cache and fall back on it, for
 hosts that change only with a release. The tool's README owns what it refuses.

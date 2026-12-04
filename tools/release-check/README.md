@@ -49,10 +49,10 @@ file the build fails rather than falling back to the placeholders.
 
 Refuses, and names, every file under the directories given whose bytes hold
 `example.invalid`. A directory that is missing or holds no file is exit 2:
-a check that read nothing has not passed anything. A release artefact is read
-here before it leaves CI: the web bundle under `dist/`, and, once the signed
-Android path #101 adds exists, `android/app/src/main/assets/public` after its
-sync.
+a check that read nothing has not passed anything. CI reads its own web
+builds under `dist/` with it; no release artefact leaves CI yet, and the
+signed Android path #101 adds is to read
+`android/app/src/main/assets/public` with it, after its sync, before one does.
 
 ## `csp`
 
