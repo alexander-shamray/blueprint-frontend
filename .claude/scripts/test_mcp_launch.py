@@ -142,7 +142,7 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         done = self.launch(path)
 
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("stub-cli mcp --root . 1", done.stdout.strip())
+        self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
 
     def test_a_program_planted_in_the_main_checkout_is_not_started_from_a_worktree(self):
         # A session in a linked worktree fences the main checkout too, as
@@ -164,7 +164,7 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         done = self.launch(path, cwd=linked)
 
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual("stub-cli mcp --root . 1", done.stdout.strip())
+        self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
 
     def test_a_rollback_journal_beside_the_index_stops_it_before_the_server_starts(self):
         self.cache.mkdir(parents=True)
