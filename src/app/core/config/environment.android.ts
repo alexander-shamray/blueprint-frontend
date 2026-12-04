@@ -7,7 +7,8 @@ import type { Environment } from './environment.model';
  * Keycloak and the gateway — the emulator reaches its host at the fixed alias
  * `10.0.2.2`. Every other value is `environment.development.ts`'s, because
  * only the host's address changes; a packaged build talking to a deployed
- * stack uses `environment.ts` like any other release.
+ * stack uses the release environment like any other release
+ * (docs/client-architecture.md §12, *A release build's hosts are generated*).
  *
  * Two things must be true on the host side before this configuration works,
  * and neither is something this file can arrange:

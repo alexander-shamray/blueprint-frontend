@@ -15,9 +15,9 @@ const live = html.replace(/<!--[\s\S]*?-->/g, '');
 
 /**
  * The script `@angular/build`'s critical-CSS inlining (Beasties) writes into the
- * production `index.html`, copied by hand from a build. Nothing compares this
- * copy with `dist/`: an `@angular/build` that writes another one ships an
- * unstyled production shell with every gate green, so recopy it on a bump.
+ * production `index.html`, copied by hand from a build. The `web` job compares
+ * the policy with the built shell (`tools/release-check`, #703), so an
+ * `@angular/build` that writes another script fails there; recopy it then.
  */
 const CRITICAL_CSS_SCRIPT =
   "document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})";
