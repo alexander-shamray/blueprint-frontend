@@ -138,7 +138,7 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         planted = "codebase-index.exe" if os.name == "nt" else "codebase-index"
         shutil.copyfile(NODE, self.root / planted)
         os.chmod(self.root / planted, 0o755)
-        path = os.pathsep.join([".", str(self.root), str(self.with_python)])
+        path = os.pathsep.join([".", str(self.root), self.with_git])
         done = self.launch(path)
 
         self.assertEqual(0, done.returncode, done.stderr)
@@ -160,7 +160,7 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         planted.parent.mkdir()
         shutil.copyfile(NODE, planted)
         os.chmod(planted, 0o755)
-        path = os.pathsep.join([str(planted.parent), str(self.with_python)])
+        path = os.pathsep.join([str(planted.parent), self.with_git])
         done = self.launch(path, cwd=linked)
 
         self.assertEqual(0, done.returncode, done.stderr)
