@@ -103,8 +103,10 @@ export class CartOwnership {
    * A different owner while somebody is signed in here is another tab's
    * adoption, by another customer (#728). The tab holds the cart: it shows
    * none of their basket and writes nothing over it, until its own customer
-   * owns the basket again or a sign-in here judges it. Holding rather than
-   * emptying is what keeps two tabs from emptying the basket by turns.
+   * owns the basket again, another tab's sign-out removes the owner, or the
+   * session here changes: a sign-out or an expiry reads the basket back, and
+   * a sign-in judges it, each as a reload would. Holding rather than emptying
+   * is what keeps two tabs from emptying the basket by turns.
    */
   private async readOwnerAgain(): Promise<void> {
     const stored = await this.persistence.readOwner();
