@@ -267,7 +267,55 @@ jobs:
           done <<< "$ALLOWED"
           exit "$failed"
 
-  e2e:
+  # Whether `e2e-shard` runs: tools/e2e-reach/README.md owns the rule, and a pull request is judged
+  # by its base's copy, as `audit` judges the lockfile, so it cannot edit its own run away. Depth 2
+  # keeps the merge commit's parents, which the decision compares.
+  e2e-reach:
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.reach.outputs.test }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Decide whether e2e tests
+        id: reach
+        run: |
+          set -euo pipefail
+          script=tools/e2e-reach/e2e_reach.py
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git cat-file -e "HEAD^1:$script" 2>/dev/null
+          then
+            git show "HEAD^1:$script" > "$RUNNER_TEMP/e2e_reach.py"
+            echo "judging with the decision as of $(git rev-parse HEAD^1)"
+            verdict=$(python "$RUNNER_TEMP/e2e_reach.py")
+          else
+            verdict=test=true
+          fi
+          echo "$verdict"
+          echo "$verdict" >> "$GITHUB_OUTPUT"
+      # After the verdict above, which no change to the suite can move.
+      - name: Test the e2e decision
+        working-directory: tools/e2e-reach
+        run: python -m unittest
+
+  # One runner per Playwright shard, each with a stack of its own; the specs in a shard still run
+  # one at a time, for the reason playwright.config.ts gives. The required check is `e2e`, below.
+  e2e-shard:
+    needs: e2e-reach
+    if: needs.e2e-reach.outputs.test == 'true'
+    name: e2e (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     # Pulls the platform's images from the backend's registry, at the tag that follows each
     # image's newest signed build (blueprint-backend ADR-134), and builds only the broker, so
@@ -369,7 +417,7 @@ jobs:
           echo "The gateway never became ready." >&2
           exit 1
 
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - if: always()
         working-directory: blueprint-backend
@@ -378,10 +426,47 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-diagnostics
+          name: failure-diagnostics-${{ matrix.shard }}
           path: |
             compose.log
             test-results/
+
+  # The required check: a pass only when the decision ran and either reached nothing or every
+  # shard passed. It runs on every outcome, since a check left skipped reads as a pass to the
+  # ruleset, so a cancelled or unstarted shard fails here rather than vanishing.
+  e2e:
+    needs: [e2e-reach, e2e-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    steps:
+      - name: The decision ran, and every shard it asked for passed
+        env:
+          REACH: ${{ needs.e2e-reach.result }}
+          TEST: ${{ needs.e2e-reach.outputs.test }}
+          SHARDS: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "decision: $REACH, test=$TEST; shards: $SHARDS"
+          if [ "$REACH" != success ]; then
+            echo "::error::the e2e decision did not pass: $REACH"
+            exit 1
+          fi
+          case "$TEST" in
+            false) echo "the change reaches nothing e2e tests, so no shard ran" ;;
+            true)
+              if [ "$SHARDS" != success ]; then
+                echo "::error::the e2e shards did not all pass: $SHARDS"
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::the e2e decision said neither true nor false: '$TEST'"
+              exit 1
+              ;;
+          esac
 
   # The harness's own suite: docs/client-architecture.md §14 owns why it runs here, why on
   # this matrix and why on Python 3.12, and docs/testing.md what it needs. `setUpModule` fails
