@@ -2383,10 +2383,10 @@ A `<meta>` Content-Security-Policy in `src/index.html` sets `script-src 'self'`
 with the hashes of the appearance script and of the one the production build's
 critical-CSS inlining writes, `object-src 'none'` and `base-uri 'self'`;
 `src/app/core/config/csp.spec.ts` holds the hashes to the source's inline
-script and to a hand-kept copy of the build's. The e2e suite runs the
-development server, where the build's script is never written, so the `web`
-job hashes the inline scripts of the built `index.html` after its build and
-fails unless they are exactly the policy's hashes (#703, §14). It comes
+script and to a hand-kept copy of the build's; nothing compares that copy with
+a built `index.html`, since the e2e suite runs the development server, where
+the build's script is never written, and a check after the `web` job's build is
+`ci.yml`'s to add. It comes
 before any script, since a meta policy governs only what follows it, which is
 also why Capacitor's Android bridge, injected straight after `<head>`, is not
 refused. `connect-src` is not limited: the gateway, the issuer and the object
@@ -2395,6 +2395,13 @@ store differ per environment and `index.html` is one file for all of them.
 not in this repository; Angular's `security.autoCsp` would replace the hashes,
 and `angular.json` is not this change's to edit. A production build served
 locally and the development server both loaded with no violation reported.
+
+> **Superseded on 2026-12-04 as to what compares the copy with a build**
+> (#703). After its build, the `web` job hashes the inline scripts of the
+> built `index.html` with `tools/release-check/` and fails unless they are
+> exactly the policy's hashes (§14), so an `@angular/build` bump that changes
+> the critical-CSS script fails there rather than shipping an unstyled shell.
+> The paragraph above is the claim as it stood.
 
 ---
 
