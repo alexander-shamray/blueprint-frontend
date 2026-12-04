@@ -72,17 +72,18 @@ def release_environment(committed, values):
 
 def placeholder_files(roots):
     """Every file under `roots` whose bytes name the placeholder domain, as posix paths."""
-    found, seen = [], 0
+    found = []
     for root in roots:
         root = Path(root)
         if not root.is_dir():
             raise Unreadable(f"{root} is not a directory")
-        for path in sorted(p for p in root.rglob("*") if p.is_file()):
-            seen += 1
+        files = sorted(p for p in root.rglob("*") if p.is_file())
+        # Each root on its own: a full build beside an empty sync has still read nothing there.
+        if not files:
+            raise Unreadable(f"no file to read under {root}")
+        for path in files:
             if PLACEHOLDER.encode("ascii") in path.read_bytes():
                 found.append(path.as_posix())
-    if not seen:
-        raise Unreadable("no file to read under " + ", ".join(str(r) for r in roots))
     return found
 
 
