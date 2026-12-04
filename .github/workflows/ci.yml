@@ -706,7 +706,10 @@ jobs:
       # Manager project (ios/App/CapApp-SPM plus Package.swift) and there is
       # no App.xcworkspace to point at. A -workspace invocation fails with
       # "does not exist" rather than with anything about Swift.
-      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
+      - name: Compile, resolving packages from the committed Package.resolved alone
+        run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator
+          -onlyUsePackageResolvedVersionsForResolution CODE_SIGNING_ALLOWED=NO build
 
   # A pull request is not tested against the newest main before it lands
   # (docs/change-locality.md §6), so two that pass apart can fail together, and the run that shows
