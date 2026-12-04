@@ -1616,8 +1616,16 @@ that cross before either event arrives are still last-writer-wins.
 read it only at startup went on holding an owner another tab's sign-out had
 removed, so what it stored next was nobody's and the next sign-in adopted it
 (#724). Where the entry is gone, a tab still signed in writes itself back. A
-different stored owner is taken as it stands, and the basket is not emptied
-for it, since two tabs judging each other's adoption would empty it by turns.
+different stored owner, while a different customer is signed in here, is
+another customer's basket: taken as it stood, it showed that basket in this
+tab and stored this tab's lines under their ownership (#728). The tab now
+holds the cart instead, through `CartStore.hold()`: it shows an empty basket,
+ignores every change but a sign-in's emptying, writes nothing, and drops a
+standing quote. A sign-out there leaves the basket and its owner alone. The
+hold ends when its customer owns the basket again, when another tab's
+sign-out removes the owner, or when a sign-in here judges it as a reload
+would. Emptying the basket instead was rejected, since two tabs judging each
+other's adoption would empty it by turns.
 
 *What it costs at checkout.* Spec §5.3 says a sign-out alone changes
 nothing, so a held id is still the retry's. That is no longer so: emptying the
