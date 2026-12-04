@@ -1639,6 +1639,37 @@ was rejected: `core/cart` cannot see a feature's command state, and the basket
 on screen after a sign-out is the exposure this entry closes. A change of
 buyer already minted a new id. Spec §5.3's sentence is left as written.
 
+### A release build's hosts are generated, not committed
+
+*The claim.* Spec §4.1: production origins "are a deployment concern and are
+read from `environment.ts`"; the plan's Task 20 says `npm run build` points at
+the production hosts; and `environment.android.ts` says a packaged build
+talking to a deployed stack uses `environment.ts` like any other release.
+
+*What is true.* `environment.ts` holds three `example.invalid` hosts, which
+never resolve, and `production` is the default configuration, so `npm run
+build` ships them; nothing supplied real ones, and nothing failed a build that
+still carried them (#698). Such a build is green in every job and fails on its
+first call, which for a store build is after the upload.
+
+*Where it shows.* A release's hosts arrive at build time, as the development
+and emulator hosts already do. `tools/release-check/release_check.py
+environment` writes `src/app/core/config/environment.release.ts` from three
+variables, `BLUEPRINT_GATEWAY_URL`, `BLUEPRINT_ISSUER` and
+`BLUEPRINT_REDIRECT_URI`, as the committed file with each placeholder
+replaced; `.gitignore` keeps the result out of the repository, and
+`angular.json`'s `release` configuration swaps it in, through `npm run
+build:release`. The committed file keeps its placeholders, since the unit
+specs load it (`native-auth.strategy.spec.ts`), and `npm run build` still
+builds them: it is CI's build, not a release. A release artefact is read
+before it leaves CI by the same tool's `hosts` check, which refuses a tree
+naming `example.invalid`; §14 says where it runs, and the signed Android path
+#101 adds runs it over the synced assets. A runtime `config.json` read before
+bootstrap was rejected: the service worker's cache boundary (§16) and both
+native shells would each have to fetch, cache and fall back on it, for hosts
+that change only with a release. The tool's README owns what it refuses.
+Spec §4.1's sentence is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
@@ -1688,6 +1719,14 @@ and no document restates the number: it was set at what was measured on the day
 it went in, it ratchets only upward, and a PR that lowers it says why in its
 body. The provider is `@vitest/coverage-v8`, pinned exactly like Vitest itself
 because the two must agree.
+
+**After its build, the `web` job reads the artefact** with
+`tools/release-check/`, whose README owns each check. The built shell's inline
+scripts must be exactly the ones its Content-Security-Policy admits by hash
+(#703, §16). The bundle must be refused by the `hosts` check, since it carries
+the committed placeholders, and a second build, of the `release` configuration
+with `.test` hosts, must pass it (#698, §12): the refusal is the check seen to
+read its subject, and the pass the release path seen to replace every host.
 
 The `audit` job runs `npm audit --omit=dev` at `high` on its own, so a new
 advisory fails one job with one meaning and not `web`. Every pin is exact, so a
@@ -2337,10 +2376,10 @@ A `<meta>` Content-Security-Policy in `src/index.html` sets `script-src 'self'`
 with the hashes of the appearance script and of the one the production build's
 critical-CSS inlining writes, `object-src 'none'` and `base-uri 'self'`;
 `src/app/core/config/csp.spec.ts` holds the hashes to the source's inline
-script and to a hand-kept copy of the build's; nothing compares that copy with
-a built `index.html`, since the e2e suite runs the development server, where
-the build's script is never written, and a check after the `web` job's build is
-`ci.yml`'s to add. It comes
+script and to a hand-kept copy of the build's. The e2e suite runs the
+development server, where the build's script is never written, so the `web`
+job hashes the inline scripts of the built `index.html` after its build and
+fails unless they are exactly the policy's hashes (#703, §14). It comes
 before any script, since a meta policy governs only what follows it, which is
 also why Capacitor's Android bridge, injected straight after `<head>`, is not
 refused. `connect-src` is not limited: the gateway, the issuer and the object
