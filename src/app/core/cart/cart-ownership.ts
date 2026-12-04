@@ -36,6 +36,8 @@ export class CartOwnership {
   private readonly destroyRef = inject(DestroyRef);
   private readonly subject = computed(() => this.auth.user()()?.subject ?? null);
   private owner: string | null | typeof UNREAD_OWNER = null;
+  /** Who was signed in here when the cart was held for another owner. */
+  private heldFor: string | null = null;
   private following = false;
 
   /**
@@ -69,8 +71,11 @@ export class CartOwnership {
    * Empties the basket and forgets its owner, for a customer signing out.
    * Writes storage itself rather than waiting on the store's effect: on the
    * web a sign-out leaves the page, and a scheduled write may never run.
+   * A held cart is another customer's basket, so a sign-out here leaves it
+   * and its owner as they are (#728).
    */
   endSession(): void {
+    if (this.cart.held()) return;
     this.cart.clear();
     this.owner = null;
     void this.persistence.write([]).catch(() => undefined);
@@ -92,20 +97,52 @@ export class CartOwnership {
    * Takes the stored owner as this tab's own (#724). Where another tab's
    * sign-out removed it, a customer still signed in here adopts the basket
    * again, or the lines this tab stores next would be nobody's and the next
-   * sign-in by anybody would take them. Never empties the basket: a different
-   * owner is another tab's adoption, and two tabs judging each other's would
-   * empty it by turns. An owner storage will not give back changes nothing.
+   * sign-in by anybody would take them. An owner storage will not give back
+   * changes nothing.
+   *
+   * A different owner while somebody is signed in here is another tab's
+   * adoption, by another customer (#728). The tab holds the cart: it shows
+   * none of their basket and writes nothing over it, until its own customer
+   * owns the basket again or a sign-in here judges it. Holding rather than
+   * emptying is what keeps two tabs from emptying the basket by turns.
    */
   private async readOwnerAgain(): Promise<void> {
     const stored = await this.persistence.readOwner();
     if (stored === UNREAD_OWNER) return;
     this.owner = stored;
-    if (stored === null) this.signedIn(this.subject());
+    const subject = this.subject();
+    if (stored !== null && subject !== null && stored !== subject) {
+      this.heldFor = subject;
+      this.cart.hold();
+      return;
+    }
+    if (this.cart.held()) {
+      this.heldFor = null;
+      void this.cart.release();
+    }
+    if (stored === null) this.adopt(subject);
   }
 
   private signedIn(subject: string | null): void {
+    if (this.cart.held()) {
+      // The customer who was signed in when the cart was held, still: a
+      // failed sign-out's `resume()` or a refreshed session changes nothing.
+      if (subject === this.heldFor) return;
+      this.heldFor = null;
+      // Anybody else's sign-in decides as a reload would: the owner's own, or
+      // a signed-out tab's, reads the basket back; another's empties it below
+      // through `clear()`, which ends the hold.
+      if (subject === null || this.owner === null || subject === this.owner) {
+        void this.cart.release();
+      }
+    }
     if (subject === null || subject === this.owner) return;
     if (this.owner !== null) this.cart.clear();
+    this.adopt(subject);
+  }
+
+  private adopt(subject: string | null): void {
+    if (subject === null) return;
     this.owner = subject;
     void this.persistence.writeOwner(subject).catch(() => undefined);
   }

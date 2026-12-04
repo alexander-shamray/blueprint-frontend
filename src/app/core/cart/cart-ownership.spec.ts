@@ -142,6 +142,7 @@ describe('CartOwnership across tabs (#724)', () => {
   // The real persistence over localStorage, so the entry name the listener
   // matches is the one Preferences really writes.
   const OWNER_ENTRY = 'CapacitorStorage.blueprint.cart.owner';
+  const CART_ENTRY = 'CapacitorStorage.blueprint.cart';
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -169,7 +170,13 @@ describe('CartOwnership across tabs (#724)', () => {
       await new Promise((resolve) => setTimeout(resolve));
     };
     const stored = () => localStorage.getItem(OWNER_ENTRY);
-    return { cart, signIn, otherTabStores, stored, readOwner };
+    const storedCart = () => localStorage.getItem(CART_ENTRY);
+    /** Lets the store's scheduled persistence write run. */
+    const settle = async () => {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    return { cart, ownership, signIn, otherTabStores, stored, storedCart, settle, readOwner };
   }
 
   it("writes the owner back when another tab's sign-out removed it", async () => {
@@ -211,18 +218,20 @@ describe('CartOwnership across tabs (#724)', () => {
   });
 
   it("takes another customer's adoption without emptying their basket", async () => {
-    const { cart, signIn, otherTabStores, stored } = await tab();
+    const { cart, signIn, otherTabStores, stored, storedCart, settle } = await tab();
     signIn('s1');
     cart.add(product);
+    await settle();
 
     await otherTabStores('s2');
 
-    expect(cart.count()).toBe(1);
     expect(stored()).toBe('s2');
-    // Owned by s2 here too, so s2 signing in to this tab keeps it.
+    expect(JSON.parse(storedCart() ?? '[]')).toHaveLength(1);
+    // Owned by s2 here too, so s2 signing in to this tab gets it back.
     signIn(null);
     signIn('s2');
-    expect(cart.count()).toBe(1);
+    await vi.waitFor(() => expect(cart.count()).toBe(1));
+    expect(cart.held()).toBe(false);
   });
 
   it('keeps the owner it holds when the storage that changed will not be read', async () => {
@@ -244,5 +253,129 @@ describe('CartOwnership across tabs (#724)', () => {
     await otherTabStores(null, 'somebody.else');
 
     expect(readOwner).not.toHaveBeenCalled();
+  });
+});
+
+describe("CartOwnership holding another customer's basket (#728)", () => {
+  const OWNER_ENTRY = 'CapacitorStorage.blueprint.cart.owner';
+  const CART_ENTRY = 'CapacitorStorage.blueprint.cart';
+  const theirs = [{ productId: 'p2', name: 'Theirs', amount: 5, currency: 'EUR', quantity: 3 }];
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+  });
+
+  /**
+   * One tab signed in as s1 with a line of its own, then another tab signed
+   * in as s2 adopts the basket and stores s2's lines.
+   */
+  async function heldTab() {
+    const user = signal<CurrentUser | null>(null);
+    TestBed.configureTestingModule({
+      providers: [{ provide: AuthService, useValue: { user: () => user } }],
+    });
+    const cart = TestBed.inject(CartStore);
+    const persistence = TestBed.inject(CartPersistence);
+    const ownership = TestBed.inject(CartOwnership);
+    await ownership.follow();
+    const signIn = (subject: string | null) => {
+      user.set(subject === null ? null : customer(subject));
+      TestBed.tick();
+    };
+    const settle = async () => {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const otherTabStores = async (owner: string | null, lines?: typeof theirs) => {
+      if (lines) {
+        await persistence.write(lines);
+        window.dispatchEvent(new StorageEvent('storage', { key: CART_ENTRY }));
+      }
+      await persistence.writeOwner(owner);
+      window.dispatchEvent(new StorageEvent('storage', { key: OWNER_ENTRY }));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const storedCart = () => JSON.parse(localStorage.getItem(CART_ENTRY) ?? '[]') as unknown[];
+    const stored = () => localStorage.getItem(OWNER_ENTRY);
+
+    signIn('s1');
+    cart.add(product);
+    await settle();
+    await otherTabStores('s2', theirs);
+    return { cart, ownership, signIn, settle, otherTabStores, storedCart, stored };
+  }
+
+  it("shows none of the other customer's basket to the tab still signed in", async () => {
+    const { cart } = await heldTab();
+
+    expect(cart.held()).toBe(true);
+    expect(cart.isEmpty()).toBe(true);
+  });
+
+  it("writes nothing over the other customer's basket", async () => {
+    const { cart, settle, storedCart, stored } = await heldTab();
+
+    cart.add(product);
+    cart.setQuantity('p2', 9);
+    await settle();
+
+    expect(cart.isEmpty()).toBe(true);
+    expect(storedCart()).toEqual(theirs);
+    expect(stored()).toBe('s2');
+  });
+
+  it('leaves the basket and its owner alone on a sign-out here, and after it fails', async () => {
+    const { ownership, settle, storedCart, stored } = await heldTab();
+
+    ownership.endSession();
+    ownership.resume();
+    await settle();
+
+    expect(storedCart()).toEqual(theirs);
+    expect(stored()).toBe('s2');
+  });
+
+  it('gives the basket back once its customer owns it again', async () => {
+    const { cart, otherTabStores } = await heldTab();
+
+    await otherTabStores('s1');
+
+    await vi.waitFor(() => expect(cart.held()).toBe(false));
+    expect(cart.lines()).toEqual(theirs);
+  });
+
+  it("re-adopts the basket another tab's sign-out emptied", async () => {
+    const { cart, otherTabStores, stored } = await heldTab();
+
+    await otherTabStores(null, []);
+
+    await vi.waitFor(() => expect(cart.held()).toBe(false));
+    expect(stored()).toBe('s1');
+    cart.add(product);
+    expect(cart.count()).toBe(1);
+  });
+
+  it('empties the basket for a sign-in here by a third customer', async () => {
+    const { cart, signIn, settle, storedCart, stored } = await heldTab();
+
+    signIn('s3');
+    await settle();
+
+    expect(cart.held()).toBe(false);
+    expect(storedCart()).toEqual([]);
+    expect(stored()).toBe('s3');
+  });
+
+  it('two tabs holding each other never empty the basket by turns', async () => {
+    const { cart, otherTabStores, settle, storedCart } = await heldTab();
+
+    // The other tab's customer adds a line; this tab hears it and keeps out.
+    const more = [...theirs, { ...theirs[0], productId: 'p3' }];
+    await otherTabStores('s2', more);
+    await settle();
+
+    expect(cart.isEmpty()).toBe(true);
+    expect(storedCart()).toEqual(more);
   });
 });

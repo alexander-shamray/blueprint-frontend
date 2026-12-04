@@ -332,4 +332,90 @@ describe('CartStore', () => {
     expect(write).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledWith([]);
   });
+
+  describe('hold (#728)', () => {
+    const stored = [{ productId: 'p9', name: 'Theirs', amount: 5, currency: 'EUR', quantity: 2 }];
+    let read: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      write = vi.fn(async () => undefined);
+      read = vi.fn(async () => stored);
+      TestBed.configureTestingModule({
+        providers: [CartStore, { provide: CartPersistence, useValue: { read, write } }],
+      });
+      store = TestBed.inject(CartStore);
+    });
+
+    it('empties the screen without writing, and drops a standing quote', async () => {
+      await store.restore();
+      const before = store.version();
+
+      store.hold();
+      TestBed.tick();
+
+      expect(store.held()).toBe(true);
+      expect(store.isEmpty()).toBe(true);
+      expect(store.version()).toBeGreaterThan(before);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('changes nothing for a mutator or a restore while held', async () => {
+      store.hold();
+      const before = store.version();
+
+      store.add(product('p1'));
+      store.setQuantity('p9', 7);
+      await store.restore();
+      TestBed.tick();
+
+      expect(store.isEmpty()).toBe(true);
+      expect(store.version()).toBe(before);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('reads the stored basket back on release, writing nothing', async () => {
+      store.hold();
+
+      await store.release();
+      TestBed.tick();
+
+      expect(store.held()).toBe(false);
+      expect(store.lines()).toEqual(stored);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('lets a hold taken while a release reads win', async () => {
+      store.hold();
+
+      const release = store.release();
+      store.hold();
+      await release;
+
+      expect(store.held()).toBe(true);
+      expect(store.isEmpty()).toBe(true);
+    });
+
+    it('ends a hold on clear, writing the emptied basket, and no release refills it', async () => {
+      store.hold();
+
+      const release = store.release();
+      store.clear();
+      await release;
+      TestBed.tick();
+
+      expect(store.held()).toBe(false);
+      expect(store.isEmpty()).toBe(true);
+      expect(write).toHaveBeenLastCalledWith([]);
+    });
+
+    it('does nothing on release when not held', async () => {
+      store.add(product('p1'));
+
+      await store.release();
+
+      expect(read).not.toHaveBeenCalled();
+      expect(store.count()).toBe(1);
+    });
+  });
 });
