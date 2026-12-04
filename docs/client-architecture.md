@@ -1841,10 +1841,10 @@ and 12 to 37, median 15, to unpacking and configuring; a cache of the archives
 touches neither. Downloading the same 152 MB of archives took 2 to 73 seconds,
 median 3, and 35 or more in only three jobs, while the 125 MB browser cache
 took 3 to 8 seconds to restore in those same jobs, median 5. A cache of the
-archives would therefore make the usual run slower; its mean saving, about ten seconds a job, comes
-only from the mirror's slow hours, and it would cost apt a downloads
-directory the runner may restore into and a key on the runner image, whose
-updates move eleven of the archives.
+archives would therefore make the usual run slower; its mean saving, about
+ten seconds a job, comes only from the mirror's slow hours, and it would cost
+apt a downloads directory the runner may restore into and a key on the runner
+image, whose updates move eleven of the archives.
 
 The same job is where wire-type drift is noticed (#98): `e2e/wire-drift.spec.ts`
 fetches the Catalog and Ordering OpenAPI documents with the `demo` user's token
