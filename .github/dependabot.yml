@@ -57,6 +57,15 @@ updates:
       # supports: a deliberate edit, not a bump.
       - dependency-name: 'com.android.tools.build:gradle'
         update-types: [version-update:semver-major]
+    groups:
+      # Every plugin and library, the Gradle wrapper included, moves its
+      # minor and patch releases in one pull request, which CI's android
+      # job builds whole. A major still opens its own, and the plugin's
+      # major stays under the ignore above.
+      gradle:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
@@ -68,3 +77,10 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    groups:
+      # Every action's minor and patch releases in one pull request; a
+      # major still opens its own.
+      actions:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
