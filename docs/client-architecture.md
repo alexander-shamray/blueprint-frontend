@@ -1833,6 +1833,18 @@ third of the platform's start, its images run to gigabytes, and a cache that
 size would not load faster than a parallel pull and would evict the npm and
 browser caches from the repository's allowance.
 
+The browsers' system packages are not cached either, and #751 measured why.
+Over fifteen `e2e` and `e2e-shard` jobs of 4 December 2026, `install-deps`
+took 22 to 106 seconds, median 28: about 5 to resolve, about 15 to unpack and
+configure, and the rest to download the same 152 MB of archives, which took
+3 seconds or less in eight of them and 35 to 73 in three. Only the download is
+a cache's to take back, and the 125 MB browser cache took 3 to 8 seconds to
+restore in those same jobs, median 5. A cache of the archives would therefore
+make the usual run slower; its mean saving, about ten seconds a job, comes
+only from the mirror's slow hours, and it would cost apt a downloads
+directory the runner may restore into and a key on the runner image, whose
+updates move eleven of the archives.
+
 The same job is where wire-type drift is noticed (#98): `e2e/wire-drift.spec.ts`
 fetches the Catalog and Ordering OpenAPI documents with the `demo` user's token
 and holds `core/api/types.ts` against them, failing when the backend removes,
