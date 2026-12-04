@@ -325,6 +325,28 @@ describe("CartOwnership holding another customer's basket (#728)", () => {
     expect(stored()).toBe('s2');
   });
 
+  it("leaves the other customer's basket alone when an order placed here lands", async () => {
+    const { cart, settle, storedCart, stored } = await heldTab();
+
+    cart.clear();
+    await settle();
+
+    expect(cart.held()).toBe(true);
+    expect(storedCart()).toEqual(theirs);
+    expect(stored()).toBe('s2');
+  });
+
+  it('reads the basket back once the session here ends, as a reload would', async () => {
+    const { cart, ownership, signIn, stored } = await heldTab();
+
+    ownership.endSession();
+    signIn(null);
+
+    await vi.waitFor(() => expect(cart.held()).toBe(false));
+    expect(cart.lines()).toEqual(theirs);
+    expect(stored()).toBe('s2');
+  });
+
   it('leaves the basket and its owner alone on a sign-out here, and after it fails', async () => {
     const { ownership, settle, storedCart, stored } = await heldTab();
 

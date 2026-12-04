@@ -155,8 +155,8 @@ export class CartStore {
   /**
    * Stops showing and writing the basket, because storage holds another
    * customer's (#728). Empties the screen without touching storage, and moves
-   * the version so a quote standing here is dropped. Every mutator but
-   * `clear()` changes nothing until `release()` or `clear()` ends the hold.
+   * the version so a quote standing here is dropped. Every mutator changes
+   * nothing until `release()` or `discard()` ends the hold.
    */
   hold(): void {
     this.holds += 1;
@@ -301,15 +301,23 @@ export class CartStore {
   clear(): void {
     // Through `mutate` like every other mutator, so an emptied basket moves
     // the version too: a quote priced for the basket that has just been spent
-    // (CheckoutPage.spendQuote) or emptied must not survive it.
-    //
-    // It also ends a hold: a sign-in that judges the basket somebody else's
-    // empties it, and that emptiness is this tab's to write. A release still
-    // reading storage is superseded, so the read cannot refill it.
+    // (CheckoutPage.spendQuote) or emptied must not survive it. While held it
+    // changes nothing, as every mutator does: an order placed here and landing
+    // after the hold must not empty the other customer's basket.
+    this.mutate(() => []);
+  }
+
+  /**
+   * Ends any hold and empties the basket, writing the emptiness: for a
+   * sign-in that judges the basket somebody else's, whose emptiness is this
+   * tab's to write. A release still reading storage is superseded, so its
+   * read cannot refill it. Without a hold it is `clear()`.
+   */
+  discard(): void {
     if (this.heldState()) {
       this.holds += 1;
       this.heldState.set(false);
     }
-    this.mutate(() => []);
+    this.clear();
   }
 }
