@@ -694,6 +694,32 @@ class TheNativeGeneratedTreesAreCoveredAtTheRoot(unittest.TestCase):
                          root_only_hides(ROOT, list(self.GENERATED_FILES)))
 
 
+class TheSigningMaterialIsCoveredAtTheRoot(unittest.TestCase):
+    """The regression lock for what a release signs with or is configured by, at any depth.
+
+    A keystore, a certificate, a profile or the generated release environment is one
+    `git add -A` from a public repository, and none is in a checkout until a release is
+    made, so the scans above never see one. Asked by name, as the files above are."""
+
+    RELEASE_FILES = (
+        "release.jks",
+        "android/app/release.jks",
+        "android/release.keystore",
+        "android/key.properties",
+        "android/keystore.properties",
+        "ios/App/distribution.p12",
+        "ios/App/AuthKey_ABC123.p8",
+        "ios/App/App.mobileprovision",
+        "ios/App/App.provisionprofile",
+        "ios/App/distribution.cer",
+        "src/app/core/config/environment.release.ts",
+    )
+
+    def test_the_root_file_hides_every_signing_file_and_the_release_environment(self):
+        self.assertEqual(set(self.RELEASE_FILES),
+                         root_only_hides(ROOT, list(self.RELEASE_FILES)))
+
+
 class GradlewBatStaysCrlf(unittest.TestCase):
     """`.gitattributes` keeps a Windows batch file CRLF on its next re-add."""
 
