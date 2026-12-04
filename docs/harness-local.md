@@ -126,11 +126,13 @@ version, a wrapper (`env`, `command`, `exec`) that runs whichever program
 follows it, or a `py` not pinned to a script under `.claude/scripts/` with
 nothing after it but fixed lower-case subcommand words and then long flags
 such as `--selective`, and never a flag's value. A `git` or `gh` grant
-passes only with a subcommand from the suite's own lists, and `fetch`,
-`pull` or `push` only against `origin`, since an unlisted one may run a
-program through a flag, an extension or an alias (blueprint-frontend#746);
-the same suite holds `npm-checks.sh` to the pick-python rule, which
-`test_pick_python.py` leaves to it as a `local` path. It judges each
+passes only with a subcommand from the suite's own lists, `fetch`, `pull`
+or `push` only against `origin`, and `remote` only to list, as `git remote`
+or `git remote -v`, since an unlisted one may run a program through a flag,
+an extension or an alias, and a remote write moves `origin`
+(blueprint-frontend#746); the same suite holds `npm-checks.sh` to the
+pick-python rule, which `test_pick_python.py` leaves to it as a `local`
+path. It judges each
 grant by its program word, through a path, a Windows shim suffix, an
 environment assignment or a wrapper: the house form `Bash(npx:*)` never
 matched the prefix `Bash(npx ` the check first looked for
