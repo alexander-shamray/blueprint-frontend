@@ -217,3 +217,49 @@ part lives.
   four days of sweeps and rounds are no span to price against the baseline's
   month. That half of the exit, and the rows the backend still holds behind
   the gates of blueprint-backend#845, wait on blueprint-backend#857.
+
+## 2026-12-04 — steps 7 and 7d, three weeks on
+
+**Taken against `main` at `e6e580d`**, with 79 transcript directories read,
+over the responses from 2026-11-13, the day after the last section, to
+2026-12-04: three weeks, against that section's four days. It is the
+longer span `token-plan.md`, *Owed*, asked of the wake share, and the first
+with blueprint-backend#857 closed, so step 7d's table is the settled one.
+
+| | |
+|---|---|
+| Contexts | 559 |
+| Calls | 9,586 |
+| `mean_context` | 110,695 |
+| `input_equivalent` | 163,226,555 |
+| `woken_equivalent` | 67,160,626, 41 % |
+
+**Step 7.**
+
+- **A `/ship` session's own turns send 118,456 a call** over 98 sessions,
+  against the baseline's 223,618 and a target a fifth lower: it passes
+  again, and by more than over the four days.
+- **The wake share is 41 %**, against 42 % over the four days and an exit
+  under 40 %: it fails, and the exit stays. `/dispatch`'s own sessions
+  carry 13,049,819 of the woken total, 81 % of their spend, since a
+  dispatcher's work is waiting on its executors; without them the share is
+  37 %. That is a reading of where the miss sits, not a narrower exit.
+- **No plan was added in the window**, and CI's plan-size gate holds the
+  limit on every pull request.
+- **`/validate-blueprint` still has no subject here.**
+
+**Step 7d**, from `--models`.
+
+- **Every `branch-reviewer` round ran on Opus**, 136 contexts, and so did
+  the sweeps' fan-out: 64 `bug-auditor` and 28 `security-auditor`
+  contexts. None ran on anything else while 54 of the 98 `/ship` sessions
+  ran on Sonnet: the case blueprint-backend#1294 pinned the profiles for.
+- **A sweep's re-verification ran on Sonnet**: 158 `bug-auditor` and 11
+  `security-auditor` contexts, the spawn's `model` overriding the profile.
+- **The one `Explore` agent in the window ran on Opus**, 29,738 of input
+  equivalent, where the table names Haiku or Sonnet: its spawn named no
+  model, so it took its parent's. No `general-purpose` agent ran.
+- **The priced comparison is not taken.** The report prices the cache, not
+  the model, and the backend's *Step 7d* left its own priced exit owed
+  when blueprint-backend#857 closed; it waits here with the two Sonnet rows,
+  on the quality sets.

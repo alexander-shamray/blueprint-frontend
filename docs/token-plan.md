@@ -75,8 +75,8 @@ has merged.
 | 4 | #171 | `/ship` stops carrying two external review loops it skips: the in-house `branch-reviewer` is the review, and the Grok and Copilot commands are archived (`archive/external-reviewers`) | done |
 | 5 | #172 | A sweep slices the tree, follows leads after round 1, and sweeps only what changed | open, after step 4 |
 | 6 | #173 | Each long command is split into a runbook, resident while it runs, and an argument under `docs/commands/`, which each rule cites | done |
-| 7 | #370 | What a session accumulates: a wait woken once, plans held to their size and written in one pass | this pull request, 2026-11-12; came with the harness |
-| 7d | #370 | Which model a subagent runs on | this pull request, 2026-11-12; came with the harness, and its exit waits on blueprint-backend#857 |
+| 7 | #370 | What a session accumulates: a wait woken once, plans held to their size and written in one pass | done: came with the harness, recorded by #488 and read again on 2026-12-04 |
+| 7d | #370 | Which model a subagent runs on | done: came with the harness, recorded by #488, closed on 2026-12-04 once blueprint-backend#857 had |
 
 **Step 3 is the largest single win here**: `harness-boundaries.md` is more
 than six times the size of the backend's before its own step 3, and nothing
@@ -101,9 +101,17 @@ neither.
 | The model rule and its table | #896 | `.harness/agent-rules.md` owns the rule, `harness/token-rules.md`, *Which model a subagent runs on*, its reason and table, since #382 |
 | The report split by model | #896 | `--models`, in the report's port, #301 |
 | Opus pinned on the read-only reviewer and auditors | #1294 | the profiles under `.claude/agents/`, since #382 |
+| The rows held behind blueprint-backend#845 | none: blueprint-backend#857 closed on 2026-12-01 by the owner's decision, the rows unmoved | `harness/token-rules.md`'s table holds them behind this repository's own recall sets, *Owed* below |
 
 Their first reading is [`token-usage.md`](token-usage.md)'s section of
-2026-11-12.
+2026-11-12, and the second, over three weeks, its section of 2026-12-04.
+
+blueprint-backend#857 closed without a pull request of its own: the owner
+judged the backend's #896 and #1294, in the table above, to have landed it.
+The backend's *Step 7d* still names the rows behind blueprint-backend#845
+and its priced exit as owed, so the table this repository follows is the
+settled one, and nothing of the backend's is left to port. The two rows
+wait here on the quality sets, not on the backend.
 
 ## 4. What each step must keep true
 
@@ -125,11 +133,14 @@ command or an agent holds two things.
   the lists first, and the report already reads a quality-set run's
   transcripts by the name that runner gives its worktree so that it works the
   day the runner does.
-- **Step 7's wake share, and step 7d's exit.** The share after a wake missed
-  its exit on 2026-11-12, and the exit stays. Step 7d's priced comparison
-  and the rows the backend keeps behind the gates of blueprint-backend#845
-  wait on blueprint-backend#857, which the owner keeps paused; they arrive
-  here by a harness sync, and #370 stays open for their reading.
+- **Step 7's wake share.** It missed its exit on 2026-11-12 and again over
+  three weeks on 2026-12-04, and the exit stays; the next step's reading
+  takes it again.
+- **Step 7d's two Sonnet rows** — a recheck of a fix diff and a plan task's
+  implementer — wait on the quality sets above, which are this
+  repository's recall sets in `harness/token-rules.md`'s sense. Its priced
+  exit waits with them: the backend took none before blueprint-backend#857
+  closed.
 - **A CI job for the report's suite.** The suite is run by hand
   (`python -m unittest discover -s tools/token-usage -p 'test_*.py'`). The
   backend gates nothing on it and runs it as a job; a job here is an edit to
