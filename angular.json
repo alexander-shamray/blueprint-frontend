@@ -104,6 +104,14 @@
                   "with": "src/app/core/config/environment.android.ts"
                 }
               ]
+            },
+            "release": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/config/environment.ts",
+                  "with": "src/app/core/config/environment.release.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"

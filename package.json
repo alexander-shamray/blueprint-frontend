@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:release": "ng build --configuration production,release",
     "emulator:android": "ng build --configuration emulator && cap sync android",
     "emulator:android:run": "cap run android --no-sync",
     "emulator:android:run:windows": "cd android && gradlew.bat installDebug && adb shell am start -n dev.ashamray.blueprint/.MainActivity",
