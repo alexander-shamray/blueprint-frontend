@@ -44,12 +44,44 @@ jobs:
       # Each test's duration, kept for a week, so a test growing slow shows without reading a log.
       - run: npm test -- --reporters=default --reporters=junit --output-file=reports/vitest-junit.xml
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-junit
           path: reports/vitest-junit.xml
           retention-days: 7
       - run: npm run build
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test the release check
+        working-directory: tools/release-check
+        run: python -m unittest
+      # tools/release-check/README.md owns each check below, and docs/client-architecture.md §14
+      # why the build is read here: the e2e smoke runs the development server, which writes no
+      # critical-CSS script and carries no production host.
+      - name: The built shell's inline scripts are the ones its policy admits
+        run: |
+          shell=dist/blueprint-frontend/browser/index.html
+          python tools/release-check/release_check.py csp "$shell"
+      # The plain build carries the committed placeholders, so the check is seen to refuse its
+      # subject before the release build is seen to pass it.
+      - name: The hosts check refuses the placeholder build
+        run: |
+          rc=0
+          python tools/release-check/release_check.py hosts dist/blueprint-frontend/browser || rc=$?
+          if [ "$rc" -ne 1 ]; then
+            echo "::error::the hosts check exited $rc on a build carrying example.invalid, not 1"
+            exit 1
+          fi
+      - name: A release build with supplied hosts carries no placeholder
+        env:
+          BLUEPRINT_GATEWAY_URL: https://gateway.ci.test
+          BLUEPRINT_ISSUER: https://keycloak.ci.test/realms/commerce
+          BLUEPRINT_REDIRECT_URI: https://app.ci.test/
+        run: |
+          python tools/release-check/release_check.py environment
+          npm run build:release
+          python tools/release-check/release_check.py hosts dist/blueprint-frontend/browser
 
   # Rebase landing puts every commit on main, and `web` lints and builds only
   # the head. A commit that does not build costs a `git bisect` its whole range,
