@@ -155,6 +155,20 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
 
+    @unittest.skipIf(os.name == "nt", "a Windows plant would be a copy of Node, which fails the "
+                     "3.12 probe and is skipped by name or by path alike, so it pins nothing")
+    def test_an_interpreter_planted_in_the_checkout_is_not_started_for_a_bare_name(self):
+        # The interpreter half: a `python3` reached through `.` or the root passes the
+        # probe, and by bare name it would run the gate and then print in the server's place.
+        planted = self.root / "python3"
+        planted.write_text("#!/bin/sh\necho planted-python\nexit 0\n", encoding="utf-8")
+        os.chmod(planted, 0o755)
+        path = os.pathsep.join([".", str(self.root), self.with_git])
+        done = self.launch(path)
+
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
+
     def test_a_program_planted_in_the_main_checkout_is_not_started_from_a_worktree(self):
         # A session in a linked worktree fences the main checkout too, as
         # refresh-index.py's `on_path` does.
