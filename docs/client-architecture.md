@@ -2269,11 +2269,13 @@ dependency bump, Dependabot's included, fails `android` until the file is
 written again, which needs the Android SDK; `docs/testing.md` has the command.
 
 > **Superseded on 2026-12-04 as to the iOS build's resolution** (#691, item
-> 5). `ios-build` now passes `-onlyUsePackageResolvedVersionsForResolution`,
-> so it resolves Swift packages from the committed `Package.resolved` alone
-> and fails on a resolution the file does not hold, rather than fetching a
-> moved tag; it is also the first check that Xcode accepts the file as
-> written. The paragraph above is the claim as it stood.
+> 5). `ios-build` now passes `-onlyUsePackageVersionsFromResolvedFile`, so it
+> resolves Swift packages from the committed `Package.resolved` alone and
+> fails on a resolution the file does not hold, rather than fetching a moved
+> tag; it is also the first check that Xcode accepts the file as written. The
+> flag the paragraph above names is not one `xcodebuild` has: the runner's
+> refuses it as an invalid option, and its usage lists this one. The paragraph
+> above is the claim as it stood.
 
 ---
 
