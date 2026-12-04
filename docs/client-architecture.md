@@ -1626,8 +1626,8 @@ alone. The hold ends when its customer owns the basket again, when another
 tab's sign-out removes the owner, or when the session here changes, each as
 a reload would: a sign-out or an expiry reads the basket back and shows it
 signed out, and a sign-in by its owner keeps it, by anybody else empties it
-through `CartStore.discard()`. Emptying the basket instead was rejected, since two tabs judging each
-other's adoption would empty it by turns.
+through `CartStore.discard()`. Emptying the basket instead was rejected,
+since two tabs judging each other's adoption would empty it by turns.
 
 *What it costs at checkout.* Spec §5.3 says a sign-out alone changes
 nothing, so a held id is still the retry's. That is no longer so: emptying the
