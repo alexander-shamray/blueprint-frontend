@@ -1,6 +1,7 @@
-"""What a build meant for release must be before it leaves CI: `environment` writes the release's hosts, `hosts` refuses a tree naming a placeholder, and
-`csp` refuses a shell whose inline scripts are not the ones its policy admits. README.md
-beside this file owns the usage, what each refuses and why, and the exit codes.
+"""What a build meant for release must be before it leaves CI: `environment` writes the
+release's hosts, `hosts` refuses a tree naming a placeholder, and `csp` refuses a shell whose
+inline scripts are not the ones its policy admits. README.md beside this file owns the usage,
+what each refuses and why, and the exit codes.
 """
 
 import base64
