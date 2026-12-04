@@ -141,6 +141,13 @@ Notes that decide the edge cases:
   fails in CI rather than locally. A transitive resolution that stays inside
   every parent's range, or inside the override that replaces one, is not such
   a change: it moves `package-lock.json` alone.
+- **A script or a build configuration added or renamed in `package.json` or
+  `angular.json`, with no pin moved and no lockfile change, is a root
+  configuration edit**, which Class D admits, so the class map lists both
+  files under `D` as well as `E`. A rule that moves with one is `C+D`, never
+  a third letter: `pr-locality.sh` admits two letters or `A+D+E` only, and
+  #715 found the change that wanted `C+D+E` (#714) was this one. A pin, a
+  path alias or a budget is still Class E's.
 - **`android/` and `ios/` are committed, not generated here.** CI compiles the
   same manifest a developer edits (`ci.yml`'s `android` job says so in as many
   words), so a regenerated project is a diff somebody has to read, not a
