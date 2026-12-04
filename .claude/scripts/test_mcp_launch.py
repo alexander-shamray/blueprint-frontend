@@ -82,6 +82,15 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
             cls.git.mkdir()
             expose(cls.git, GIT)
         cls.with_git = os.pathsep.join([str(cls.with_python), str(cls.git)])
+        # A shim (asdf, mise, an `env bash` wrapper) exits 127 on this PATH, which
+        # the cases would read as the gate's refusal.
+        linked = cls.git / Path(GIT).name
+        ran = subprocess.run([str(linked), "--version"], capture_output=True, text=True,
+                             env={**os.environ, "PATH": cls.with_git})
+        if ran.returncode != 0:
+            cls._base.cleanup()
+            raise RuntimeError(f"{GIT} does not run on the narrowed PATH {cls.with_git}: "
+                               f"exit {ran.returncode}, {ran.stderr.strip()}")
         cls.stubs = base / "stubs"
         package = cls.stubs / "codebase_index"
         package.mkdir(parents=True)
@@ -103,7 +112,9 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         self.cache = self.root / ".claude" / "cache" / "codebase-index"
 
     def launch(self, path, cwd=None, **extra):
-        env = {**os.environ, "PATH": str(path), "PYTHONPATH": str(self.stubs), **extra}
+        # git stops at the temp root: a checkout above it, perhaps another user's, is not judged.
+        env = {**os.environ, "PATH": str(path), "PYTHONPATH": str(self.stubs),
+               "GIT_CEILING_DIRECTORIES": str(self.root.parent), **extra}
         env.pop("CBX_NO_SKILL_AUTO_UPDATE", None)
         # The launcher's to set: a runner that already has it would pass the root-module case unexamined.
         env.pop("PYTHONSAFEPATH", None)
