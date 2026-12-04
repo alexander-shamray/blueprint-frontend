@@ -28,7 +28,8 @@ C:
 
 # D -- docs or harness. The documents, the harness and its sync record, CI,
 # the native projects, the web assets, e2e, tools, and the root configuration
-# files.
+# files, the manifest and angular.json among them for a script or a build
+# configuration that moves no pin.
 D:
   - 'docs/**'
   - '.claude/**'
@@ -55,6 +56,8 @@ D:
   - 'eslint.config.js'
   - 'ionic.config.json'
   - 'playwright.config.ts'
+  - 'package.json'
+  - 'angular.json'
 
 # E -- dependency graph. The manifest and lockfile together, the build
 # configuration a path alias or a budget lives in, and the spec's section 11
