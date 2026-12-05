@@ -29,13 +29,13 @@ cited from here by name, never restated.
 
 ## What this repo is
 
-`blueprint-frontend` is an Angular 22 + Ionic 9 client for the platform in
+`blueprint-frontend` is an Angular + Ionic client for the platform in
 `alexander-shamray/blueprint-backend`, shipped to the web and, through
-Capacitor 8, to Android and iOS. It is a **client of a backend it does not
-own**: every port, every claim, every wire type here is downstream of a
-decision somebody else made, and `docs/client-architecture.md` cites both ends
-of each one. A value that "looks wrong" here is usually correct against a fact
-you have not read yet.
+Capacitor, to Android and iOS; `package.json` owns each framework's major. It
+is a **client of a backend it does not own**: every port, every claim, every
+wire type here is downstream of a decision somebody else made, and
+`docs/client-architecture.md` cites both ends of each one. A value that "looks
+wrong" here is usually correct against a fact you have not read yet.
 
 The application is **standalone, zoneless and signal-based**; identity, the
 claims model and the rule that the client never computes money are
