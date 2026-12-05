@@ -1,7 +1,7 @@
 # blueprint-frontend
 
 The reference client for [`blueprint-backend`](https://github.com/alexander-shamray/blueprint-backend)
-— an Angular 22 / Ionic 9 / Capacitor application that consumes the platform
+— an Angular / Ionic / Capacitor application that consumes the platform
 rather than demonstrating a framework.
 
 It exists to answer a question the backend cannot answer about itself: *what
