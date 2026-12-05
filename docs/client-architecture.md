@@ -1682,10 +1682,11 @@ a row there as drift.
 raises them (`.github/dependabot.yml`), and `/deps` lands its pull requests on
 their settled checks (`docs/commands/deps.md`, *Green is settled green*), with
 nothing written but the files its ecosystem pins a version in; a session's
-routine bump moves `package.json` and `package-lock.json` and no document. §11's rows,
-at minor granularity, are already behind the manifest (#774), and no check
-reads them. Read as the current pins, §11 goes untrue on every minor bump, and
-a review that reads it so raises a finding the bump itself could never close.
+routine bump moves `package.json` and `package-lock.json` and no document.
+§11's rows, at minor granularity, are already behind the manifest (#774), and
+no check reads them. Read as the current pins, §11 goes untrue on every minor
+bump, and a review that reads it so raises a finding the bump itself could
+never close.
 
 *Where it shows.* `package.json` and `package-lock.json` own every current
 package pin, as `.nvmrc` owns Node's; §11's rows are the versions the delivery
