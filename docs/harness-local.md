@@ -351,9 +351,11 @@ finding*, whose fifth and sixth the working rules already state:
    both be true, or a planned tree stated as present. A stale restatement is
    one only if this branch **introduces or edits** it
    (`docs/change-locality.md` §2).
-3. **Pin drift**: `package.json` vs `package-lock.json` vs the spec's §11 and
-   the plan's *Versions* table; a package imported and pinned nowhere; a peer
-   range the lockfile did not resolve to.
+3. **Pin drift**: `package.json` vs `package-lock.json`; a pin below a floor
+   the spec's §11 gives a reason for, since its other rows are the
+   delivery's record (`docs/client-architecture.md` §12, *Spec §11's versions
+   are the delivery's*); a package imported and pinned nowhere; a peer range
+   the lockfile did not resolve to.
 4. **Native and CI drift**: `capacitor.config.ts`, `android/**`, `ios/**` or
    `.github/workflows/ci.yml` against the spec's §8 and
    `docs/client-architecture.md` §15. Lint, the unit suite and the web build
