@@ -45,9 +45,11 @@ cannot be true of the system described — not pure style taste. Prefer:
    `docs/change-locality.md` §2 forbids writing, so a stale one is awaiting
    removal by the plan, not a finding against this branch. One this branch
    **introduces or edits** is a finding under the same section.
-3. **Pin drift** — `package.json` vs `package-lock.json` vs the versions the
-   spec's §11 and the plan's *Versions* table state; a package imported in a
-   sample and pinned nowhere; a peer range the lockfile did not resolve to.
+3. **Pin drift** — `package.json` vs `package-lock.json`; a pin below a floor
+   the spec's §11 gives a reason for, since its other rows are the
+   delivery's record (`docs/client-architecture.md` §12, *Spec §11's versions
+   are the delivery's*); a package imported in a sample and pinned nowhere; a
+   peer range the lockfile did not resolve to.
 4. **Native and CI drift** — `capacitor.config.ts`, `android/**`, `ios/**` or
    `.github/workflows/ci.yml` against what the spec's §8 and
    `docs/client-architecture.md` §15 claim (schemes, origins, the emulator
