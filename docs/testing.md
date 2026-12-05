@@ -103,8 +103,9 @@ host at harness `9a774e5`, blueprint-harness#162). The per-class runner #259
 added was this repository's alone and went with the first sync
 (`docs/harness-local.md` names what stayed). **CI's `harness` job runs the
 whole suite on Linux always, and on Windows and macOS whenever
-`harness-legs.py` says a pull request reaches it**;
-`docs/client-architecture.md` §14 says how it came to.
+`harness-legs.py` says a pull request reaches it**, Windows's in slices
+(`tools/harness-slices/README.md`); `docs/client-architecture.md` §14 says
+how it came to.
 
 **The code-index CLI is pinned, here** (alexander-shamray/blueprint-frontend#147).
 It is the one tool outside the lockfile that runs unprompted: the MCP server
