@@ -274,7 +274,7 @@ the same PR. It waives nothing else. In particular:
   `docs/harness/working-rules.md` *Pull requests* names: the commit gate
   stands down only where Dependabot's address is every commit's author and
   GitHub's (`noreply@github.com`) its committer, the other jobs in `ci.yml`
-  run on it as on any pull request, and the owner merges it. **Rebase a
+  run on it as on any pull request, and it lands as the section says. **Rebase a
   Dependabot branch with `@dependabot rebase`, not locally**: a local rebase
   or amend keeps Dependabot as the author but makes you the committer, so
   the gate runs, and so it does for a commit anyone else pushes, which then
