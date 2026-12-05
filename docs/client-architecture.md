@@ -1943,6 +1943,14 @@ and jq is installed on the Windows and macOS runners because the suite's
 > push to `main` runs it on all three. The paragraph above is the claim as it
 > stood, kept for why the matrix exists, which has not changed.
 
+> **Superseded on 2026-12-05 as to the Windows leg** (#749, #768). It runs as
+> several legs, each one `--slice` of the suite, since it alone set how long a
+> pull request waited; each slice asks `harness-legs.py` as the one leg did.
+> The required check `harness (windows-latest)` is reported by the
+> `harness-windows` job, which passes only when the whole matrix passed, and
+> the ruleset is unchanged. `tools/harness-slices/README.md` owns the claim and
+> its suite holds the legs to it.
+
 Until that job existed, nothing ran those tests at all — which mattered
 because `.claude/commands/review-grok.md` argued one of its premises was
 "still gated" by them.
