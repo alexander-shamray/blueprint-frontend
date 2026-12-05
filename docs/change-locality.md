@@ -83,11 +83,15 @@ place.
 ## 3. Change classes
 
 Name the class and the touch set before editing. Do not grow the set "just in
-case". A file the work turns out to need is one of two things: inside the
-class's tree set, in which case it is **added to the row with its reason
-beside it** — a review found it, a test needed it — and the widening is on the
-record rather than rewritten out; or outside the class's tree set, in which
-case the class is wrong, so change the class, not the set. That reason goes in
+case". Until the pull request opens, a file the work turns out to need is one
+of two things: inside the class's tree set, in which case it is **added to the
+row with its reason beside it** — a review found it, a test needed it — and
+the widening is on the record rather than rewritten out; or outside the
+class's tree set, in which case the class is wrong, so change the class, not
+the set. **Once the pull request is open both rows are final**: a file outside
+them, a review finding's fix included, is answered by a narrower diff, or the
+fix is filed rather than made (`.claude/commands/pr.md`, *The class and the
+touch set*). That reason goes in
 parentheses after a backticked token, as `/pr` writes it,
 `` `docs/x.md` (added: why) ``, and `pr-locality.sh` refuses one anywhere else
 or holding a backtick or a nested parenthesis

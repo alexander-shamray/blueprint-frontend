@@ -54,10 +54,11 @@ docs/commands/review-branch.md, *What counts as a finding*) Prefer:
    `bash .claude/scripts/pr-locality.sh <n>` — `<n>` from
    `bash .claude/scripts/pr-for-branch.sh` — prints one `class` line and one
    `inside <path>` or `outside <path>` line per changed file, and never the
-   rows. Each `outside` line is a finding; its resolution is a narrower diff,
-   a row widened with its reason beside it when the path is inside the class's
-   tree set, or a different class when it is not — never a row widened
-   silently (`docs/change-locality.md` §3). Where the helper prints nothing or
+   rows. Each `outside` line is a finding. Both rows are final once the PR
+   is open, so its resolution is a narrower diff, or its fix filed rather
+   than made — never a widened row or a different class
+   (`docs/change-locality.md` §3; `.claude/commands/pr.md`, *The class and
+   the touch set*). Where the helper prints nothing or
    cannot run — a `--local` review with no PR yet, or a body carrying neither
    row — say so and skip the check rather than inferring a class. **Nothing
    enforces the touch set here** (the locality gate was not ported), so a
