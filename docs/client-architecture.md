@@ -1671,6 +1671,30 @@ and both native shells would each have to fetch, cache and fall back on it, for
 hosts that change only with a release. The tool's README owns what it refuses.
 Spec §4.1's sentence is left as written.
 
+### Spec §11's versions are the delivery's, and `package.json` owns the pin
+
+*The claim.* Spec §11 lists each package's version under "Pinned exactly in
+`package.json`, recorded here so the choice is dated", and
+`docs/harness-local.md` *Review examples* item 3 reads a pin that differs from
+a row there as drift.
+
+*What is true.* The pins move without a session choosing a version. Dependabot
+raises them (`.github/dependabot.yml`), and `/deps` lands its pull requests on
+their settled checks (`docs/commands/deps.md`, *Green is settled green*), with
+nothing written but the files its ecosystem pins a version in; a session's own
+bump moves `package.json` and `package-lock.json` and no document. §11's rows,
+at minor granularity, are already behind the manifest (#774), and no check
+reads them. Read as the current pins, §11 goes untrue on every minor bump, and
+a review that reads it so raises a finding the bump itself could never close.
+
+*Where it shows.* `package.json` and `package-lock.json` own every current pin;
+§11's rows are the versions the delivery chose, dated as its heading says, and
+a pin that differs from a row is not drift. §11 moves only where a session
+makes the version itself the decision, as Class E in `docs/change-locality.md`
+says: a package added, or a floor the application depends on, as the camera
+row's is. A pin below a floor §11 gives a reason for still contradicts it, and
+a review raises that. Spec §11's table is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
