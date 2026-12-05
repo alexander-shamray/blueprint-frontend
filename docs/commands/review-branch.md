@@ -67,9 +67,9 @@ cannot be true of the system described — not pure style taste. Prefer:
    `outside` line is a finding. Both rows are final once the PR is open,
    so its resolution is a narrower diff or its fix filed rather than made,
    never a widened row or a different class (`docs/change-locality.md` §3).
-   Where the helper prints nothing or cannot run — a `--local` review with no PR yet, or a body
-   carrying neither row — say so and skip this check rather than inferring
-   a class. **Nothing enforces the
+   Where the helper prints nothing or cannot run — a `--local` review with
+   no PR yet, or a body carrying neither row — say so and skip this check
+   rather than inferring a class. **Nothing enforces the
    touch set here**: the repository this came from runs
    `.github/locality-gate/` on every push, that workflow was not ported, and
    `docs/change-locality.md` §3 says so. This helper is the whole of the
