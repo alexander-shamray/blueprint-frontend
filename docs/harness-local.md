@@ -352,8 +352,10 @@ against the same repositories and read the same digests, with no second
 source to compare them to, so a hold would cost a hand landing every week
 and buy no assurance. What the list still holds is the rest of its purpose:
 an artifact already pinned that a repository later swaps fails the build
-(`docs/client-architecture.md` §15), and every component a bump adds or drops
-shows in the repair's diff, which its review round reads. Gradle's signature
+(`docs/client-architecture.md` §15), and every component a bump adds shows in
+the repair's diff, which its review round reads; one it drops shows only where
+the repair deletes it, since the write adds and never removes
+(`docs/testing.md`). Gradle's signature
 verification would check a new artifact against its publisher's key and close
 the first-use gap; nothing here turns it on. Should a person be wanted on
 these bumps after all, `deps_hold` with `/android` and `*capacitor*` is the
