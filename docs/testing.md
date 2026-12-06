@@ -428,7 +428,12 @@ on Linux, so a new `aapt2` version takes its `-linux`, `-osx` and `-windows`
 jars' hashes by hand, from
 `https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/`.
 Delete each component the bump left unused before committing: the write
-adds and never removes.
+adds and never removes. Take them from what the removed version's own module
+or POM required, and delete only those. Never take them from a comparison
+with a second write on a warm Gradle home: the buildscript `classpath`
+resolves from its cache there and goes unrecorded, so components CI's cold
+cache still needs read as unused (#788). A comparison write is sound only with
+`GRADLE_USER_HOME` pointed at an empty directory.
 
 ## What no unit test covers
 
