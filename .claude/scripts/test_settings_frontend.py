@@ -43,8 +43,8 @@ def edit_rules():
 
 
 class TheToolchainsFilesStayEditable(unittest.TestCase):
-    # The trees and files the config denied until blueprint-harness#868, the
-    # linter's two, which `/style-pass` edits, and the composition roots.
+    # The trees and files the config once denied, the linter's two, which
+    # `/style-pass` edits, and the composition roots.
     EDITABLE = (
         ".github/workflows/ci.yml", ".vscode/tasks.json", "AGENTS.md", ".npmrc",
         "angular.json", "tsconfig.json", "tsconfig.app.json", "tsconfig.spec.json",
