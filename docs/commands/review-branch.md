@@ -303,10 +303,11 @@ the few files the guard names itself, which `docs/harness-local.md` lists,
 which in-checkout targets it refuses follows the settings' `Edit` denies, so
 the refusal of the `.claude/settings.json` write stands or falls with that
 file's deny, while the two `package.json` writes stay refused under the
-manifests rule
-(`docs/harness-boundaries.md`, *Git argv guard hook*). So the `Edit(...)`
-rules in this file and the hook now bound the same surface from two sides,
-which is what the paragraph above said they did not.
+manifests rule (`docs/harness-boundaries.md`, *Git argv guard hook*). So the
+hook bounds from the shell side only the part of this file's `Edit(...)`
+surface that the settings deny or the guard names itself; the rest, with
+`eslint.config.js` and `.prettierrc` in it (`docs/harness-local.md`), is still
+the gap the paragraph above describes.
 
 The residual that replaces it, because closing one is not closing the class: a
 redirection is not the only way a command writes — `tee`, `cp`, `sed -i` and an
