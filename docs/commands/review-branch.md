@@ -301,8 +301,9 @@ reading through `<` is untouched, since reading the machinery is what half this
 command does. The three measured above were refused when it closed. Outside
 the few files the guard names itself, which `docs/harness-local.md` lists,
 which in-checkout targets it refuses follows the settings' `Edit` denies, so
-the `.claude/settings.json` write stands or falls with that file's deny, while
-the two `package.json` writes stay refused under the manifests rule
+the refusal of the `.claude/settings.json` write stands or falls with that
+file's deny, while the two `package.json` writes stay refused under the
+manifests rule
 (`docs/harness-boundaries.md`, *Git argv guard hook*). So the `Edit(...)`
 rules in this file and the hook now bound the same surface from two sides,
 which is what the paragraph above said they did not.
