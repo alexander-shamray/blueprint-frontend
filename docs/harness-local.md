@@ -159,14 +159,13 @@ denies are the whole of what holds.
 
 **A new tool's `.config.ts` stays editable until someone names it.** The
 settings denies bind every session: an edit to a `tsconfig`,
-`capacitor.config.ts` or `playwright.config.ts` takes the owner's hand, as an
-edit to `.claude/**` does; `package.json` is held by its content instead
-(blueprint-harness#764). `src/app/app.config.ts`, the composition root,
-does not (blueprint-frontend#227): the list names the build configs that
-execute — `vitest`, `vite`, `playwright` and `capacitor`, each as
-`**/<name>.config.ts` — and not the `.ts` extension, which had matched the
-root as it matches a Vitest config. The cost is the one a named list always
-has.
+`capacitor.config.ts` or `playwright.config.ts` takes the owner's hand;
+`package.json` is held by its content instead (blueprint-harness#764).
+`src/app/app.config.ts`, the composition root, does not
+(blueprint-frontend#227): the list names the build configs that execute —
+`vitest`, `vite`, `playwright` and `capacitor`, each as `**/<name>.config.ts`
+— and not the `.ts` extension, which had matched the root as it matches a
+Vitest config. The cost is the one a named list always has.
 
 **`npm-checks.sh` is granted to every turn, not to four commands.** Before
 the first sync the grant sat in the frontmatter of `/ship`, `/pr`,
