@@ -111,7 +111,8 @@ class TheLegs(unittest.TestCase):
             "SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}",
             step,
         )
-        self.assertIn('python .claude/scripts/shard-harness-suite.py ${SLICE:+--slice "$SLICE"}', step)
+        runner = 'python .claude/scripts/shard-harness-suite.py ${SLICE:+--slice "$SLICE"}'
+        self.assertIn(runner, step)
 
     def test_every_slice_asks_the_decision_before_it_skips(self) -> None:
         # The slices are Windows legs, so each one runs the decision and skips only on its answer.
