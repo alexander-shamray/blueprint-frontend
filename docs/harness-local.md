@@ -356,8 +356,12 @@ an artifact already pinned that a repository later swaps fails the build
 shows in the repair's diff, which its review round reads. Gradle's signature
 verification would check a new artifact against its publisher's key and close
 the first-use gap; nothing here turns it on. Should a person be wanted on
-these bumps after all, `deps_hold` with `/android` and `capacitor` is the
-route (`docs/commands/deps.md`, *A held dependency is a person's*).
+these bumps after all, `deps_hold` with `/android` and `*capacitor*` is the
+route (`docs/commands/deps.md`, *A held dependency is a person's*): each name
+is a glob over a whole title word, so a bare `capacitor` would hold the
+group's pull request but not a lone `@capacitor/camera` security update, which
+opens outside the group, nor `@aparajita/capacitor-secure-storage`, which is
+in none.
 
 ## Review examples
 
