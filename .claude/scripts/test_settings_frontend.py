@@ -1,6 +1,6 @@
-"""The toolchain's edit denies, held in the rendered `.claude/settings.json`.
+"""That `.harness/config.json` adds no `Edit` deny, and what the rendered settings leave editable.
 
-`.harness/config.json` adds them; `docs/harness-local.md` *Residuals* argues them.
+`docs/harness-local.md` *Residuals* argues it.
 Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_settings_frontend.py'
 """
 
@@ -42,32 +42,29 @@ def edit_rules():
     return [rule for rule in deny() if rule.startswith("Edit(")]
 
 
-class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
-    ALSO_IN_SETTINGS = (
-        ".github/**", ".npmrc", "**/.npmrc",
+class TheToolchainsFilesStayEditable(unittest.TestCase):
+    # The trees and files the config denied until blueprint-harness#868, the
+    # linter's two, which `/style-pass` edits, and the composition roots.
+    EDITABLE = (
+        ".github/workflows/ci.yml", ".vscode/tasks.json", "AGENTS.md", ".npmrc",
         "angular.json", "tsconfig.json", "tsconfig.app.json", "tsconfig.spec.json",
-        "**/tsconfig*.json", "**/*.config.cjs", "**/*.config.mjs", "**/*.config.mts",
-        "**/vitest.config.ts", "**/vite.config.ts", "**/playwright.config.ts",
-        "**/capacitor.config.ts", "node_modules/**",
+        "vitest.config.ts", "vite.config.mts", "playwright.config.ts", "capacitor.config.ts",
+        "node_modules/.bin/ng", "eslint.config.js", ".prettierrc",
+        "src/app/app.config.ts", "src/app/app.routes.ts",
     )
 
-    def test_each_is_denied_in_both_spellings(self):
-        rules = deny()
-        for path in self.ALSO_IN_SETTINGS:
-            for prefix in ("", "./"):
-                if prefix and path.startswith("**"):
-                    continue
-                with self.subTest(path=path, prefix=prefix):
-                    self.assertIn(f"Edit({prefix}{path})", rules)
-
-    def test_each_comes_from_this_repositorys_config(self):
-        # The rendered file is the sync's output; the config is the input this
-        # repository owns. A deny that held only because a sync happened to
-        # write it would go with the next one.
+    def test_this_repositorys_config_adds_no_edit_deny(self):
         config = json.loads(CONFIG.read_text(encoding="utf-8"))["settings"]["deny"]
-        for path in self.ALSO_IN_SETTINGS:
-            with self.subTest(path=path):
-                self.assertIn(f"Edit({path})", config)
+        self.assertEqual([], [rule for rule in config if rule.strip().startswith("Edit")])
+
+    def test_no_rendered_rule_covers_them(self):
+        # The base's denies too, in whichever spelling each is written.
+        rules = edit_rules()
+        self.assertTrue(rules, "the base denies an Edit of .git, so an empty list is a misread")
+        for path in self.EDITABLE:
+            for rule in rules:
+                with self.subTest(path=path, rule=rule):
+                    self.assertFalse(rule_matches(rule, path))
 
     def test_package_json_is_guarded_by_its_content_not_denied(self):
         # guard-edit-target.py admits a dependency change to a manifest the
@@ -81,28 +78,9 @@ class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
                 with self.subTest(rule=rule, path=path):
                     self.assertFalse(rule_matches(rule, path))
 
-    def test_the_linters_own_config_is_the_stated_exception(self):
-        # `/style-pass` records a corrected form in `eslint.config.js` and
-        # `.prettierrc`, and a settings deny beats a command's own allowance,
-        # so these stay out of the list: `docs/harness-local.md` *Residuals*
-        # states the residual as accepted. Every rule is matched against the
-        # files, in whichever spelling it is written.
-        for path in ("eslint.config.js", ".prettierrc"):
-            for rule in edit_rules():
-                with self.subTest(path=path, rule=rule):
-                    self.assertFalse(rule_matches(rule, path))
-
-    def test_the_composition_root_is_not_denied(self):
-        # `**/*.config.ts` matches src/app/app.config.ts, which ordinary changes
-        # edit, so the build configs are named instead.
-        for path in ("src/app/app.config.ts", "src/app/app.routes.ts"):
-            for rule in edit_rules():
-                with self.subTest(path=path, rule=rule):
-                    self.assertFalse(rule_matches(rule, path))
-
     def test_the_matcher_reads_every_spelling_of_a_rule(self):
-        # The subject of the two cases above: a matcher that missed one of
-        # these would pass them with that rule in the settings.
+        # The subject of the cases above: a matcher that missed one of these
+        # would pass them with that rule in the settings.
         for rule, path in (("Edit(/src/app/**)", "src/app/app.config.ts"),
                            ("Edit(./src/**)", "src/app/app.routes.ts"),
                            ("Edit(**/*.config.ts)", "src/app/app.config.ts"),
@@ -135,17 +113,6 @@ class TheEditDeniesTheChecksRunOnAreInSettings(unittest.TestCase):
         for rule in deny():
             with self.subTest(rule=rule):
                 self.assertFalse(rule.startswith("Write("))
-
-
-class TheFolderOpenTaskFileIsDenied(unittest.TestCase):
-    def test_both_spellings_are_denied_from_this_repositorys_config(self):
-        # `.vscode/tasks.json` can carry a task VS Code runs on folder open.
-        config = json.loads(CONFIG.read_text(encoding="utf-8"))["settings"]["deny"]
-        rules = deny()
-        for rule in ("Edit(.vscode/**)", "Edit(./.vscode/**)"):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, rules)
-                self.assertIn(rule, config)
 
 
 if __name__ == "__main__":
