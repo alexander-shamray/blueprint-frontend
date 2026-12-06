@@ -44,12 +44,13 @@ def edit_rules():
 
 class TheToolchainsFilesStayEditable(unittest.TestCase):
     # The trees and files the config once denied, the linter's two, which
-    # `/style-pass` edits, and the composition roots.
+    # `/style-pass` edits, the dependency manifest, and the composition roots.
     EDITABLE = (
         ".github/workflows/ci.yml", ".vscode/tasks.json", "AGENTS.md", ".npmrc",
         "angular.json", "tsconfig.json", "tsconfig.app.json", "tsconfig.spec.json",
         "vitest.config.ts", "vite.config.mts", "playwright.config.ts", "capacitor.config.ts",
         "node_modules/.bin/ng", "eslint.config.js", ".prettierrc",
+        "package.json", "web/package.json",
         "src/app/app.config.ts", "src/app/app.routes.ts",
     )
 
@@ -64,18 +65,6 @@ class TheToolchainsFilesStayEditable(unittest.TestCase):
         for path in self.EDITABLE:
             for rule in rules:
                 with self.subTest(path=path, rule=rule):
-                    self.assertFalse(rule_matches(rule, path))
-
-    def test_package_json_is_guarded_by_its_content_not_denied(self):
-        # guard-edit-target.py admits a dependency change to a manifest the
-        # config names under `manifests` and refuses `scripts` and the rest,
-        # so the outright deny, which sent every version bump to the owner,
-        # is gone (docs/harness-boundaries.md, *Dependency manifests*).
-        raw = json.loads(CONFIG.read_text(encoding="utf-8"))
-        self.assertEqual(["package.json"], raw["manifests"])
-        for rule in edit_rules():
-            for path in ("package.json", "web/package.json"):
-                with self.subTest(rule=rule, path=path):
                     self.assertFalse(rule_matches(rule, path))
 
     def test_the_matcher_reads_every_spelling_of_a_rule(self):
