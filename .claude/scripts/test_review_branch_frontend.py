@@ -124,6 +124,14 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
         self.assertIn("npm-shrinkwrap.json",
                       [n for n in self.AUTO_IMPORTED if n not in tracked_now])
 
+    def test_the_installed_packages_are_denied(self):
+        # Gitignored, so no listing names it, and `node_modules/.bin` holds
+        # every executable `npm-checks.sh` runs. No settings deny backs these.
+        rules = disallowed()
+        for target in ("node_modules/**", "./node_modules/**"):
+            with self.subTest(target=target):
+                self.assertIn(f"Edit({target})", rules)
+
     def test_the_users_memory_and_output_styles_are_denied(self):
         # Both sit outside the checkout, so no listing of its tree could reach them.
         rules = disallowed()

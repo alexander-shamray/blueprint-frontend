@@ -143,29 +143,29 @@ command that states an editing boundary, and
 measured; a glob beside them in a `disallowed-tools` value is not.
 
 **`eslint.config.js` and `.prettierrc` stay editable, and the checks run
-them.** They are not in `.harness/config.json`'s denies, because
-`/style-pass` edits both as its job and a deny in settings beats a command's
-own allowance; `eslint.config.js` is JavaScript `npm-checks.sh lint` runs, so
-it is the residual. It is accepted, as blueprint-frontend#224's decision
-(2026-10-17): closing it would take a way for `/style-pass` to write these
-two files that no other command can, and a flat deny list cannot say "this
-command only". The residual needs a session already steered into editing the
-linter's configuration and then a run of the checks, and the edit sits in the
-diff the reviewer reads. `test_settings_frontend.py` holds the two out of the
-list on purpose. Since the first sync the managed runbooks no longer deny
-these two, `CLAUDE.md`, `android/**` or `ios/**` in their own frontmatter
-either: a managed command has no per-target route for them, so the settings
-denies are the whole of what holds.
+them.** `/style-pass` edits both as its job and a deny in settings beats a
+command's own allowance; `eslint.config.js` is JavaScript `npm-checks.sh lint`
+runs, so it is the residual. It is accepted, as blueprint-frontend#224's
+decision (2026-10-17). The residual needs a session already steered into
+editing the linter's configuration and then a run of the checks, and the edit
+sits in the diff the reviewer reads.
 
-**A new tool's `.config.ts` stays editable until someone names it.** The
-settings denies bind every session: an edit to a `tsconfig`,
-`capacitor.config.ts` or `playwright.config.ts` takes the owner's hand;
-`package.json` is held by its content instead (blueprint-harness#764).
-`src/app/app.config.ts`, the composition root, does not
-(blueprint-frontend#227): the list names the build configs that execute —
-`vitest`, `vite`, `playwright` and `capacitor`, each as `**/<name>.config.ts`
-— and not the `.ts` extension, which had matched the root as it matches a
-Vitest config. The cost is the one a named list always has.
+**The rest of the toolchain's configuration is editable on the same terms,
+since 2026-12-06.** Until then `.harness/config.json` added `Edit` denies over
+`.github/`, `.vscode/`, `AGENTS.md`, `.npmrc`, `angular.json`, the `tsconfig`
+files, the build configs that execute and `node_modules/`, and an edit to any
+of them took the owner's hand. The owner lifted every one
+(blueprint-harness#868): a tracked file reaches `main` only through a pull
+request with required checks, and a revert undoes it. What that accepts is
+the residual above, widened. A session steered into writing a Vitest
+configuration, or a `script-shell` into `.npmrc`, runs it on the host at the
+next `npm-checks.sh`, before any reviewer reads the diff;
+`.vscode/tasks.json` can carry a task VS Code runs on folder open; and a write
+into `node_modules/` is in no diff at all, and stands until the next `npm ci`.
+`package.json` is still held, by its content rather than by a deny
+(blueprint-harness#764), and `/review-branch` keeps its own frontmatter denies
+over all of these. `test_settings_frontend.py` holds that the config adds no
+`Edit` deny, so one comes back only as a decision that edits the suite too.
 
 **`npm-checks.sh` is granted to every turn, not to four commands.** Before
 the first sync the grant sat in the frontmatter of `/ship`, `/pr`,
@@ -190,19 +190,12 @@ session the dispatcher's state under the main checkout's `artifacts/dispatch/`
 edit guard holds by content rather than by a deny and a redirection, copy,
 move or in-place edit may not write (*Dependency manifests*, whose residuals
 say what `npm` itself still may). The three sections are
-`docs/harness-boundaries.md`'s. The paths that lost
-the refusal are those the settings never denied: `android`, `ios`,
-`.gitattributes`, `.gitignore`, `.editorconfig`, `.nvmrc`, `ionic.config.json`,
-`eslint.config.js` and `.prettierrc`. Nothing became writable that was not,
-because `Edit` reached each of them already, and an auto-mode session uses it
-as readily as a redirection. `.vscode/**` was on that list and is now denied
-(blueprint-frontend#383): `tasks.json` can carry a task VS Code runs on folder
-open, and no command edits the tree as its job. The rest stay out on purpose.
-`android/**` and `ios/**` are Class D's own work; `.editorconfig`,
-`eslint.config.js` and `.prettierrc` are what `/style-pass` edits; and nothing
-here executes `.gitignore`, `.gitattributes`, `.nvmrc` or `ionic.config.json`,
-so a deny would cost an owner's hand on routine edits and buy nothing. Naming
-one in `.harness/config.json` would restore both refusals at once. Beyond that
+`docs/harness-boundaries.md`'s. `.harness/config.json` adds no `Edit` deny, so
+`android/`, `ios/`, `.github/`, `.vscode/` and the configuration files at the
+root but for `package.json` have neither refusal unless the base denies them.
+A shell write reaches nothing there that `Edit` does not, and an auto-mode
+session uses one as readily as the other. Naming a path in
+`.harness/config.json` would restore both refusals at once. Beyond that
 tree the guard refuses more, and two of its refusals answer to no deny:
 `removal_offence` refuses removing the filesystem's root, the home directory and
 a strict parent of the checkout, which from a linked worktree includes
@@ -218,12 +211,13 @@ out of the files** (blueprint-frontend#383). `test_codebase_index_frontend.py`,
 backend's plan 5 Task 7, and stay local because each reads this repository's
 own files, which no payload suite could hold; the harness's `IMPORT.md`,
 *Frontend audit, pinned at 41a3f45*, clusters A and F, records it. Each case's
-issue: the settings denies exist because `npm-checks.sh` runs the JavaScript
-configuration on the host while `/ship` holds `Write`, so a session must not
-write what it is then told to run (blueprint-frontend#115), and `package.json`'s
-`scripts` is held for the same reason by `guard-edit-target.py`'s content rule,
-over the manifests `.harness/config.json` names (blueprint-harness#764); the
-server starts without a shell because the first `bash` on a stdio server's
+issue: the settings suite held the toolchain's denies, because `npm-checks.sh`
+runs the JavaScript configuration on the host while `/ship` holds `Write`
+(blueprint-frontend#115), until the owner accepted that residual and lifted
+them (blueprint-harness#868), and it now holds that none comes back unnoticed;
+`package.json`'s `scripts` is still held by `guard-edit-target.py`'s content
+rule, over the manifests `.harness/config.json` names (blueprint-harness#764);
+the server starts without a shell because the first `bash` on a stdio server's
 Windows PATH is WSL's launcher (blueprint-frontend#134), and through a Node
 launcher that judges the index first (blueprint-frontend#138); the CLI's pin is
 blueprint-frontend#147 and its hashed install blueprint-frontend#309.

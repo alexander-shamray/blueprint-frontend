@@ -159,7 +159,7 @@
     ".claude/scripts/test_team_board.py": "07f3d97cb2b1c7cd01a1e8880497cc69798bd3dd91cac997550da0623810d2d0",
     ".claude/scripts/test_watch_session.py": "bd2a6ba5511a469f1f08a0a1ee5696467d9295f49cb590b945528a17ae132e5b",
     ".claude/scripts/watch_session.py": "5c11956df03498bd70a6d71ea9f2cb1f2d6cb94b43f4c4676e6f2bbc94e89817",
-    ".claude/settings.json": "dd3e95b878a2add985913455eb4debd3015ee73ee31206300a47fb9d617a3a8a",
+    ".claude/settings.json": "567d637b07b0f708bc8c1179cd19baa97a5cb739ae091825ed0c1950c5795f51",
     ".claude/skills/codebase-index/SKILL.md": "07d3cdd5b87736b69e8a1af7632a118b8d79bd4e531d593eab9f2824644fab75",
     ".claude/skills/codebase-index/examples/hooks/settings.json": "36e3447f825f8ae132f803764d43fc9a4ecde69ed350cf2ca98e27279b917f02",
     ".claude/skills/codebase-index/references/commands.md": "cc164dc8628dd73942855df05f2fca18e437ea2d2c6f57e2983e0a6067a47057",
