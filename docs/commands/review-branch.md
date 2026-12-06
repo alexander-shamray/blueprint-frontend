@@ -341,7 +341,8 @@ reads a branch's text while holding `Write`, and what it could write under
 `~/.claude/projects/` or `~/.claude/output-styles/` instructs every later
 session, which outlives any finding. Both sit outside the checkout, so neither
 enumeration above could ever name them, and `test_review_branch_frontend.py`
-holds the pair by name. blueprint-harness#254 denied them in the managed
-commands and left this one to this repository, since the payload's case reads
-only the managed commands; `docs/harness-boundaries.md`, in the paragraph *A
-command that holds `Write` or `Edit`*, argues them and states their limits.
+holds the pair by name. This command is this repository's own, so it keeps the
+pair whatever the managed commands carry. Like every frontmatter deny, the two
+last only the turn that loaded the command; what the git guard refuses under
+the same directories, in every turn, is `docs/harness-boundaries.md`'s, *Edit
+denies and agent self-protection*.
