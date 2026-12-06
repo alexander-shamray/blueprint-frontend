@@ -474,10 +474,27 @@ jobs:
   # Each leg takes a runner and the legs run concurrently; how long each takes is for the
   # run's job timings to report (`docs/change-locality.md` §2).
   harness:
+    name: >-
+      harness (${{ matrix.os }}${{
+      matrix.slice && format(', slice {0} of {1}', matrix.slice, matrix.slices) || '' }})
     strategy:
       fail-fast: false
+      # Windows runs the suite as legs of `--slice <slice>/<slices>`, since it was the slowest
+      # job; tools/harness-slices/README.md owns why, and its suite holds the legs to slices 1
+      # to one count. A whole leg keeps its name, and `harness-windows` reports Windows's.
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - os: windows-latest
+            slice: 1
+            slices: 3
+          - os: windows-latest
+            slice: 2
+            slices: 3
+          - os: windows-latest
+            slice: 3
+            slices: 3
     runs-on: ${{ matrix.os }}
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -534,12 +551,35 @@ jobs:
       # The shard runner every target is handed, on every leg, as the
       # harness's own `payload-suites` job runs it. The version line shows
       # which bash read the helpers, since macOS's is 3.2.
-      - name: The whole suite
+      - name: The suite, whole or one slice
         if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'
         shell: bash
+        env:
+          SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}
         run: |
           bash --version | head -n 1
-          python .claude/scripts/shard-harness-suite.py
+          python .claude/scripts/shard-harness-suite.py ${SLICE:+--slice "$SLICE"}
+
+  # The ruleset requires `harness (windows-latest)`, which no slice reports, so this job does:
+  # green only when the whole `harness` matrix passed, a red Linux or macOS leg included. It
+  # runs on every outcome, since a job its own condition skips passes a required check, so a
+  # cancelled or unstarted slice fails here rather than vanishing.
+  harness-windows:
+    name: harness (windows-latest)
+    needs: harness
+    if: always()
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    steps:
+      - name: Every slice passed
+        env:
+          RESULT: ${{ needs.harness.result }}
+        run: |
+          echo "harness: $RESULT"
+          [ "$RESULT" = success ]
 
   # The issue form under .github/ISSUE_TEMPLATE against the vocabularies it
   # mirrors and the labels its answers name; .github/issue-form-gate/README.md
@@ -605,6 +645,10 @@ jobs:
           exit "$failed"
       - name: Every plan written after the planning rule is under its size
         run: python .github/plan-size-gate/plan_size_gate.py
+      # tools/harness-slices/README.md owns what this suite holds the `harness` legs to.
+      - name: Test the harness job's slices
+        working-directory: tools/harness-slices
+        run: python -m unittest
 
   # actionlint reads what the text gates do not: expression syntax, step-output references, action
   # input names and, through the runner's shellcheck, the shell in a `run:` block;
@@ -803,7 +847,8 @@ jobs:
   # `commits` is not in `needs` because it never runs on a push.
   main-red:
     needs:
-      [web, audit, e2e, gate-suites, workflow-lint, harness, issue-form, android, ios-config, ios-build]
+      [web, audit, e2e, gate-suites, workflow-lint, harness, harness-windows, issue-form, android,
+      ios-config, ios-build]
     # A job that hits its timeout or that no runner picks up reports `cancelled`, and `failure()`
     # is false for that. The `concurrency` block above never cancels a push to main, whose group
     # is its own commit's, so the one false alarm is somebody's own cancel. A first attempt files
