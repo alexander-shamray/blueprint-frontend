@@ -206,10 +206,10 @@ one in `.harness/config.json` would restore both refusals at once. Beyond that
 tree the guard refuses more, and two of its refusals answer to no deny:
 `removal_offence` refuses removing the filesystem's root, the home directory and
 a strict parent of the checkout, which from a linked worktree includes
-`.claude/worktrees`, and `home_target` refuses a shell write to
-`~/.claude/projects/` and `~/.claude/output-styles/`, which the edit guard
-admits (`docs/harness-boundaries.md`, *Git argv guard hook* and *The edit-target
-guard*).
+`.claude/worktrees`, and `home_target` refuses shell writes into
+`~/.claude/projects/` and `~/.claude/output-styles/` that the edit guard
+admits; which writes there it lets through is `docs/harness-boundaries.md`'s,
+*Git argv guard hook* and *The edit-target guard*.
 
 **The local suites' reasons live here, because the comment rule keeps them
 out of the files** (blueprint-frontend#383). `test_codebase_index_frontend.py`,
