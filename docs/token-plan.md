@@ -144,7 +144,7 @@ command or an agent holds two things.
 - **A CI job for the report's suite.** The suite is run by hand
   (`python -m unittest discover -s tools/token-usage -p 'test_*.py'`). The
   backend gates nothing on it and runs it as a job; a job here is an edit to
-  `.github/workflows/ci.yml`, which `/ship` is denied, so it is the owner's.
+  `.github/workflows/ci.yml`.
 
 ## After every step
 
