@@ -298,9 +298,13 @@ already parsed redirections in order to strip them, so the targets were in hand
 and what was missing was a rule about them. A redirection that OPENS its target
 is refused when the path names the machinery trees or a toolchain root file;
 reading through `<` is untouched, since reading the machinery is what half this
-command does. The three measured above are refused, and the write no longer
-lands. So the `Edit(...)` rules in this file and the hook now bound the same
-surface from two sides, which is what the paragraph above said they did not.
+command does. The three measured above were refused when it closed. Which
+in-checkout targets it refuses follows the settings' `Edit` denies, so the
+`.claude/settings.json` write stands or falls with that file's deny, while the
+two `package.json` writes stay refused under the manifests rule
+(`docs/harness-boundaries.md`, *Git argv guard hook*). So the `Edit(...)`
+rules in this file and the hook now bound the same surface from two sides,
+which is what the paragraph above said they did not.
 
 The residual that replaces it, because closing one is not closing the class: a
 redirection is not the only way a command writes — `tee`, `cp`, `sed -i` and an
