@@ -168,7 +168,7 @@ One worktree and one branch per agent, via `/branch`. Safe to run at once:
 | one area under `src/app/core/**` and its specs | never two agents on `core/errors` or `core/auth` at once |
 | `src/app/shared/**` | one agent only; every feature imports it |
 | one of `.github/**`, `android/**`, `ios/**`, or one document under `docs/` | one document per agent |
-| `.claude/**` | one agent only: `settings.json` self-locks and `ship.md` is one file |
+| `.claude/**` | one agent only: `ship.md` is one file |
 
 ### Two agents inside one area
 
