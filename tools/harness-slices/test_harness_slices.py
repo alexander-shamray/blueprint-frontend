@@ -26,6 +26,14 @@ def _job(job_id: str) -> str:
     return body[: following.start()] if following else body
 
 
+def _matrix_keys(job: str) -> list[str]:
+    """The keys the `matrix:` block of `job`'s text sets, in order."""
+    if "\n      matrix:\n" not in job:
+        raise AssertionError("the job sets no `matrix`")
+    block = job.split("\n      matrix:\n", 1)[1].split("\n    runs-on:", 1)[0]
+    return re.findall(r"^        (\w[\w-]*):", block, re.MULTILINE)
+
+
 def _legs() -> list[dict[str, str]]:
     """Each `harness` leg as the matrix's `include` lists it, keys and values as written."""
     job = _job("harness")
@@ -59,6 +67,21 @@ class TheLegs(unittest.TestCase):
         whole = sorted(leg["os"] for leg in legs if "slice" not in leg)
         self.assertEqual(["macos-latest", "ubuntu-latest"], whole)
         self.assertEqual({"windows-latest"}, {leg["os"] for leg in legs if "slice" in leg})
+
+    def test_the_matrix_is_its_include_list_alone(self) -> None:
+        # Beside a base axis such as `os: [...]`, GitHub merges each Windows entry into the one
+        # Windows combination and the last `slice` wins, so one leg runs one slice and the others
+        # run nowhere.
+        self.assertEqual(["include"], _matrix_keys(_job("harness")))
+
+    def test_a_base_axis_beside_include_is_caught(self) -> None:
+        job = (
+            "    strategy:\n      fail-fast: false\n      matrix:\n"
+            "        os: [ubuntu-latest, windows-latest, macos-latest]\n"
+            "        include:\n          - os: windows-latest\n            slice: 1\n"
+            "    runs-on: ${{ matrix.os }}\n"
+        )
+        self.assertNotEqual(["include"], _matrix_keys(job))
 
     def test_the_windows_slices_are_one_to_their_count_each_once(self) -> None:
         # A slice dropped from the list, or two counts in it, passes every leg over tests no leg
