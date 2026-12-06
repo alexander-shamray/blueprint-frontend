@@ -335,6 +335,30 @@ because git writes its objects read-only, Windows refuses to delete them, and
 `rmtree` with `ignore_errors` hid every one that stayed
 (blueprint-frontend#358).
 
+**The `/deps` night writes the hashes of a Gradle artifact it has not seen
+before, and nothing here is held from it** (blueprint-frontend#784, the
+owner's decision). `.harness/config.json` names no `deps_hold`, so a bump
+that leaves `android` red on an artifact missing from
+`android/gradle/verification-metadata.xml` is a repair like any other: the
+night files `Dependabot red:`, and a `/ship --dispatched` executor writes the
+new components on a branch of its own with `--write-verification-metadata`,
+as `docs/testing.md` gives it, and lands them through `/ship`'s review and
+merge. That covers Gradle's own pull requests, titled `in /android`, and an
+npm bump whose Capacitor plugin moves an Android artifact, as
+`@capacitor/camera` 8.2.7 did (blueprint-frontend#780, repaired by
+blueprint-frontend#785). A hash for a version resolved for the first time is
+trusted on first use whoever writes it: a person would run the same command
+against the same repositories and read the same digests, with no second
+source to compare them to, so a hold would cost a hand landing every week
+and buy no assurance. What the list still holds is the rest of its purpose:
+an artifact already pinned that a repository later swaps fails the build
+(`docs/client-architecture.md` §15), and every component a bump adds or drops
+shows in the repair's diff, which its review round reads. Gradle's signature
+verification would check a new artifact against its publisher's key and close
+the first-use gap; nothing here turns it on. Should a person be wanted on
+these bumps after all, `deps_hold` with `/android` and `capacitor` is the
+route (`docs/commands/deps.md`, *A held dependency is a person's*).
+
 ## Review examples
 
 The kinds of finding this repository's surface produces, which
