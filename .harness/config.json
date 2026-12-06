@@ -31,8 +31,5 @@
   ],
   "exclude": [
     ".github/output-gate/**"
-  ],
-  "manifests": [
-    "package.json"
   ]
 }

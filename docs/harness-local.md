@@ -162,10 +162,11 @@ configuration, or a `script-shell` into `.npmrc`, runs it on the host at the
 next `npm-checks.sh`, before any reviewer reads the diff;
 `.vscode/tasks.json` can carry a task VS Code runs on folder open; and a write
 into `node_modules/` is in no diff at all, and stands until the next `npm ci`.
-`package.json` is still held, by its content rather than by a deny
-(blueprint-harness#764), and `/review-branch` keeps its own frontmatter denies
-over all of these. `test_settings_frontend.py` holds that the config adds no
-`Edit` deny, so one comes back only as a decision that edits the suite too.
+`package.json` is editable on the same terms, its `scripts` included, which
+`npm-checks.sh` runs: no settings deny names it and no guard judges its
+content. `/review-branch` keeps its own frontmatter denies over all of these.
+`test_settings_frontend.py` holds that the config adds no `Edit` deny, so one
+comes back only as a decision that edits the suite too.
 
 **`npm-checks.sh` is granted to every turn, not to four commands.** Before
 the first sync the grant sat in the frontmatter of `/ship`, `/pr`,
@@ -183,18 +184,14 @@ guard this repository had before the sync refused a redirection, `cp` or `rm`
 into its own tables of trees and root files. The payload's guard takes that
 list from the settings denies instead, so a shell write now reaches whatever
 the `Edit` tool already could, but for the files it names whatever the denies
-say: the version and mise files (*The edit-target guard*), in a dispatched
-session the dispatcher's state under the main checkout's `artifacts/dispatch/`
-(*Headless dispatched sessions*), and the manifests
-`.harness/config.json` names under `manifests`, here `package.json`, which the
-edit guard holds by content rather than by a deny and a redirection, copy,
-move or in-place edit may not write (*Dependency manifests*, whose residuals
-say what `npm` itself still may). The three sections are
+say: the version and mise files (*The edit-target guard*) and, in a dispatched
+session, the dispatcher's state under the main checkout's `artifacts/dispatch/`
+(*Headless dispatched sessions*). Both sections are
 `docs/harness-boundaries.md`'s. `.harness/config.json` adds no `Edit` deny, so
 `android/`, `ios/`, `.github/`, `.vscode/` and the configuration files at the
-root but for `package.json` have neither refusal unless the base denies them.
-A shell write reaches nothing there that `Edit` does not, and an auto-mode
-session uses one as readily as the other. Naming a path in
+root, `package.json` among them, have neither refusal unless the base denies
+them. A shell write reaches nothing there that `Edit` does not, and an
+auto-mode session uses one as readily as the other. Naming a path in
 `.harness/config.json` would restore both refusals at once. Beyond that
 tree the guard refuses more, and two of its refusals answer to no deny:
 `removal_offence` refuses removing the filesystem's root, the home directory and
@@ -214,9 +211,8 @@ own files, which no payload suite could hold; the harness's `IMPORT.md`,
 issue: the settings suite held the toolchain's denies, because `npm-checks.sh`
 runs the JavaScript configuration on the host while `/ship` holds `Write`
 (blueprint-frontend#115), until the owner accepted that residual and lifted
-them (blueprint-harness#868), and it now holds that none comes back unnoticed;
-`package.json`'s `scripts` is still held by `guard-edit-target.py`'s content
-rule, over the manifests `.harness/config.json` names (blueprint-harness#764);
+them (blueprint-harness#868), and it now holds that none comes back unnoticed,
+over `package.json` as over the rest;
 the server starts without a shell because the first `bash` on a stdio server's
 Windows PATH is WSL's launcher (blueprint-frontend#134), and through a Node
 launcher that judges the index first (blueprint-frontend#138); the CLI's pin is
