@@ -328,8 +328,10 @@ and `Write` are granted here without a path scope; the enumerated trees are a
 DENY list, and a path no rule names is permitted. So an injected finding could
 have written `node_modules/.bin/ng` or `node_modules/@angular/cli/bin/ng.js`
 and the `npm run lint` that follows would have executed it. Both spellings are
-denied now, in `.harness/config.json`'s settings and so for every command that
-holds an editing tool, and `test_settings_frontend.py` covers it.
+denied now in this command's own `disallowed-tools`, where
+`test_review_branch_frontend.py` holds them, and so for its turn only:
+`.harness/config.json` denied them to every session until 2026-12-06, and
+`docs/harness-local.md` *Residuals* says what lifting that accepted.
 
 What is still true, and is a mitigation rather than the control: `npm ci`
 removes and reinstalls the tree from the lockfile, so a write into it does not
