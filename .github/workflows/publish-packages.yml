@@ -1,0 +1,93 @@
+name: publish-packages
+
+# The client's core as npm packages on GitHub Packages, at a version somebody names.
+# docs/client-architecture.md §21 says why a person starts this and no push does, and
+# tools/packages/README.md what is refused before anything is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version all three packages take, such as 1.2.3 or 1.2.3-rc.1'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-packages
+  cancel-in-progress: false
+
+jobs:
+  # Everything that runs a dependency's code, with a token that can only read.
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # As in ci.yml's `web` job: the declared npm, before `npm ci` reads the lockfile.
+      - name: The npm package.json declares
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:packages
+      - name: Stamp the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python tools/packages/packages.py stamp "$VERSION"
+      - name: A consumer compiles and runs against the tarballs
+        run: bash tools/packages/consume.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/consumer/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The one job that can write a package. It checks nothing out and installs nothing.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+      # Core first, since the other two name it as a peer. A version is published once: a first
+      # attempt that finds it taken fails, and a rerun skips what the failed attempt published.
+      - name: Publish the three
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          NPM_CONFIG_REGISTRY: https://npm.pkg.github.com
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          # npm expands the variable when it reads the file, so the token is never written to it.
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/publish.npmrc"
+          # shellcheck disable=SC2016
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          for area in core auth assistant; do
+            name="@alexander-shamray/blueprint-$area"
+            if [ "$GITHUB_RUN_ATTEMPT" != 1 ] && npm view "$name@$VERSION" version > /dev/null 2>&1
+            then
+              echo "$name@$VERSION is already published"
+              continue
+            fi
+            npm publish "./alexander-shamray-blueprint-$area-$VERSION.tgz" --tag "$tag"
+          done
