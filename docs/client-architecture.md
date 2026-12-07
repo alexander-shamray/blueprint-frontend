@@ -2849,6 +2849,8 @@ packaged area's file that no entry reaches, so a new one is not left out.
 
 **The wire types are this backend's.** A consumer whose backend adds an
 endpoint declares that endpoint's types on its own side (`core/api/types.ts`
-mirrors one backend, and `e2e/wire-drift.ts` holds it there). `ng-packagr`,
-which builds the packages, is pinned with Angular: its peer range follows the
-compiler's major.
+mirrors one backend, and `e2e/wire-drift.ts` holds it there).
+
+**What is not here yet** is a manifest, a build and a publication for each
+package; #808 stays open for them. `ng-packagr` is pinned for that build, at
+Angular's version, because its peer range follows the compiler's major.
