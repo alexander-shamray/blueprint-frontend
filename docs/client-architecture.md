@@ -2839,7 +2839,9 @@ can inject and a plain function cannot. A unit spec gets the token from
 inside the package, even across two of core's areas, and the package's name
 across packages. `tsconfig.json` points `@alexander-shamray/blueprint-core` at
 the source entry, so in this application the name and the alias reach one
-module and there is one `ENVIRONMENT`. The alias is for everything else here.
+module and there is one `ENVIRONMENT`. This is the exception to the style
+guide's two rows on imports (*Settled choices*), an alias across areas and a
+relative path within one, which hold for every file no package carries.
 `boundaries.spec.ts` follows each entry and refuses an alias, a file the
 package does not hold and a sibling it does not declare; it also refuses a
 packaged area's file that no entry reaches, so a new one is not left out.
