@@ -964,8 +964,9 @@ mergeable does not become less so because the reviewer had more to say.
 Report the state plainly — findings per round and whether the rate was
 still flat when the budget ran out is the useful signal — and merge.
 
-**Of the five reads in the runbook's step 6 gate block, `pr-state.sh`, `gh pr
-checks` and `main-red-open.sh` read the remote, and `git status --short
+**Of the reads in the runbook's step 6 gate block, `pr-state.sh`, `gh pr
+checks`, or `pr-checks.sh` in its place, and `main-red-open.sh` read the
+remote, and `git status --short
 --untracked-files=all` and `git log <headRefOid>..HEAD` read the workspace.**
 `headRefOid`, the checks and `--match-head-commit` all agree happily about a
 head this checkout has since moved past: a commit made after the last review, or
@@ -1197,6 +1198,33 @@ agent's reply wakes it the same way. Reading the task's output before the
 exit is a poll and costs a wake each time, so nothing reads it until then.
 This is `docs/harness/token-rules.md`'s *Waits*, applied where the runbook
 waits.
+
+**Where `gh pr checks` is refused, `pr-checks.sh <n> --watch` is the wait.**
+`gh pr checks` reads check runs. Any token reads those of a public
+repository; a fine-grained token reads none of a private one, having no
+permission for them, and answers `Resource not accessible by personal access
+token` (#899, met on the first private targets). The same checks are the
+jobs of the head's workflow runs, which the Actions permission reads, so the
+helper lists those and the commit statuses and exits as the watch does, but
+gives up at a limit where the watch waits on; its own comments hold the exit
+codes and the limit. It is the route for that refusal alone, run as the same one
+background task, and not a second try at a wait that answered: a list from
+`gh pr checks` that names a red check is the verdict. What the wait must
+show is unchanged, every required check named and `mergeable` reading
+`MERGEABLE`. It reads only what Actions and the statuses report, so a check
+another app posts as a check run is absent from its list, and a required
+one absent fails the wait as any absent check does.
+
+**A Dependabot night's three reads take the same route on the same
+refusal.** `pr-dependabot-list.sh`, `pr-main-checks.sh` and
+`gh-pr-merge-dependabot.sh` ask for the rollup or the check runs first, and
+only when the answer is that refusal read the jobs through
+`gh-checks-actions.sh`, the read `pr-checks.sh` makes. The merge judges the
+jobs with the program that judges a rollup, so green is the same verdict
+over what Actions and the statuses report; a check another app posts is left
+to the `CLEAN` merge state the merge also asks for. A failure of any other
+kind is still a failed read: a timeout answered by a narrower read would be
+a merge resting on less than was asked for.
 
 **No agent holds it, because none can.** The wait first went to a fresh
 `general-purpose` agent holding only the PR number, so that its wakes would
