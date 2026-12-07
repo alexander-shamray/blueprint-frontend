@@ -16,7 +16,8 @@ REGISTRY = "https://npm.pkg.github.com"
 BUILT = (".mjs", ".d.ts")
 
 NUMBER = r"(?:0|[1-9][0-9]*)"
-VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?")
+LABEL = rf"(?:[0-9]*[A-Za-z][0-9A-Za-z-]*|{NUMBER})"
+VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{LABEL}(?:\.{LABEL})*)?")
 EXACT = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}")
 
 # The module specifiers of a built file: `import … from`, `export … from`, a bare or a called
