@@ -1,6 +1,6 @@
 """The package stamp's suite: the refusals over a tree built here, and the real manifests.
 
-    cd tools/packages && python -m unittest
+    cd tools/packages && py -3.12 -m unittest
 """
 
 import contextlib

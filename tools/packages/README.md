@@ -7,7 +7,7 @@ consumers read.
 
 ```bash
 npm run build:packages
-python tools/packages/packages.py stamp 1.2.3
+py -3.12 tools/packages/packages.py stamp 1.2.3
 bash tools/packages/consume.sh
 ```
 
@@ -48,7 +48,7 @@ registry, and every peer comes from this repository's `node_modules`.
 ## Run the suite
 
 ```bash
-cd tools/packages && python -m unittest
+cd tools/packages && py -3.12 -m unittest
 ```
 
 CI's `web` job runs the suite, the build, the stamp and `consume.sh`, and
