@@ -142,7 +142,7 @@ class Stamp(unittest.TestCase):
 
     def test_a_version_npm_would_not_take_is_a_usage_error(self):
         for version in ("", "1.2", "v1.2.3", "01.2.3", "1.2.3+build", "1.2.3-", "1.2.3 ", "latest",
-                        "1.2.3\n", "$(id)"):
+                        "1.2.3\n", "1.2.3-01", "1.2.3-rc.01", "1.2.3-rc..1", "$(id)"):
             with self.subTest(version=version):
                 self.assertEqual(2, self.run_main("stamp", version)[0])
         self.assertEqual(2, self.run_main()[0])
