@@ -20,6 +20,7 @@ npm ci                      # from the lockfile, always — never `npm install`
 npm run lint                # ESLint over src/ and e2e/, then tsc over e2e/
 npm test                    # Vitest, via @angular/build:unit-test
 npm run build               # the production bundle
+npm run build:packages      # the three packages; tools/packages/README.md has what follows
 npm run e2e                 # Playwright — see the prerequisites below
 npm start                   # the dev server, on 5173
 ```

@@ -6,7 +6,7 @@
 # a .spec.ts is a suite before src/app/core/ is core.
 *	^package-lock\.json$	samples	the lockfile: generated, over the slice budget alone, and fenceless, so counted and not listed
 *	^[^/]+$	native	every other tracked file at the repository root: the toolchain and Capacitor configuration
-*	^(\.github|\.claude|\.harness|\.vscode|tools)/	tooling	the harness and its sync record, CI, the gates, editor settings and tools/
+*	^(\.github|\.claude|\.harness|\.vscode|projects|tools)/	tooling	the harness and its sync record, CI, the gates, editor settings, the package manifests and tools/
 *	^(android|ios)/	native	the committed Android and iOS projects
 *	^docs/	samples	fenced code in docs/, audited as code but excerpt-aware; the closed records are owned and not read
 security	^(src|e2e|public)/	source	the application, its end-to-end suites and its public assets
