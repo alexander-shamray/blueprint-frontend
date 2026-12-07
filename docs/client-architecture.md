@@ -2856,6 +2856,30 @@ packaged area's file that no entry reaches, so a new one is not left out.
 endpoint declares that endpoint's types on its own side (`core/api/types.ts`
 mirrors one backend, and `e2e/wire-drift.ts` holds it there).
 
-**What is not here yet** is a manifest, a build and a publication for each
-package; #808 stays open for them. `ng-packagr` is pinned for that build, at
-Angular's version, because its peer range follows the compiler's major.
+**The build is `ng-packagr`'s own command** (`npm run build:packages`), pinned
+at Angular's version because its peer range follows the compiler's major. Each
+package has a manifest under `projects/` whose entry file is the one in core.
+The packages are not projects in `angular.json`, because the builder that would
+make them so, `@angular/build:ng-packagr`, is marked deprecated in its own
+schema.
+
+**One version, and no range written by hand.** The three are published together
+at one version and auth and the assistant name core at exactly it, since they
+share a token and were tested as one. A peer's range is this application's pin,
+written at the build, so a consumer moves its Angular major in step and a
+Dependabot bump needs no second edit. `tools/packages/` writes both and refuses
+an import no peer covers.
+
+**A person publishes.** `publish-packages.yml` runs only when started by hand,
+on `main`, with the version as its input. A published version cannot be taken
+back from whoever installed it, and whether a change breaks a consumer is not
+something a push can say, so no merge publishes. Its `build` job runs every
+dependency's code with a token that can only read; its `publish` job can write
+packages and runs none. A pre-release version takes the `next` tag and any
+other `latest`.
+
+**This application installs none of them**, so `npm ci` here and
+`tools/lockfile-check/` still know one registry, the public one. GitHub Packages
+asks for a token to install even a public package, and that is the consumer's to
+supply; `projects/core/README.md`, which is published with the package, says
+how. No consumer has installed one from the registry yet.
