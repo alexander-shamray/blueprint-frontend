@@ -149,6 +149,11 @@ const AUTH_PACKAGE: CorePackage = {
 };
 const ASSISTANT_PACKAGE: CorePackage = { ...AUTH_PACKAGE, dir: 'assistant', areas: ['assistant'] };
 
+/** A spec, or a file under `testing/`: beside packaged code and in no package. */
+function isTestSupport(file: string): boolean {
+  return file.endsWith('.spec.ts') || file.includes(`${sep}testing${sep}`);
+}
+
 /**
  * Follows a package from its entry through its own files, and names each
  * import a consumer could not resolve: an alias, a file the package does not
@@ -161,7 +166,8 @@ function readPackage(
   const entry = join(coreRoot, dir, 'public-api.ts');
   const held = files.map((file) => join(coreRoot, file));
   const holds = (file: string): boolean =>
-    held.includes(file) || areas.some((area) => isInside(file, join(coreRoot, area)));
+    held.includes(file) ||
+    (!isTestSupport(file) && areas.some((area) => isInside(file, join(coreRoot, area))));
   const reached = new Set<string>();
   const offenders: string[] = [];
   const pending = [entry];
@@ -215,7 +221,7 @@ describe('import boundaries', () => {
         ...corePackage.files.map((file) => join(coreRoot, file)),
         ...corePackage.areas
           .flatMap((area) => walk(join(coreRoot, area)))
-          .filter((file) => !file.endsWith('.spec.ts') && !file.includes(`${sep}testing${sep}`)),
+          .filter((file) => !isTestSupport(file)),
       ];
 
       expect(held.length).toBeGreaterThan(0);
@@ -359,16 +365,13 @@ describe('import boundaries', () => {
     });
 
     it.each([
-      ['an alias', `import '@core/api/types';
-`],
-      ['the values the application keeps', `export * from './config/environment';
-`],
-      ["another package's file", `export * from './auth/auth.service';
-`],
-      ['a package it does not declare', `import '@alexander-shamray/blueprint-auth';
-`],
-      ['a path outside core', `export * from '../shared/money.pipe';
-`],
+      ['an alias', `import '@core/api/types';\n`],
+      ['the values the application keeps', `export * from './config/environment';\n`],
+      ["another package's file", `export * from './auth/auth.service';\n`],
+      ['a package it does not declare', `import '@alexander-shamray/blueprint-auth';\n`],
+      ['a path outside core', `export * from '../shared/money.pipe';\n`],
+      ['its own test support', `export * from './api/testing/fakes';\n`],
+      ['its own spec', `export * from './api/types.spec';\n`],
     ])('flags a package reaching %s', (_form, source) => {
       writeFileSync(join(fixtureRoot, 'public-api.ts'), source);
 
@@ -377,13 +380,10 @@ describe('import boundaries', () => {
 
     it('follows a package through its own files and the packages it declares', () => {
       mkdirSync(join(fixtureRoot, 'auth'), { recursive: true });
-      writeFileSync(join(fixtureRoot, 'auth', 'public-api.ts'), `export * from './a';
-`);
+      writeFileSync(join(fixtureRoot, 'auth', 'public-api.ts'), `export * from './a';\n`);
       writeFileSync(
         join(fixtureRoot, 'auth', 'a.ts'),
-        `import '@alexander-shamray/blueprint-core';
-import '@core/api/types';
-`,
+        `import '@alexander-shamray/blueprint-core';\nimport '@core/api/types';\n`,
       );
 
       expect(readPackage(fixtureRoot, AUTH_PACKAGE).offenders).toEqual([
