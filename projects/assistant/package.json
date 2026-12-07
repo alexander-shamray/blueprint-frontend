@@ -1,0 +1,19 @@
+{
+  "name": "@alexander-shamray/blueprint-assistant",
+  "version": "0.0.0-PLACEHOLDER",
+  "description": "The assistant's protocol, client and transport over HttpClient",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexander-shamray/blueprint-frontend.git",
+    "directory": "projects/assistant"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "peerDependencies": {
+    "@alexander-shamray/blueprint-core": "0.0.0-PLACEHOLDER",
+    "@angular/common": "0.0.0-PLACEHOLDER",
+    "@angular/core": "0.0.0-PLACEHOLDER"
+  },
+  "sideEffects": false
+}
