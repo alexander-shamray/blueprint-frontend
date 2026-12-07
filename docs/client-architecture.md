@@ -2799,9 +2799,10 @@ browser; it runs on `workflow_dispatch` only (`e2e/game-day/README.md`).
 **The fact.** A second client is built on this one, and the owner decided on
 2026-12-07 that it installs this client's core rather than copying it (#808).
 A package cannot hold what only this repository can resolve, and core held two
-such things: every API class, interceptor and strategy imported `environment`,
-a module `angular.json` replaces at build time with this deployment's hosts,
-and every area named the others by the `@core/` alias, which is this
+such things. One was `environment`, a module `angular.json` replaces at build
+time with this deployment's hosts, which every API class, both auth
+strategies, the assistant's transport and the gateway URL checks imported. The
+other was the `@core/` alias each area named the others by, which is this
 repository's `tsconfig.json` and nobody else's.
 
 **The cut.** Three packages, each the files its `public-api.ts` reaches:
