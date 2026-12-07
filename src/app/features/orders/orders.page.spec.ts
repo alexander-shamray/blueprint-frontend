@@ -6,6 +6,8 @@ import { WritableSignal, signal } from '@angular/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OrderSummary } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
 import { OrdersPage } from './orders.page';
@@ -35,6 +37,7 @@ function mount(user: WritableSignal<CurrentUser | null> = signal(demo)) {
     imports: [OrdersPage],
     providers: [
       provideRouter([]),
+      { provide: ENVIRONMENT, useValue: environment },
       provideHttpClient(withInterceptors([rateLimitInterceptor])),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: { user: () => user } },

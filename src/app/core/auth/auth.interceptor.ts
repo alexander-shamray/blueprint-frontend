@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { isGatewayUrl } from '@core/config/gateway-url';
+import { ENVIRONMENT, isGatewayUrl } from '@alexander-shamray/blueprint-core';
 import { AuthService } from './auth.service';
 
 /**
@@ -11,7 +11,7 @@ import { AuthService } from './auth.service';
  * sent to the wrong host is a token leaked to it.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!isGatewayUrl(request.url)) return next(request);
+  if (!isGatewayUrl(request.url, inject(ENVIRONMENT).gatewayBaseUrl)) return next(request);
 
   const token = inject(AuthService).accessToken();
   if (!token) return next(request);

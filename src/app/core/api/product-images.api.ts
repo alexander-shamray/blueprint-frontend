@@ -1,8 +1,8 @@
 import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '@core/config/environment';
-import { REQUEST_TIMEOUT, REQUEST_TIMEOUT_MS } from '@core/errors/request-timeout.interceptor';
+import { ENVIRONMENT } from '../config/environment.token';
+import { REQUEST_TIMEOUT, REQUEST_TIMEOUT_MS } from '../errors/request-timeout.interceptor';
 import { ProductImageUpload, ProductImageUploadRequest } from './types';
 
 /**
@@ -23,6 +23,7 @@ const UPLOAD_FLOOR_BYTES_PER_SECOND = 32 * 1024;
 @Injectable({ providedIn: 'root' })
 export class ProductImagesApi {
   private readonly http = inject(HttpClient);
+  private readonly url = `${inject(ENVIRONMENT).gatewayBaseUrl}/bff/v1/product-images`;
 
   /**
    * `POST /bff/v1/product-images`, behind `catalog:write`. Writes nothing:
@@ -30,10 +31,7 @@ export class ProductImagesApi {
    * and a repeat is harmless (`RetrySafe(ReadOnly)` on the endpoint).
    */
   issue(request: ProductImageUploadRequest): Observable<ProductImageUpload> {
-    return this.http.post<ProductImageUpload>(
-      `${environment.gatewayBaseUrl}/bff/v1/product-images`,
-      request,
-    );
+    return this.http.post<ProductImageUpload>(this.url, request);
   }
 
   /**

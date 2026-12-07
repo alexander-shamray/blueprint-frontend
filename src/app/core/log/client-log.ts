@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { ErrorKind } from '@core/errors/error-mapper';
+import { ErrorKind } from '../errors/error-mapper';
 
 /**
  * What the client records about itself, and nothing else (#93). Each member
