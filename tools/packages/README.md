@@ -30,9 +30,9 @@ It writes all three or none, and refuses:
 | A peer that is not an exact pin in the root `dependencies` | There is no version to ask for |
 | A manifest already stamped, or with a range written by hand | Two owners for one value; build again |
 | A `publishConfig` naming any registry but GitHub Packages | A publish would go to it |
-| A version that is not `x.y.z`, or `x.y.z-` and a pre-release | npm refuses it later, after the first package |
 
-Exit 0 stamped, 1 refused, 2 a usage error or a file it cannot read.
+Exit 0 stamped, 1 refused, 2 a usage error or a file it cannot read. A version
+that is not `x.y.z`, with or without a semver pre-release, is a usage error.
 
 ## `consume.sh`
 
