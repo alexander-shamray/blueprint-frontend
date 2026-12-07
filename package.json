@@ -6,6 +6,7 @@
     "start": "ng serve",
     "build": "ng build",
     "build:release": "ng build --configuration production,release",
+    "build:packages": "ng-packagr -p projects/core/ng-package.json -c projects/tsconfig.json && ng-packagr -p projects/auth/ng-package.json -c projects/tsconfig.json && ng-packagr -p projects/assistant/ng-package.json -c projects/tsconfig.json",
     "emulator:android": "ng build --configuration emulator && cap sync android",
     "emulator:android:run": "cap run android --no-sync",
     "emulator:android:run:windows": "cd android && gradlew.bat installDebug && adb shell am start -n dev.ashamray.blueprint/.MainActivity",

@@ -27,9 +27,9 @@ C:
   - 'docs/superpowers/specs/**'
 
 # D -- docs or harness. The documents, the harness and its sync record, CI,
-# the native projects, the web assets, e2e, tools, and the root configuration
-# files, the manifest and angular.json among them for a script or a build
-# configuration that moves no pin.
+# the native projects, the web assets, e2e, the package manifests, tools, and
+# the root configuration files, the manifest and angular.json among them for a
+# script or a build configuration that moves no pin.
 D:
   - 'docs/**'
   - '.claude/**'
@@ -40,6 +40,7 @@ D:
   - 'ios/**'
   - 'public/**'
   - 'e2e/**'
+  - 'projects/**'
   - 'tools/**'
   - 'CLAUDE.md'
   - 'AGENTS.md'

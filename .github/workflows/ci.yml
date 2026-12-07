@@ -89,6 +89,16 @@ jobs:
           python tools/release-check/release_check.py environment
           npm run build:release
           python tools/release-check/release_check.py hosts dist/blueprint-frontend/browser
+      # tools/packages/README.md owns what the stamp refuses and what the consumer proves. The
+      # version is never published: publish-packages.yml stamps its own.
+      - name: Test the package stamp
+        working-directory: tools/packages
+        run: python -m unittest
+      - name: The packages build, and a consumer compiles and runs against them
+        run: |
+          npm run build:packages
+          python tools/packages/packages.py stamp 0.0.0-ci
+          bash tools/packages/consume.sh
 
   # Rebase landing puts every commit on main, and `web` lints and builds only
   # the head. A commit that does not build costs a `git bisect` its whole range,

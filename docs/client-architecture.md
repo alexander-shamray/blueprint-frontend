@@ -1755,6 +1755,11 @@ the committed placeholders, and a second build, of the `release` configuration
 with `.test` hosts, must pass it (#698, §12): the refusal is the check seen to
 read its subject, and the pass the release path seen to replace every host.
 
+**Then it builds the packages** (§21), stamps them with a version nobody
+publishes, and compiles and runs a consumer against the tarballs.
+`tools/packages/README.md` owns what that refuses and proves. It is in `web`
+because it needs that job's install and is as required as the build beside it.
+
 The `audit` job runs `npm audit --omit=dev` at `high` on its own, so a new
 advisory fails one job with one meaning and not `web`. Every pin is exact, so a
 finding is closed by a deliberate bump with `package-lock.json` in the same

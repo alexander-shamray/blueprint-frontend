@@ -47,6 +47,7 @@ src/app/features/      account cart checkout order-placed orders products publis
 src/app/shared/        components every feature may import
 src/app/tabs/          the shell; app.routes.ts and app.config.ts are the composition roots
 src/theme/, src/styles.css   Ionic's variables and the global sheet
+projects/              the manifests of the npm packages cut from core/, whose sources stay there
 e2e/                   the Playwright smoke, against a real stack
 android/, ios/         committed, not generated here; CI compiles the manifest a developer edits
 capacitor.config.ts    the one file that decides what `cap sync` writes into both
@@ -55,6 +56,7 @@ capacitor.config.ts    the one file that decides what `cap sync` writes into bot
 .harness/              the harness's config, manifest and shared rules
 tools/                 token-usage/ — the report on where a session's tokens go;
                        lockfile-check/ — CI's hold of package-lock.json to the registry;
+                       packages/ — the packages' version, peers and consumer check;
                        e2e-reach/ — whether a pull request's `e2e` run tests anything;
                        harness-slices/ — the hold of the `harness` job's Windows slices
 docs/                  this file's table, above
@@ -90,6 +92,7 @@ npm ci                      # from the lockfile, always — never `npm install`
 npm run lint                # ESLint over src/ and e2e/, then tsc over e2e/
 npm test                    # Vitest; `CI=true npm test` confirms it exits rather than watching
 npm run build               # the production bundle
+npm run build:packages      # core as npm packages; tools/packages/README.md
 npm start                   # the dev server, on 5173
 npm run e2e                 # Playwright — needs the backend's stack; see docs/testing.md
 npm run emulator:android    # build for the emulator and sync; relaxes cleartext ON PURPOSE
@@ -130,7 +133,8 @@ true before anyone opens it:
   for state; **no `any`**, and no `!` on a value the server supplied. Quotes,
   semicolons and indent are Prettier's.
 - **Path aliases `@core/`, `@shared/`, `@features/`** across areas, relative
-  imports within one.
+  imports within one — and within one of core's packages
+  (`docs/client-architecture.md` §21).
 - **LF line endings.** `.gitattributes` is `* text=auto eol=lf`, and a CRLF
   that reaches the tree breaks the `.claude/scripts` shebangs mid-line.
 

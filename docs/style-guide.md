@@ -43,6 +43,7 @@ The forms a reviewer flags most often. Each is a decision, not an oversight.
 | **`readonly` on every interface field carrying wire data** | A wire type is a record of what the server said. A client that mutates one has lost the ability to say what it was told |
 | **Path aliases `@core/`, `@shared/`, `@features/`** | They are `tsconfig.json`'s `paths` and they are what `eslint.config.js` restricts. A deep relative import is the spelling the boundary rules cannot see |
 | **Relative imports *within* one area** | `./cart.persistence` from inside `core/cart/` says "my own neighbour"; `@core/cart/cart.persistence` from the same directory says nothing more and reads as a cross-area import |
+| **A packaged file imports relatively across core's areas, and a sibling package by its name** | A consumer has no `@core/`. `client-architecture.md` §21 names the packages, and `src/app/core/boundaries.spec.ts` refuses the alias in one |
 | **British prose with literal dashes, and identifiers left alone** | `behaviour` in a sentence, `ChangeDetectionStrategy` in code. An identifier is a name, not a word to be corrected |
 
 **`src/app/app.ts` is the one exception to both of the rules above, and it is

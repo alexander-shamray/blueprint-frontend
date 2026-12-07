@@ -188,6 +188,7 @@
               "src/**/*.html",
               "e2e/**/*.ts",
               "e2e/**/*.mts",
+              "tools/packages/consumer/*.ts",
               "playwright.config.ts",
               "capacitor.config.ts"
             ]
