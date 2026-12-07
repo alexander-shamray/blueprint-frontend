@@ -1,6 +1,6 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { AuthConfig, OAuthErrorEvent, OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@alexander-shamray/blueprint-core';
 import { AuthService, CurrentUser } from './auth.service';
 import { decodeUser } from './current-user';
 
@@ -102,6 +102,7 @@ export class WebAuthStrategy extends AuthService {
   readonly sessionEndsOnReload = true;
   private static readonly nothingStored = signal(false).asReadonly();
 
+  private readonly environment = inject(ENVIRONMENT);
   private readonly oauth = inject(OAuthService);
   private readonly token = signal<string | null>(null);
   private readonly currentUser = computed<CurrentUser | null>(() => {
@@ -128,14 +129,14 @@ export class WebAuthStrategy extends AuthService {
 
   async initialize(): Promise<void> {
     const config: AuthConfig = {
-      issuer: environment.auth.issuer,
-      clientId: environment.auth.webClientId,
-      redirectUri: environment.auth.redirectUri,
-      silentRefreshRedirectUri: `${environment.auth.redirectUri}silent-refresh.html`,
+      issuer: this.environment.auth.issuer,
+      clientId: this.environment.auth.webClientId,
+      redirectUri: this.environment.auth.redirectUri,
+      silentRefreshRedirectUri: `${this.environment.auth.redirectUri}silent-refresh.html`,
       responseType: 'code',
-      scope: environment.auth.scope,
-      requireHttps: environment.production,
-      showDebugInformation: !environment.production,
+      scope: this.environment.auth.scope,
+      requireHttps: this.environment.production,
+      showDebugInformation: !this.environment.production,
       // Consulted by the library's own session-check/auto-refresh machinery
       // (which this strategy does not use — see scheduleRenewal below) to
       // prefer the silent-refresh iframe over a refresh_token grant. Kept

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, of, throwError } from 'rxjs';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '../config/environment.token';
 import { Address } from './types';
 
 /**
@@ -20,7 +20,7 @@ import { Address } from './types';
 @Injectable({ providedIn: 'root' })
 export class SavedAddressApi {
   private readonly http = inject(HttpClient);
-  private readonly url = `${environment.gatewayBaseUrl}/bff/v1/saved-address`;
+  private readonly url = `${inject(ENVIRONMENT).gatewayBaseUrl}/bff/v1/saved-address`;
 
   /**
    * The saved address, or `null` when this buyer has none. A buyer with

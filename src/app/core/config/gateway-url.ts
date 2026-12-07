@@ -1,8 +1,6 @@
-import { environment } from './environment';
-
 /** The configured gateway base, with any trailing slashes removed. */
-function base(): string {
-  return environment.gatewayBaseUrl.replace(/\/+$/, '');
+function base(gatewayBaseUrl: string): string {
+  return gatewayBaseUrl.replace(/\/+$/, '');
 }
 
 /**
@@ -24,8 +22,8 @@ function base(): string {
  * one copy that drifts is how a check like this stops holding on one of the
  * two paths without anything failing.
  */
-export function isGatewayUrl(url: string): boolean {
-  const gateway = base();
+export function isGatewayUrl(url: string, gatewayBaseUrl: string): boolean {
+  const gateway = base(gatewayBaseUrl);
   return url === gateway || url.startsWith(`${gateway}/`) || url.startsWith(`${gateway}?`);
 }
 
@@ -64,9 +62,13 @@ export function isGatewayUrl(url: string): boolean {
  * leaving Publish, which shares this one, enabled. The path is compared
  * without its query string, which is how YARP matches it.
  */
-export function isPublicCatalogueRead(method: string, url: string): boolean {
+export function isPublicCatalogueRead(
+  method: string,
+  url: string,
+  gatewayBaseUrl: string,
+): boolean {
   if (method.toUpperCase() !== 'GET') return false;
   const path = url.split(/[?#]/, 1)[0];
-  const catalogue = `${base()}/api/v1/catalog/`;
+  const catalogue = `${base(gatewayBaseUrl)}/api/v1/catalog/`;
   return path.startsWith(catalogue) && path !== `${catalogue}products/mine`;
 }

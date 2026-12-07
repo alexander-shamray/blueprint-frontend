@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '../config/environment.token';
 import { QuoteRequest, QuoteRequestLine, QuoteResponse } from './types';
 
 /**
@@ -13,7 +13,7 @@ import { QuoteRequest, QuoteRequestLine, QuoteResponse } from './types';
 @Injectable({ providedIn: 'root' })
 export class CheckoutApi {
   private readonly http = inject(HttpClient);
-  private readonly url = `${environment.gatewayBaseUrl}/bff/v1/checkout/quote`;
+  private readonly url = `${inject(ENVIRONMENT).gatewayBaseUrl}/bff/v1/checkout/quote`;
 
   /**
    * Authenticated at the edge and again at the BFF's route group.

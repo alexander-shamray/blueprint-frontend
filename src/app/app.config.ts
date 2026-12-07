@@ -19,6 +19,8 @@ import { provideAuth } from '@core/auth/auth.providers';
 import { CartOwnership } from '@core/cart/cart-ownership';
 import { CartStore } from '@core/cart/cart.store';
 import { AppearanceStore } from '@core/theme/appearance.store';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { serviceWorkerEnabled } from '@core/config/service-worker';
 import { ShellUpdates } from '@core/config/shell-updates';
 import { clientLogInterceptor } from '@core/log/client-log.interceptor';
@@ -27,6 +29,8 @@ import { provideClientLog } from '@core/log/client-log.providers';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
+    // `angular.json` replaces the module this value comes from, one per build configuration.
+    { provide: ENVIRONMENT, useValue: environment },
     // Funnels window.onerror / unhandledrejection into Angular's
     // ErrorHandler. Present in the CLI scaffold's original app.config.ts;
     // Task 9's brief omitted it from its app.config.ts snippet without

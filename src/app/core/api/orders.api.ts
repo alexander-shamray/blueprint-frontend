@@ -3,7 +3,7 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, catchError, concatMap, defer, from, throwError } from 'rxjs';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '../config/environment.token';
 import { OrderStreamEvent, readOrderEvents } from './order-events';
 import { noSuchOrder, orderPathSegment } from './order-path';
 import { CursorPage, OrderDetail, OrderSummary } from './types';
@@ -25,7 +25,7 @@ import { CursorPage, OrderDetail, OrderSummary } from './types';
 @Injectable({ providedIn: 'root' })
 export class OrdersApi {
   private readonly http = inject(HttpClient);
-  private readonly base = `${environment.gatewayBaseUrl}/bff/v1/orders`;
+  private readonly base = `${inject(ENVIRONMENT).gatewayBaseUrl}/bff/v1/orders`;
 
   /**
    * Authenticated at the edge and at the BFF's route group. `limit` is

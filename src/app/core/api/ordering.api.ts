@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '../config/environment.token';
 import { noSuchOrder, orderPathSegment } from './order-path';
 import { CancelOrderReason, CancelOrderRequest, PlaceOrderCommand } from './types';
 
@@ -17,7 +17,7 @@ import { CancelOrderReason, CancelOrderRequest, PlaceOrderCommand } from './type
 @Injectable({ providedIn: 'root' })
 export class OrderingApi {
   private readonly http = inject(HttpClient);
-  private readonly base = `${environment.gatewayBaseUrl}/api/v1/orders`;
+  private readonly base = `${inject(ENVIRONMENT).gatewayBaseUrl}/api/v1/orders`;
 
   /** Requires `orders:write`. Replies 200 with the new order's id. */
   place(command: PlaceOrderCommand): Observable<string> {

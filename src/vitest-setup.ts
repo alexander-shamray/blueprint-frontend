@@ -6,6 +6,10 @@
 // every component test from doing it, and keeps a page test from silently
 // rendering an empty <ion-content> that asserts nothing.
 import { defineCustomElements } from '@ionic/core/loader';
+import { TestBed } from '@angular/core/testing';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
+import { beforeEach } from 'vitest';
 
 // Loaded eagerly, and the import is the whole point rather than the binding.
 //
@@ -60,4 +64,11 @@ await defineCustomElements(window);
 await new Promise<void>((resolve) => {
   window.addEventListener('appload', () => resolve(), { once: true });
   setTimeout(resolve, 500);
+});
+
+// The configuration `app.config.ts` provides. A hook here and not the builder's `providersFile`:
+// files share a worker, whose TestBed keeps the first file's providers while each later file
+// evaluates its own `ENVIRONMENT`, so the token the file injects is one nobody provided.
+beforeEach(() => {
+  TestBed.configureTestingModule({ providers: [{ provide: ENVIRONMENT, useValue: environment }] });
 });

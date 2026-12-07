@@ -3,7 +3,7 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@alexander-shamray/blueprint-core';
 import { AuthService, CurrentUser, RealmSessionNotEnded } from './auth.service';
 import { decodeUser } from './current-user';
 
@@ -193,6 +193,7 @@ type PostResult =
 export class NativeAuthStrategy extends AuthService {
   readonly sessionEndsOnReload = false;
 
+  private readonly auth = inject(ENVIRONMENT).auth;
   private readonly secure = inject(SECURE_STORAGE);
   private readonly browser = inject(SYSTEM_BROWSER);
   private readonly urlOpen = inject(URL_OPEN_EVENTS);
@@ -364,10 +365,10 @@ export class NativeAuthStrategy extends AuthService {
         }
 
         const params = new URLSearchParams({
-          client_id: environment.auth.nativeClientId,
+          client_id: this.auth.nativeClientId,
           response_type: 'code',
-          redirect_uri: environment.auth.nativeRedirectUri,
-          scope: environment.auth.scope,
+          redirect_uri: this.auth.nativeRedirectUri,
+          scope: this.auth.scope,
           code_challenge: challenge,
           code_challenge_method: 'S256',
           state: flow.state,
@@ -378,7 +379,7 @@ export class NativeAuthStrategy extends AuthService {
           // and whoever tapped Sign in is signed in as its owner (#640).
           prompt: 'login',
         });
-        await this.browser.open({ url: `${endpoint('auth')}?${params}` });
+        await this.browser.open({ url: `${endpoint(this.auth.issuer, 'auth')}?${params}` });
         if (flow.stage === 'opening') flow.stage = 'open';
       } catch (failure) {
         // No browser opened, so no callback and no dismissal event will ever
@@ -475,9 +476,9 @@ export class NativeAuthStrategy extends AuthService {
         // with it. A POST carrying the refresh token ends that session, and
         // every token minted in it, without opening a browser over the app.
         const ended = await this.post(
-          endpoint('logout'),
+          endpoint(this.auth.issuer, 'logout'),
           new URLSearchParams({
-            client_id: environment.auth.nativeClientId,
+            client_id: this.auth.nativeClientId,
             refresh_token: stored,
           }),
         );
@@ -499,9 +500,9 @@ export class NativeAuthStrategy extends AuthService {
         realmUnreached = ended.outcome === 'unreachable';
         if (ended.outcome === 'refused') {
           await this.post(
-            endpoint('revoke'),
+            endpoint(this.auth.issuer, 'revoke'),
             new URLSearchParams({
-              client_id: environment.auth.nativeClientId,
+              client_id: this.auth.nativeClientId,
               token: stored,
               token_type_hint: 'refresh_token',
             }),
@@ -573,11 +574,11 @@ export class NativeAuthStrategy extends AuthService {
     }
 
     const result = await this.post(
-      endpoint('token'),
+      endpoint(this.auth.issuer, 'token'),
       new URLSearchParams({
         grant_type: 'authorization_code',
-        client_id: environment.auth.nativeClientId,
-        redirect_uri: environment.auth.nativeRedirectUri,
+        client_id: this.auth.nativeClientId,
+        redirect_uri: this.auth.nativeRedirectUri,
         code,
         code_verifier: flow.verifier,
       }),
@@ -635,10 +636,10 @@ export class NativeAuthStrategy extends AuthService {
     }
 
     const result = await this.post(
-      endpoint('token'),
+      endpoint(this.auth.issuer, 'token'),
       new URLSearchParams({
         grant_type: 'refresh_token',
-        client_id: environment.auth.nativeClientId,
+        client_id: this.auth.nativeClientId,
         refresh_token: stored,
       }),
     );
@@ -908,8 +909,8 @@ function sameSubject(one: string | null, other: string | null): boolean {
  * so a discovery round trip at launch would buy nothing and cost the one
  * request that stands between a stored credential and a restored session.
  */
-function endpoint(name: 'auth' | 'token' | 'logout' | 'revoke'): string {
-  return `${environment.auth.issuer}/protocol/openid-connect/${name}`;
+function endpoint(issuer: string, name: 'auth' | 'token' | 'logout' | 'revoke'): string {
+  return `${issuer}/protocol/openid-connect/${name}`;
 }
 
 /**
