@@ -335,9 +335,9 @@ only this repository has:
   in the main checkout outside that worktree — *"Edit the worktree copy of
   this file instead of the shared-checkout path"* — and admits one that no
   checkout contains (blueprint-frontend#362). `guard-edit-target.py`
-  admits that one file outside every checkout and nothing beside it
-  (`harness-boundaries.md`, *The edit-target guard: anchors and path
-  resolution*). The permission check still sees a path outside the
+  admits a path outside every checkout unless it is one the guard refuses
+  by name, and the task list is not (`harness-boundaries.md`, *The
+  edit-target guard*). The permission check still sees a path outside the
   project: under `acceptEdits` the write prompts unless the user's own
   settings list the directory under `additionalDirectories`, and auto mode
   wrote it unprompted when blueprint-backend#1590 measured the rule. The
