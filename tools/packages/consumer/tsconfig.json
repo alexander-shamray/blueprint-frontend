@@ -5,7 +5,7 @@
     "module": "nodenext",
     "types": ["node"],
     "typeRoots": ["../../node_modules/@types"],
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "outDir": "."
   },
   "files": ["consumer.ts"]
