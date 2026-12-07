@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '../config/environment.token';
 import {
   ChangePriceRequest, CursorPage, OwnProduct, ProductSummary, PublishProductCommand,
   WithdrawProductRequest,
@@ -47,7 +47,7 @@ export interface ProductQuery {
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
   private readonly http = inject(HttpClient);
-  private readonly base = `${environment.gatewayBaseUrl}/api/v1/catalog/products`;
+  private readonly base = `${inject(ENVIRONMENT).gatewayBaseUrl}/api/v1/catalog/products`;
 
   /**
    * Anonymous — the gateway's `catalog-public` route names YARP's reserved

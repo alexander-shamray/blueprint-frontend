@@ -1,8 +1,9 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
-import { isGatewayUrl } from '@core/config/gateway-url';
-import { mapError } from '@core/errors/error-mapper';
+import { ENVIRONMENT } from '../config/environment.token';
+import { isGatewayUrl } from '../config/gateway-url';
+import { mapError } from '../errors/error-mapper';
 import { ClientLog, pathOf } from './client-log';
 
 /**
@@ -22,7 +23,7 @@ import { ClientLog, pathOf } from './client-log';
  * from the ProblemDetails body, which is the reference the banner shows.
  */
 export const clientLogInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!isGatewayUrl(request.url)) return next(request);
+  if (!isGatewayUrl(request.url, inject(ENVIRONMENT).gatewayBaseUrl)) return next(request);
 
   const log = inject(ClientLog);
   const path = pathOf(request.url);

@@ -8,10 +8,12 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { readSseFrames } from '@core/api/sse';
-import { environment } from '@core/config/environment';
-import { mapError } from '@core/errors/error-mapper';
-import { SERVICE_LIMITER } from '@core/errors/rate-limit.interceptor';
+import {
+  ENVIRONMENT,
+  mapError,
+  readSseFrames,
+  SERVICE_LIMITER,
+} from '@alexander-shamray/blueprint-core';
 import { AssistantClient, EventSourceLike, Fetch, STREAM_CLOSED } from './assistant-client';
 
 /**
@@ -51,7 +53,7 @@ export class AssistantTransport {
   private readonly http = inject(HttpClient);
 
   /** `Web.Bff/Assistant/AssistantEndpoints.cs` — `/v1/assistant`, through the gateway. */
-  readonly base = `${environment.gatewayBaseUrl}/bff/v1/assistant`;
+  readonly base = `${inject(ENVIRONMENT).gatewayBaseUrl}/bff/v1/assistant`;
 
   client(): AssistantClient {
     return new AssistantClient(this.base, this.fetch, (url) => new HttpEventSource(this.http, url));

@@ -1,5 +1,5 @@
 import { Signal, signal } from '@angular/core';
-import { DisplayError } from '@core/errors/error-mapper';
+import { DisplayError } from '../errors/error-mapper';
 
 /**
  * The order id the placed page is given when the platform answered

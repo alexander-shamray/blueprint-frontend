@@ -10,6 +10,8 @@ import { Appearance, AppearanceStore } from '@core/theme/appearance.store';
 import { Address } from '@core/api/types';
 import { AuthService, CurrentUser, RealmSessionNotEnded } from '@core/auth/auth.service';
 import { CartOwnership } from '@core/cart/cart-ownership';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import {
   REQUEST_TIMEOUT_MS,
@@ -1081,6 +1083,7 @@ describe('a save nobody answers (#697)', () => {
     const { fixture } = mount(demo, true, undefined, null, () =>
       TestBed.configureTestingModule({
         providers: [
+          { provide: ENVIRONMENT, useValue: environment },
           provideHttpClient(withInterceptors([requestTimeoutInterceptor])),
           provideHttpClientTesting(),
           { provide: SavedAddressApi, useClass: SavedAddressApi },

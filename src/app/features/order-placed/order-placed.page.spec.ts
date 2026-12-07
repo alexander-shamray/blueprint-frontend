@@ -9,6 +9,8 @@ import { BehaviorSubject, map } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetail } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
 import { OrderPlacedPage } from './order-placed.page';
@@ -56,6 +58,7 @@ function mount(id: string, signedIn: CurrentUser | null = demo): {
     imports: [OrderPlacedPage],
     providers: [
       provideRouter([]),
+      { provide: ENVIRONMENT, useValue: environment },
       // The real interceptor, because the 429 handling leans on the window it
       // opens.
       provideHttpClient(withInterceptors([rateLimitInterceptor])),

@@ -2793,3 +2793,59 @@ the request first. `angular-oauth2-oidc`'s discovery and token calls go through
 `HttpClient` too, and are bounded with the rest. No stalled connection has been
 produced on a device. The game day's `gateway-paused` scenario causes one in a
 browser; it runs on `workflow_dispatch` only (`e2e/game-day/README.md`).
+
+## 21. Core is cut into three packages, and its configuration is injected
+
+**The fact.** A second client is built on this one, and the owner decided on
+2026-12-07 that it installs this client's core rather than copying it (#808).
+A package cannot hold what only this repository can resolve, and core held two
+such things: every API class, interceptor and strategy imported `environment`,
+a module `angular.json` replaces at build time with this deployment's hosts,
+and every area named the others by the `@core/` alias, which is this
+repository's `tsconfig.json` and nobody else's.
+
+**The cut.** Three packages, each the files its `public-api.ts` reaches:
+
+| Package | Entry, under `src/app/core/` | Holds |
+|---|---|---|
+| `@alexander-shamray/blueprint-core` | `public-api.ts` | `api/`, `commands/`, `errors/`, `log/`, `network/`, and from `config/` the environment's shape, its token and the gateway URL checks |
+| `@alexander-shamray/blueprint-auth` | `auth/public-api.ts` | `auth/`, both strategies |
+| `@alexander-shamray/blueprint-assistant` | `assistant/public-api.ts` | `assistant/`, but for its test support and golden files |
+
+Auth and the assistant each use core, and core uses neither. They are separate
+because their dependencies are: a client with no Capacitor shell can take core
+without a plugin, and one with no assistant takes none of its protocol. One
+package with three entry points was rejected, since it would declare every
+plugin to every consumer. The rest of core stays the application's: `cart/`,
+whose model is not settled, `catalog/`, `orders/` and `theme/`, which are this
+client's own state, and `config/`'s values, service worker and shell updates.
+
+**The sources do not move.** The application imports what it always did,
+through `@core/`, from where it always was. A move to a tree of their own would
+have changed every path a document, a gate or a spec names, for a layout no
+consumer sees.
+
+**`ENVIRONMENT` is the configuration** (`config/environment.token.ts`), and
+`app.config.ts` provides it from the module the build replaces, so which hosts a
+build carries is decided where it was (§12, *A release build's hosts are
+generated, not committed*). The token has no default. A fallback host would be
+a deployment the consumer did not choose, and `authInterceptor` compares a
+request against this value before it attaches a bearer. `isGatewayUrl` and
+`isPublicCatalogueRead` take the base as an argument, because an interceptor
+can inject and a plain function cannot. A unit spec gets the token from
+`vitest-setup.ts`, and one that resets the `TestBed` provides it itself.
+
+**A packaged file imports by a path its package can follow**: a relative one
+inside the package, even across two of core's areas, and the package's name
+across packages. `tsconfig.json` points `@alexander-shamray/blueprint-core` at
+the source entry, so in this application the name and the alias reach one
+module and there is one `ENVIRONMENT`. The alias is for everything else here.
+`boundaries.spec.ts` follows each entry and refuses an alias, a file the
+package does not hold and a sibling it does not declare; it also refuses a
+packaged area's file that no entry reaches, so a new one is not left out.
+
+**The wire types are this backend's.** A consumer whose backend adds an
+endpoint declares that endpoint's types on its own side (`core/api/types.ts`
+mirrors one backend, and `e2e/wire-drift.ts` holds it there). `ng-packagr`,
+which builds the packages, is pinned with Angular: its peer range follows the
+compiler's major.

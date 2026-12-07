@@ -7,6 +7,8 @@ import { BehaviorSubject, map } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetail } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
 import {
@@ -61,6 +63,7 @@ function mount(id: string, beforeCreate?: () => void) {
     imports: [OrderDetailPage],
     providers: [
       provideRouter([]),
+      { provide: ENVIRONMENT, useValue: environment },
       provideHttpClient(withInterceptors([rateLimitInterceptor, requestTimeoutInterceptor])),
       provideHttpClientTesting(),
       {

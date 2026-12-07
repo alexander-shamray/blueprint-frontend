@@ -6,7 +6,8 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
-import { isGatewayUrl, isPublicCatalogueRead } from '@core/config/gateway-url';
+import { ENVIRONMENT } from '../config/environment.token';
+import { isGatewayUrl, isPublicCatalogueRead } from '../config/gateway-url';
 import { mapError } from './error-mapper';
 import { RateLimitWindows } from './rate-limit';
 
@@ -61,10 +62,13 @@ function problemCode(body: unknown): string | null {
  * position in the chain does not matter.
  */
 export const rateLimitInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!isGatewayUrl(request.url)) return next(request);
+  const { gatewayBaseUrl } = inject(ENVIRONMENT);
+  if (!isGatewayUrl(request.url, gatewayBaseUrl)) return next(request);
 
   const window = inject(RateLimitWindows).forPartition(
-    isPublicCatalogueRead(request.method, request.url) ? 'catalogue' : 'authenticated',
+    isPublicCatalogueRead(request.method, request.url, gatewayBaseUrl)
+      ? 'catalogue'
+      : 'authenticated',
   );
 
   // Read BEFORE the request goes out, so a response that lands after some
