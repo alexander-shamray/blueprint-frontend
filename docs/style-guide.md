@@ -125,7 +125,8 @@ written down rather than left to be rediscovered.
 - **New control flow** (`@if`, `@for`, `@switch`), not `*ngIf` and `*ngFor`.
 - **A comment inside a template argues the markup**, in an HTML comment, in
   the same voice as the code around it, and the rules under *Comments* hold for
-  it too.
+  it too. The comment gate does not read it, nor a comment in HTML or CSS, so
+  there the author and the reviewer hold the rule.
 
 ## Comments
 
