@@ -1,7 +1,4 @@
-import {
-  ChangeDetectionStrategy, Component, Signal, computed, effect, inject, signal, untracked,
-} from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem, IonLabel,
@@ -15,8 +12,8 @@ import { ProductSummary } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CatalogAvailability } from '@core/catalog/catalog-availability';
 import { CatalogRefresh } from '@core/catalog/catalog-refresh';
-import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { PagedList, ScrollEvent } from '@core/flows/paged-list';
 import { OnlineStatus } from '@core/network/online-status';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
@@ -189,10 +186,9 @@ export class ProductsPage {
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly availability = inject(CatalogAvailability);
   private readonly network = inject(OnlineStatus);
-  private cursor: string | null = null;
   /**
    * The query the listing on screen was restarted under, which every later
-   * page is asked under too. Taken from the controls by `reload()` and only
+   * page is asked under too. Taken from the controls by a restart and only
    * there, so a page in flight when the search changes was asked with the
    * cursor's own query, and the generation drops its reply. A cursor is
    * minted for one query and the server refuses it under another
@@ -218,101 +214,6 @@ export class ProductsPage {
   readonly maxSearchLength = MAX_SEARCH_LENGTH;
 
   /**
-   * Bumped by `reload()`. `load()` captures the generation it was called
-   * under and checks it again when the response lands; a response whose
-   * generation no longer matches was superseded by a later `reload()` and is
-   * dropped rather than applied. Without this, a `loadMore()` in flight when
-   * a publish elsewhere bumps `CatalogRefresh` — which is what drives this
-   * page's own `reload()`, via the effect below; the publish page never calls
-   * `reload()` itself, because a feature may not import another feature — lands
-   * AFTER the fresh first page and appends its items onto (and overwrites
-   * `cursor` from) a pagination sequence that `reload()` already discarded.
-   * A `switchMap` would hide that drop rather than state it, and `load()` is
-   * called from three call sites (constructor, `reload()`, `loadMore()`) with
-   * different completion semantics that a shared pipeline operator would have
-   * to paper over.
-   */
-  private generation = 0;
-
-  private readonly productsSignal = signal<readonly ProductSummary[]>([]);
-  private readonly errorSignal = signal<DisplayError | null>(null);
-  /**
-   * Null nextCursor is the last page (CursorPage.cs). Nothing asks past it.
-   *
-   * This says what the PLATFORM said, and only that. A failed request says
-   * nothing about whether more pages exist, so the error branch below no
-   * longer touches this signal: it used to, and the result was that one 429
-   * or one 503 on page two ended pagination for the rest of the session — the
-   * user could never reach page two again even after the retry window closed.
-   * "There are no more pages" and "this attempt failed" are different facts,
-   * and are now held in different places; `canLoadMore` is where they meet.
-   */
-  private readonly hasMoreSignal = signal(true);
-  /**
-   * A request for this generation is in flight. Set by `load()` and cleared
-   * only by the response of the generation that is current, so a superseded
-   * reply landing late cannot report "done" while the reload that replaced it
-   * is still waiting.
-   */
-  private readonly loadingSignal = signal(false);
-  /**
-   * The rows on screen belong to a sequence `reload()` discarded, and the
-   * first page of the new one has not landed. They stay until it does (#202),
-   * so the reply replaces them rather than extending them, and a failed
-   * restart keeps them with the error beside them; `retryLoad()` is then
-   * still a restart. Cleared only by a first page that lands.
-   */
-  private readonly restartingSignal = signal(false);
-  /**
-   * A publish asked for a refresh, or the search or sort changed, inside a
-   * blocked window; the listing is stale until the restart is taken.
-   */
-  private readonly refreshHeld = signal(false);
-
-  // Writable only inside this class — CartStore.lines and CommandIdentity's
-  // current/isSpent make the same choice, for the same reason: `readonly` on
-  // the field stops reassignment, not `.set()` from outside. Nothing holds a
-  // reference to this component — the publish page asks for a refresh through
-  // CatalogRefresh precisely BECAUSE a feature may not import another feature
-  // (spec §3, enforced by the ESLint rule and boundaries.spec.ts) — so the
-  // point is not to fend off a caller that exists. It is that `products`,
-  // `error` and `hasMore` are what the platform answered, and the only code
-  // entitled to say what the platform answered is the code that read the
-  // response. `loading` is this page's own state — a request it has out — and
-  // is written only here for the same reason.
-  readonly products: Signal<readonly ProductSummary[]> = this.productsSignal.asReadonly();
-  readonly error: Signal<DisplayError | null> = this.errorSignal.asReadonly();
-  readonly hasMore: Signal<boolean> = this.hasMoreSignal.asReadonly();
-  readonly loading: Signal<boolean> = this.loadingSignal.asReadonly();
-
-  /**
-   * Three list states a blank screen used to stand in for, each its own fact.
-   * Loading with nothing yet to show is the skeleton; loaded, with no error,
-   * no rows and no further page is the platform saying the catalogue is
-   * empty; rows and no further page is the end. A failed first page is none
-   * of these — the banner and Try again say what happened.
-   */
-  readonly showSkeleton = computed(
-    () => this.loadingSignal() && this.productsSignal().length === 0 && this.errorSignal() === null,
-  );
-  readonly isEmpty = computed(
-    () =>
-      !this.loadingSignal() &&
-      this.errorSignal() === null &&
-      this.productsSignal().length === 0 &&
-      !this.hasMoreSignal(),
-  );
-  readonly reachedEnd = computed(() => !this.hasMoreSignal() && this.productsSignal().length > 0);
-  /** The line under the last row, which says whether a search was in force. */
-  protected readonly endText = computed(() =>
-    this.searchedSignal()
-      ? $localize`:@@products.endMatches:That is every match.`
-      : $localize`:@@products.endAll:That is everything published so far.`,
-  );
-  /** Rows on screen while the device is offline: loaded earlier, possibly out of date (#99). */
-  readonly stale = computed(() => !this.network.online() && this.productsSignal().length > 0);
-
-  /**
    * Spec §6's 429 row — and the one page whose bucket is NOT the one every
    * other action shares.
    *
@@ -327,111 +228,70 @@ export class ProductsPage {
   readonly rateLimit = inject(RateLimitWindows).catalogue;
 
   /**
-   * Whether the infinite scroll may ask for another page on its own.
-   *
-   * Two independent reasons to stop, deliberately kept apart. `hasMore` is
-   * the platform's answer — a null nextCursor, and there is genuinely nothing
-   * past it. An error is this attempt's answer, and it is temporary: the
-   * scroll stays quiet so it cannot hammer a limiter, and the Try again
-   * button above is how the user says otherwise. Clearing the error (which a
-   * successful load does) re-arms the scroll at the cursor it left off at.
-   *
-   * The rate-limit window is a third reason, and it is not covered by the
-   * second: since the windows became shared, "a 429 is open on the catalogue
-   * bucket" and "this page has an error" are different states — a refusal can
-   * arrive on a request this page never made. Without the check, the scroll
-   * re-arms and fires straight into a limiter the client already knows is
-   * closed, which is precisely the loop the paragraph above says it exists to
-   * prevent.
-   *
-   * A first page in flight is the fourth. `loadMore()` asks for whatever
-   * `cursor` holds and bumps no generation, so a scroll while the first page
-   * of a cold start, a pull to refresh or a `CatalogRefresh` reload is still
-   * out — and the skeleton gives the content something to scroll — would ask
-   * for page one again under the same generation, and both replies would be
-   * appended. A cold start has no rows yet and a restart keeps the old ones
-   * (#202), so the state is "loading with no rows, or restarting". A later
-   * page the scroll itself started is not stopped here: Ionic's own
-   * `isLoading` already holds the scroll until `complete()`, and disabling it
-   * mid-load would clear that flag, hide the spinner and turn `complete()`
-   * into a no-op.
+   * The listing. Ionic caches this page's ComponentRef in its tab stack and
+   * reuses it on re-entry (StackController.getExistingView), so the constructor
+   * runs once per app session and navigating back here reloads nothing. A
+   * publish asks through `CatalogRefresh` instead, which is this list's refresh.
    */
-  readonly canLoadMore = computed(
-    () =>
-      this.hasMoreSignal() &&
-      this.errorSignal() === null &&
-      !this.rateLimit.blocked() &&
-      !(this.loadingSignal() && (this.productsSignal().length === 0 || this.restartingSignal())),
+  private readonly list = new PagedList<ProductSummary>({
+    fetch: (cursor) => this.catalog.products(cursor, this.query),
+    rateLimit: this.rateLimit,
+    refresh: this.catalogRefresh.current,
+    restarting: () => {
+      const q = this.searchSignal();
+      const sort = this.sortSignal();
+      this.query = { q: q === '' ? undefined : q, sort: sort === 'newest' ? undefined : sort };
+    },
+    landed: (page, first) => {
+      this.availability.record(page.items);
+      if (first) this.searchedSignal.set(this.query.q ?? '');
+    },
+  });
+
+  readonly products = this.list.items;
+  readonly error = this.list.error;
+  readonly hasMore = this.list.hasMore;
+  readonly loading = this.list.loading;
+  readonly showSkeleton = this.list.showSkeleton;
+  readonly isEmpty = this.list.isEmpty;
+  readonly reachedEnd = this.list.reachedEnd;
+  /** Four reasons to stop the scroll, which `PagedList.canLoadMore` names. */
+  readonly canLoadMore = this.list.canLoadMore;
+
+  /** The line under the last row, which says whether a search was in force. */
+  protected readonly endText = computed(() =>
+    this.searchedSignal()
+      ? $localize`:@@products.endMatches:That is every match.`
+      : $localize`:@@products.endAll:That is everything published so far.`,
   );
+  /** Rows on screen while the device is offline: loaded earlier, possibly out of date (#99). */
+  readonly stale = computed(() => !this.network.online() && this.products().length > 0);
 
   constructor() {
     // A cold start on a deep link builds only `ProductPage`, whose refused
-    // read opens this window; the listing built after it holds its first read
-    // as a new query does (#572).
-    this.restartForQuery();
-
-    // Ionic caches this page's ComponentRef in its tab-stack view list and
-    // reuses it on re-entry (StackController.getExistingView, via
-    // IonRouterOutlet.activateWith) instead of constructing a fresh one, so
-    // this constructor runs exactly ONCE per app session, not once per visit
-    // to the tab. Without this effect, navigating back here after publishing
-    // shows the stale list from the first (and only) construction. The publish
-    // page calls CatalogRefresh.request() instead of trying to navigate its
-    // way to a reload that navigation alone cannot produce.
-    //
-    // An effect() runs once immediately on top of every signal it reads, so
-    // the version seen right here — before that first run — is remembered
-    // and compared against: the first run is this same construction's own
-    // read through `restartForQuery()` above, and reloading again for it
-    // would double-fetch on every app start.
-    //
-    // A request that arrives while the catalogue window is open is held, not
-    // taken: it would send a request the client already expects to be
-    // refused, which reopens the window (#161), as
-    // `OrdersPage.ionViewWillEnter()` skips an entry for the same reason. The
-    // list stays as it is; the hold is taken by the second effect once the
-    // window closes, and `reload()` clears it, so a pull to refresh that
-    // gets there first takes it instead of leaving a second reload behind.
-    const constructedAtVersion = this.catalogRefresh.current();
-    effect(() => {
-      if (this.catalogRefresh.current() === constructedAtVersion) return;
-      untracked(() => {
-        if (this.rateLimit.blocked()) this.refreshHeld.set(true);
-        else this.reload();
-      });
-    });
-    effect(() => {
-      if (!this.refreshHeld() || this.rateLimit.blocked()) return;
-      untracked(() => this.reload());
-    });
+    // read opens this window; the listing built after it holds its first read.
+    this.list.restartOrHold();
   }
 
   /**
    * Restarts the listing from the first page, under what the search and sort
-   * controls hold now. Reached four ways: the effect above, when a publish
-   * elsewhere bumps `CatalogRefresh` (spec §5.5); `refresh()`, pull to
-   * refresh; a changed search or sort; and the construction's first read,
-   * through `restartForQuery()`. The rows stay on screen until the
-   * first page replaces them (#202).
+   * controls hold now.
    */
-  reload(done?: () => void): void {
-    this.refreshHeld.set(false);
-    this.generation++;
-    this.cursor = null;
-    const q = this.searchSignal();
-    const sort = this.sortSignal();
-    this.query = { q: q === '' ? undefined : q, sort: sort === 'newest' ? undefined : sort };
-    this.restartingSignal.set(true);
-    this.load(done);
+  reload(): void {
+    this.list.restart();
   }
 
-  /** Pull to refresh: a reload whose spinner closes when its own response lands. */
-  refresh(event?: { target: { complete: () => void } }): void {
-    this.reload(() => event?.target.complete());
+  refresh(event?: ScrollEvent): void {
+    this.list.refresh(event);
   }
 
-  loadMore(event?: { target: { complete: () => void } }): void {
-    this.load(() => event?.target.complete());
+  loadMore(event?: ScrollEvent): void {
+    this.list.loadMore(event);
+  }
+
+  /** The Try again button: resumes at the page that failed. */
+  retryLoad(): void {
+    this.list.retry();
   }
 
   /**
@@ -443,7 +303,7 @@ export class ProductsPage {
     const q = (value ?? '').trim().slice(0, MAX_SEARCH_LENGTH);
     if (q === this.searchSignal()) return;
     this.searchSignal.set(q);
-    this.restartForQuery();
+    this.list.restartOrHold();
   }
 
   /** The sort control. A value outside the server's closed set is ignored, never sent. */
@@ -451,35 +311,7 @@ export class ProductsPage {
     const sort = PRODUCT_SORTS.find((known) => known === value);
     if (sort === undefined || sort === this.sortSignal()) return;
     this.sortSignal.set(sort);
-    this.restartForQuery();
-  }
-
-  /**
-   * A new query is a new listing, from its first page. Inside an open 429
-   * window it is held, as a publish's refresh is, and the effect in the
-   * constructor takes it once the window closes; the controls already show
-   * what will be asked.
-   */
-  private restartForQuery(): void {
-    if (this.rateLimit.blocked()) this.refreshHeld.set(true);
-    else this.reload();
-  }
-
-  /**
-   * The Try again button. Resumes rather than restarts: the error branch
-   * leaves `cursor` alone, so it still points at the page that failed, and
-   * asking for it again asks for exactly the page that never arrived. On a
-   * first-page failure that cursor is null, so this IS the first page again
-   * — which is why one method serves both cases and neither has to ask which
-   * one it is in.
-   *
-   * The generation bump is the same guard `reload()` makes: a second tap
-   * while the first retry is still in flight must not let both responses
-   * append the same page twice.
-   */
-  retryLoad(): void {
-    this.generation++;
-    this.load();
+    this.list.restartOrHold();
   }
 
   protected noResultsHeading(query: string): string {
@@ -500,55 +332,5 @@ export class ProductsPage {
 
   stockText(product: ProductSummary): string | null {
     return stockLabel(stockOf(product.quantityAvailable));
-  }
-
-  private load(done?: () => void): void {
-    const generation = this.generation;
-    this.loadingSignal.set(true);
-
-    this.catalog.products(this.cursor, this.query).subscribe({
-      next: (page) => {
-        // The ion-infinite-scroll element that triggered this call (if any)
-        // is not destroyed by reload() — only the signals are reset — so its
-        // internal `isLoading` flag survives a reload and must still be
-        // cleared here even when the response itself is discarded below.
-        // Ionic's own InfiniteScroll never fires `ionInfinite` again while
-        // `isLoading` stays true, so skipping this on the stale branch would
-        // reintroduce the hang this component exists to avoid.
-        done?.();
-
-        // Superseded by a reload() that started a new pagination sequence
-        // while this request was in flight. Applying it now would append
-        // onto the fresh list and overwrite `cursor` with a value computed
-        // against the sequence reload() already discarded.
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
-        this.availability.record(page.items);
-        if (this.restartingSignal()) this.searchedSignal.set(this.query.q ?? '');
-        this.productsSignal.update((existing) =>
-          this.restartingSignal() ? page.items : [...existing, ...page.items],
-        );
-        this.restartingSignal.set(false);
-        this.cursor = page.nextCursor;
-        this.hasMoreSignal.set(page.nextCursor !== null);
-      },
-      error: (failure: HttpErrorResponse) => {
-        done?.();
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-
-        // Stop asking automatically — retrying into a 429 is how a rate limit
-        // becomes a loop — but say so by RECORDING THE FAILURE, which
-        // `canLoadMore` reads, rather than by claiming the catalogue has no
-        // more pages. The old line here was `hasMoreSignal.set(false)`, and it
-        // made a transient failure indistinguishable from the end of the
-        // listing: after a 429's window closed, or after a 503 passed, page
-        // two was unreachable for the rest of the session.
-        this.errorSignal.set(mapError(failure));
-      },
-    });
   }
 }
