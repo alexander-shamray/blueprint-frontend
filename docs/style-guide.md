@@ -12,15 +12,16 @@ change.
 
 ## What enforces what
 
-Three files and a command, and they do not overlap. The question is never
-"which one" but "which of these, and why not the others".
+Three configuration files and a gate, and they do not overlap. The question is
+never "which one" but "which of these, and why not the others".
 
 | | |
 |---|---|
 | `.prettierrc` | Layout Prettier owns outright: `printWidth: 100`, `singleQuote: true`, semicolons, trailing commas, and every wrapping decision in `.ts` and `.html` |
 | `eslint.config.js` | Rules about the *program* rather than its layout: the import boundaries, the `app` selector prefixes, the Angular template accessibility set, that every template string is marked for translation, and how long a file may grow |
 | `.editorconfig` | What an editor applies before either runs: UTF-8, two-space indent, final newline, trimmed trailing whitespace, and `quote_type = single` for `.ts` |
-| this file | Everything none of the three can express — and it is most of what follows |
+| [`.github/comment-gate/`](../.github/comment-gate/README.md) | The lines a pull request adds: how long a comment block runs, what a comment may not name, how much TypeScript comment is added against code, and the width of Markdown prose |
+| this file | Everything none of the four can express — and it is most of what follows |
 
 **Prettier is not in `npm run lint`, and nothing in CI checks formatting.**
 `ng lint` runs ESLint only and `package.json` has no `format` script, so every
@@ -130,12 +131,22 @@ written down rather than left to be rediscovered.
 - **A JSDoc block on an exported symbol says why it exists**, and cites the
   spec section or the `client-architecture.md` argument it answers. `CartStore`
   and `ProductsPage` both open this way; match them.
-- **A line comment argues the non-obvious.** The long comments in
-  `cart.store.ts` about the persistence effect and object identity are the
-  house form: state the failure the code is written against, and how it was
-  observed, so the next reader cannot delete the guard by accident.
+- **A line comment argues the non-obvious**: the failure the code is written
+  against, in the present tense, so the next reader cannot delete the guard by
+  accident.
+- **A longer argument goes to `client-architecture.md`, and the comment cites
+  it.** The comment gate refuses a block over its `BLOCK_LIMIT`, a JSDoc block
+  included. What does not fit belongs in the section that owns the decision.
+- **No history, no issue or pull request number, no reviewer's name and no
+  bold** in a comment; the gate's `PATTERNS` is the list. How a failure was
+  found or measured goes in the commit body.
+- **A pull request adds no more TypeScript comment than code**, unless its
+  title is of the `docs` type or it carries the gate's `SWEEP_LABEL`.
+- **The gate judges added lines, and a block one of them touches counts
+  whole.** A longer block already in `src/`, such as those in `cart.store.ts`,
+  is not a model: a change that edits a line of one cuts the block to the limit.
 - **Never comment what the line says.** `// increment i` is noise; `// the
-  effect is SCHEDULED at construction, not run there` is the file's value.
+  effect is SCHEDULED at construction, not run there` says what the code cannot.
 
 ## Tests
 
@@ -159,7 +170,8 @@ Kept here so a reviewer does not go hunting for a key that does not exist:
 
 - the 80-column prose wrap — Prettier does not format Markdown prose here, and
   `.editorconfig` sets `max_line_length = off` for `.md` deliberately, because
-  a table cannot honour it;
+  a table cannot honour it; the comment gate holds only the lines a pull
+  request adds to it;
 - British spelling, and the identifier carve-out from it;
 - `inject()` over constructor parameters;
 - the JSDoc-cites-a-spec-section rule;
