@@ -175,6 +175,7 @@ export class OwnProductsComponent {
   private readonly catalog = inject(CatalogApi);
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly auth = inject(AuthService);
+  private readonly user = this.auth.user();
 
   /**
    * The `authenticated` bucket: `catalog-own` and `catalog-write` both name it,
@@ -183,9 +184,15 @@ export class OwnProductsComponent {
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
+  /** The expiry of the token the latest list read went out with. */
+  private sentWithExpiry = 0;
+
   /** A publish, a withdrawal or a reprice asks for the reload through `CatalogRefresh`. */
   private readonly list = new PagedList<OwnProduct>({
-    fetch: (cursor) => this.catalog.mine(cursor),
+    fetch: (cursor) => {
+      this.sentWithExpiry = this.user()?.expiresAt ?? 0;
+      return this.catalog.mine(cursor);
+    },
     rateLimit: this.rateLimit,
     permission: PERMISSIONS.catalogWrite,
     refresh: this.catalogRefresh.current,
@@ -281,10 +288,9 @@ export class OwnProductsComponent {
     // A different subject sees nothing of the last one's list. The Publish page
     // renders this list only while somebody is signed in, so a sign-out destroys
     // it; on native a subject can still change without one, A to B directly.
-    const user = this.auth.user();
-    let lastSeen = untracked(() => user()?.subject ?? null);
+    let lastSeen = untracked(() => this.user()?.subject ?? null);
     effect(() => {
-      const subject = user()?.subject ?? null;
+      const subject = this.user()?.subject ?? null;
       if (subject === lastSeen) return;
       lastSeen = subject;
       untracked(() => {
@@ -304,17 +310,13 @@ export class OwnProductsComponent {
     });
 
     // On native `user()` stays set while the access token expires and renews on
-    // a timer, so a list read in that gap stops on a 401, and the renewal changes
-    // only `expiresAt`. One that lands after the 401 reads again; one that lands
-    // before it changes nothing.
-    let lastExpiry = untracked(() => user()?.expiresAt ?? null);
+    // a timer, so a list read in that gap stops on a 401. The renewal changes
+    // only `expiresAt` and may land on either side of that 401, so it is compared
+    // with the expiry the read was sent with.
     effect(() => {
-      const expiry = user()?.expiresAt ?? null;
-      if (expiry === lastExpiry) return;
-      lastExpiry = expiry;
-      untracked(() => {
-        if (this.error()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
-      });
+      const renewed = (this.user()?.expiresAt ?? 0) > this.sentWithExpiry;
+      if (this.error()?.kind !== 'signIn' || !renewed || this.rateLimit.blocked()) return;
+      untracked(() => this.retryLoad());
     });
   }
 
