@@ -13,10 +13,9 @@ export interface ClientTool {
 }
 
 /**
- * The client's tools (AI assistant design §6.4), as a registry the shared
- * client runs calls through. The mechanism is the shared part (§13), copied
+ * The client's tools (AI assistant design §6.4). The registry is shared, copied
  * from `blueprint-admin`'s `src/Admin.Web/src/app/assistant/client-tools.ts`;
- * the tools a client registers are its own. Framework-free.
+ * the tools registered in it are this client's own (design §13).
  */
 export class ClientToolRegistry {
   private readonly tools = new Map<string, ClientTool>();
@@ -46,7 +45,7 @@ export class ClientToolRegistry {
 
 /**
  * A client tool's descriptor: read-only in the platform's sense, since a
- * client tool changes only the view (§6.3).
+ * client tool changes only the view (design §6.3).
  */
 export function viewTool(
   name: string,

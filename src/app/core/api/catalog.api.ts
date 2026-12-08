@@ -23,14 +23,9 @@ export type ProductSort = (typeof PRODUCT_SORTS)[number];
 export const MAX_SEARCH_LENGTH = 200;
 
 /**
- * The listing's query parameters beside the cursor: a search over names and
- * an ordering. Query parameters rather than a body, so they sit here beside
- * the call and not in `types.ts`, whose interfaces are wire bodies
- * `e2e/wire-drift.ts` holds to the OpenAPI documents.
- *
- * A cursor is minted for one `q` and `sort` and refused under another
- * (`ProductCursor.Matches`), so a caller that changes either starts again at
- * the first page.
+ * Not in `types.ts`, whose interfaces are the wire bodies `e2e/wire-drift.ts`
+ * checks. A cursor is refused under another `q` or `sort`, so a caller that
+ * changes either starts at the first page (`client-architecture.md` §12).
  */
 export interface ProductQuery {
   readonly q?: string;
@@ -38,11 +33,9 @@ export interface ProductQuery {
 }
 
 /**
- * Catalog.Api/Endpoints/ProductEndpoints.cs, through the gateway. The gateway
- * strips /api before forwarding, so the service sees /v1/catalog/products —
- * the path here is the caller's, which is the one this file is responsible for.
- *
- * Knows HTTP and the wire types and nothing about screens (spec §3).
+ * Catalog.Api/Endpoints/ProductEndpoints.cs, through the gateway, which strips
+ * /api before forwarding, so the service sees /v1/catalog/products. Knows HTTP
+ * and the wire types and nothing about screens (spec §3).
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
@@ -70,38 +63,27 @@ export class CatalogApi {
   }
 
   /**
-   * One product, as the listing's row: `GetProduct` returns the same
-   * `ProductSummaryDto`, and is anonymous on the same `catalog-public` route,
-   * so a deep link works signed out. A withdrawn product is the same 404
-   * `product.not_found` as an unknown id (`GetProductHandler.cs`, ADR-074).
+   * Anonymous, on the listing's own `catalog-public` route, so a deep link works
+   * signed out. A withdrawn product is the same 404 `product.not_found` as an
+   * unknown id (`client-architecture.md` §12, backend ADR-074).
    */
   product(id: string): Observable<ProductSummary> {
     return this.http.get<ProductSummary>(`${this.base}/${encodeURIComponent(id)}`);
   }
 
   /**
-   * Requires `catalog:write`, and reaches Catalog through the gateway's
-   * `catalog-write` route (Gateway.Api/appsettings.json) rather than
-   * `catalog-public`. The two are deliberately separate: `catalog-public`
-   * matches GET alone and is anonymous, `catalog-write` matches POST and
-   * carries the `authenticated` policy. A single route doing both would
-   * have made the listing's anonymity a property of a method check rather
-   * than of the route, which is the weaker of the two places to put it.
-   *
-   * Replies 200 with the new id, not 201 — there is no Location header to
-   * follow, and no endpoint to follow it to.
+   * Requires `catalog:write`, on the gateway's `catalog-write` route, which is
+   * separate from the anonymous `catalog-public` (`client-architecture.md` §11).
+   * Replies 200 with the new id as the body, not 201 with a `Location` (§6).
    */
   publish(command: PublishProductCommand): Observable<string> {
     return this.http.post<string>(this.base, command);
   }
 
   /**
-   * The caller's own products, newest first, withdrawn ones included
-   * (backend ADR-074). Behind `catalog:write` at the endpoint, and at the edge
-   * the gateway's literal `catalog-own` route rather than `catalog-public`,
-   * because this read names a caller: it is `authenticated` and draws on the
-   * `authenticated` bucket, which `isPublicCatalogueRead` says. A cursor the
-   * listing minted reads as the first page here, so the two never share one.
+   * The caller's own products, withdrawn ones included (backend ADR-074). Requires
+   * `catalog:write`, on the gateway's `catalog-own` route, so it draws on the
+   * `authenticated` bucket. A cursor the listing minted reads as the first page.
    */
   mine(cursor: string | null, limit = 20): Observable<CursorPage<OwnProduct>> {
     let params = new HttpParams().set('limit', limit);
@@ -111,10 +93,9 @@ export class CatalogApi {
   }
 
   /**
-   * Final: nothing undoes a withdrawal, and a second one, under any id, is the
-   * 422 `product.withdrawn` (ADR-074). Another seller's product is the 404
-   * `product.not_found`, never a 403, because a 403 would confirm it exists.
-   * A POST, so `catalog-write` routes it; 204 on success, with no body.
+   * Nothing undoes a withdrawal, and a second one, under any id, is the 422
+   * `product.withdrawn`. Another seller's product is the 404 `product.not_found`
+   * and not a 403, which would confirm that it exists (backend ADR-074).
    */
   withdraw(productId: string, request: WithdrawProductRequest): Observable<void> {
     return this.http.post<void>(
@@ -124,13 +105,9 @@ export class CatalogApi {
   }
 
   /**
-   * Reprices a product the caller owns. Behind `catalog:write`, and a PUT, which
-   * the gateway's `catalog-write` route carries on the `authenticated` policy
-   * beside the publish and the withdrawal. The 404 `product.not_found` is a
-   * product this account does not own, and never a 403 (the same ADR-074
-   * reasoning as a withdrawal); the 422s are `product.withdrawn` and
-   * `product.currency_fixed`. Idempotent on `commandId`, and answered with no
-   * body.
+   * Requires `catalog:write`. A product this account does not own is the 404
+   * `product.not_found`, for the reason a withdrawal's is; the 422s are
+   * `product.withdrawn` and `product.currency_fixed`.
    */
   changePrice(productId: string, request: ChangePriceRequest): Observable<void> {
     return this.http.put<void>(`${this.base}/${encodeURIComponent(productId)}/price`, request);

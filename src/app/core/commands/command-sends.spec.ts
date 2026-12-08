@@ -13,17 +13,9 @@ import * as ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
- * `CommandIdentity` counts what is out only through `begin()`, and its count
- * stops at zero, so a send that took its id from `current()` gets no error: its
- * validation 400 reads as nothing outstanding and frees an id that may yet
- * commit, which is the second order client-architecture.md §12 argues against
- * in *A validation refusal says nothing about a request still out*. No page can
- * see that from a reply, and every page's own spec only covers the sends it has,
- * so this one reads the sends the tree holds, including the next one.
- *
- * It parses rather than greps: a wire interface's `commandId: string`, a comment
- * that mentions the field and a value on the line after the key each read
- * differently to a pattern, and a pattern that goes quiet looks like a pass.
+ * A send that takes its id from `CommandIdentity.current()` gets no error, but it
+ * goes uncounted, so a validation 400 can free an id that may yet commit and place
+ * a second order (`client-architecture.md` §12). This reads every send in the tree.
  */
 interface CommandSends {
   /** Each `file:line` holding a `commandId` that did not come from `begin()`. */
@@ -56,6 +48,9 @@ function isBeginCall(node: ts.Expression): boolean {
   );
 }
 
+// It parses, because a wire interface's `commandId: string`, a comment naming the
+// field and a value on the line after the key each read differently to a pattern,
+// and a pattern that goes quiet looks like a pass.
 function findCommandSends(root: string): CommandSends {
   const offenders: string[] = [];
   const begun = new Set<string>();

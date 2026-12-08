@@ -1,20 +1,10 @@
-/**
- * The assistant's protocol (AI assistant design §5, `blueprint-admin`'s
- * `docs/superpowers/specs/2026-10-22-ai-assistant-design.md`), mirrored from
- * its owner: `blueprint-backend`'s
- * `src/BuildingBlocks/Common.Assistant/Protocol/Resources.cs` and `Events.cs`,
- * and `Common.Assistant/Tools/ToolDescriptor.cs`. The golden files beside them
- * pin the JSON; `golden/` here is a copy of them, `protocol.spec.ts` holds
- * these types to the copy, and `e2e/assistant-drift.spec.ts` holds the copy to
- * the backend's files, so the mirror cannot drift from its owner unnoticed.
- *
- * Copied from `blueprint-admin`'s `src/Admin.Web/src/app/assistant/protocol.ts`
- * (design §13), with `readonly` on every field, as this client's wire types
- * carry it. Framework-free: nothing here imports Angular. Every code below is a
- * code, never a sentence; the client words it in its own language (§5.4).
- */
+// The assistant's protocol, owned by `blueprint-backend`'s
+// `src/BuildingBlocks/Common.Assistant/` (`Protocol/` and `Tools/`) and copied
+// from `blueprint-admin`'s `src/Admin.Web/src/app/assistant/protocol.ts`. Each §
+// below is the AI assistant design's. client-architecture.md §19 names the
+// design, and the two specs that keep this from drifting from its owner.
 
-/** Why the assistant is not enabled. */
+/** Why the assistant is off. Like every code here, the client words it (§5.4). */
 export type StatusReason = 'off' | 'no-credential' | 'unreachable';
 
 /** `Resources.cs` — `AssistantStatus`. */

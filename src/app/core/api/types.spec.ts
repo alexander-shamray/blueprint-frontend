@@ -4,10 +4,9 @@ import {
 } from './types';
 
 /**
- * These vocabularies are the ones a screen renders directly, so a drift
- * from the backend shows up as a wrong dropdown or a hidden button rather than
- * as a type error. The e2e smoke exercises them against the real realm; this
- * catches a typo without Docker.
+ * Drift from the backend in these vocabularies is no type error: it shows as a
+ * wrong label or a hidden button. The e2e smoke exercises them against the real
+ * realm; this catches a typo without Docker.
  */
 describe('backend vocabularies', () => {
   it('holds the five cancellation reasons in Commands.cs order', () => {

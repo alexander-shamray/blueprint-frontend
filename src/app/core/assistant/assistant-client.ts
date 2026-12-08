@@ -12,16 +12,11 @@ import {
   StartTurn,
 } from './protocol';
 
-/**
- * The browser client of the assistant's protocol (AI assistant design §5.1,
- * §5.3), copied from `blueprint-admin`'s
- * `src/Admin.Web/src/app/assistant/assistant-client.ts` (design §13): it
- * knows the protocol and nothing of the shop. Framework-free, so the two
- * calls it makes of the outside world are parameters — `fetch`'s shape and
- * EventSource's — and `assistant-transport.ts` supplies both over Angular's
- * `HttpClient`, because the BFF wants a bearer and EventSource cannot send
- * one.
- */
+// The client of the assistant's protocol, copied from `blueprint-admin`'s
+// `src/Admin.Web/src/app/assistant/assistant-client.ts`; client-architecture.md
+// §19 lists what differs here. It knows nothing of the shop or of Angular, so
+// its two outside calls are parameters, which `assistant-transport.ts` supplies.
+// A design § is the AI assistant design's.
 
 /** The part of EventSource the client uses, so a test or a transport can stand in for it. */
 export interface EventSourceLike {
@@ -115,11 +110,9 @@ export class AssistantClient {
   }
 
   /**
-   * Follows the conversation's events after `afterId`. The source reconnects
-   * on its own with Last-Event-ID; `onLost` runs only once it has given up,
-   * on an answer that is not a stream (`HttpEventSource` names which: a 404
-   * for a conversation the host no longer holds, a 401 or 403, any other
-   * 4xx). Returns the close.
+   * Follows the events after `afterId`, and returns the close. The source
+   * reconnects on its own; `onLost` runs only once it has given up, and
+   * `HttpEventSource` says on which answers.
    */
   follow(
     id: string,
@@ -206,21 +199,16 @@ export const EMPTY_CONVERSATION: ConversationState = {
   problem: null,
 };
 
-/** Where a client keeps its conversation's id between reloads of one tab (§5.5). */
+/** Where a client keeps its conversation's id between reloads of one tab (design §5.5). */
 export interface IdStore {
   get(): string | null;
   set(id: string | null): void;
 }
 
 /**
- * One conversation, as the client sees it (AI assistant design §2, §5.1): the
- * items it shows, kept current from the event stream, and the client tools a
- * turn calls, run through the registry and answered. The stream is open while
- * a turn runs, so client calls are answered with nothing visible, and while
- * something showing the conversation is visible; an idle, hidden conversation
- * holds no stream and no timer. After a reload it redraws from the
- * conversation read and follows on from that read's `lastEventId`.
- * Framework-free; `onChange` hands each new state to the view.
+ * One conversation, as the client sees it (design §2, §5.1). Its stream is open
+ * while it is visible, and while a turn runs, so a client tool is answered with
+ * nothing on screen. Idle and hidden, it holds no stream and no timer.
  */
 export class AssistantConversation {
   private state: ConversationState = EMPTY_CONVERSATION;
@@ -297,7 +285,7 @@ export class AssistantConversation {
     this.settleStream();
   }
 
-  /** `hostOptions` ride with the turn (§5.1), for the host's tools to read. */
+  /** `hostOptions` ride with the turn (design §5.1), for the host's tools to read. */
   async send(
     text: string,
     context: Readonly<Record<string, unknown>> | null,
@@ -306,7 +294,7 @@ export class AssistantConversation {
   ): Promise<void> {
     if (this.state.running || text.trim() === '') return;
     const sent = ++this.sends;
-    // A start-over or an abandon since this began owns the conversation now:
+    // A start-over or an abandon since this began owns the conversation:
     // nothing this send learns afterwards may be written back over it.
     const current = () => this.sends === sent;
     const items: ConversationItem[] = [...this.state.items, { kind: 'operator', text }];
