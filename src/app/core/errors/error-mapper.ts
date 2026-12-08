@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ProblemDetails, isProblemDetails } from './problem-details';
 
 /**
- * Spec §6's kinds, and three more for the 409s the backend tells apart
- * (`client-architecture.md` §5). Whatever the kind, a `title` and `detail` the
- * backend sent are shown as sent.
+ * The six generic banners spec §6 permits the client to author, plus the three
+ * extra 409 kinds the backend actually distinguishes. Everything else on
+ * screen is the backend's own `title` and `detail`, shown as sent.
  */
 export type ErrorKind =
   | 'validation'
@@ -39,16 +39,40 @@ export interface DisplayError {
 }
 
 /**
- * For a 429 with no readable `Retry-After`. The gateway's limiters always send
- * one, but an intermediary can strip it and CORS can hide it. A minute, because
- * that is what their budgets are counted over (`client-architecture.md` §10).
+ * Used when a 429 arrives with no readable `Retry-After`.
+ *
+ * The gateway exposes the header across origins — Gateway.Api/Program.cs
+ * calls `WithExposedHeaders("Retry-After", ...)` — so CORS on that gateway is
+ * not the reason a browser cannot read it, and neither is the limiter: both
+ * of the gateway's policies (a fixed window and a token bucket) leave
+ * `QueueProcessingOrder` at its default `OldestFirst`, and every rejection
+ * those two can produce carries `MetadataName.RetryAfter`. A metadata-less
+ * lease needs `NewestFirst`, which neither policy sets.
+ *
+ * What is left is everything between that gateway and this `switch`: a header
+ * that arrives empty, whitespace-only, non-numeric or in HTTP's date form; an
+ * intermediary that strips it; a deployment with `Cors__Enabled` off, where
+ * the header is sent and the browser is not allowed to read it; and a gateway
+ * older than the commit that added the exposure. Those are the five cases the
+ * 429 branch below handles and `error-mapper.spec.ts` pins one by one —
+ * unreadable is a fact about the response, and the client answers it the same
+ * way regardless of which of them produced it. `retryAfterIsFallback` tells
+ * the banner to say the number is this client's own estimate rather than the
+ * platform's.
+ *
+ * The limiter's real budget is 300 tokens per minute, so a minute is the
+ * honest round number to wait rather than a tuned guess.
  */
 export const RATE_LIMIT_FALLBACK_SECONDS = 60;
 
 /**
- * The `code` of each 409 `Common.Web` answers (`client-architecture.md` §5).
- * `command.id_reused` is not `alreadyCommitted`: the id's earlier command
- * committed, and this one was refused without running (backend ADR-057).
+ * Backend codes on the 409 rows. Common.Web's four handlers, verbatim.
+ *
+ * `command.id_reused` is the backend's ADR-057: the id's first command
+ * completed and its result is stored, and this one differs from it, so it was
+ * refused without running. It is not `alreadyCommitted`, which is what the
+ * fallback below made of it: that kind says this request's work happened, and
+ * here the work that happened is the earlier request's.
  */
 const CONFLICT_KINDS: Readonly<Record<string, ErrorKind>> = {
   'request.in_progress': 'inProgress',
@@ -62,9 +86,14 @@ export function mapError(
   context?: { readonly permission?: string },
 ): DisplayError {
   if (!(error instanceof HttpErrorResponse)) {
-    // A failed sign-in is mapped here too, and `WebAuthStrategy.signIn()` can
-    // reject with a bare string, from angular-oauth2-oidc's
-    // `loadDiscoveryDocument()`: there is no status or body to read.
+    // angular-oauth2-oidc's loadDiscoveryDocument() — and therefore
+    // WebAuthStrategy.signIn(), which awaits it — can reject with a bare
+    // string rather than an Error, let alone an HttpErrorResponse: there is
+    // no HTTP response here to read a status or a body from. Every call site
+    // before cart.page.ts's sign-in retry was an HttpClient error handler,
+    // where `HttpErrorResponse` was actually true; that caller breaks the
+    // assumption, so the parameter widens to `unknown` and this branch is
+    // what keeps it from a runtime TypeError reading `.status` off a string.
     return { kind: 'retry', title: '', detail: null };
   }
 
@@ -94,14 +123,20 @@ export function mapError(
       return { ...base, kind: 'forbidden', permission: context?.permission };
 
     case 404:
+      // Includes `product.not_found` from `GET /v1/catalog/products/{id}`: the
+      // backend's title and detail are the message, as for any other 404.
       return { ...base, kind: 'banner' };
 
     case 409:
-      // By `code` and never by `detail`, which is prose and may be reworded. An
-      // absent or unknown code takes the kind that forbids a retry, since a
-      // wrong retry can place a second order (`client-architecture.md` §5). Own
-      // keys only: a plain index answers `constructor` or `__proto__` with what
-      // the object literal inherits, which is not a kind.
+      // Switching on `code`, not on `detail`. The four producers carry
+      // instructions that contradict each other — two say retry, two say do
+      // not — and RFC 9457 makes `detail` human-readable, so a client told
+      // them apart by English would break on a reword. An absent or unknown
+      // code takes the kind that forbids the retry: guessing "retry" on a
+      // command that already committed is the one wrong answer that places a
+      // second order. Own keys only: CONFLICT_KINDS is an object literal, and
+      // a plain index answers `constructor` or `__proto__` with what it
+      // inherits, which is not a kind.
       return {
         ...base,
         kind:
@@ -114,9 +149,11 @@ export function mapError(
       return { ...base, kind: 'rule' };
 
     case 429: {
-      // An empty header is tested for before it is parsed, because `Number('')`
-      // is 0 and would say to retry at once. HTTP also allows a date here; the
-      // gateway sends only seconds, so a date falls back as any other text does.
+      // `header` can be missing, empty, whitespace-only, or non-numeric (HTTP
+      // allows an HTTP-date form of Retry-After; the gateway only ever sends
+      // seconds, so a date is out of contract here and — like every other
+      // unreadable value — must fall back rather than be trusted as `NaN`
+      // seconds or, worse, `Number('')` coercing to a false-fact zero).
       const header = error.headers?.get('Retry-After');
       const trimmed = header?.trim();
       const parsed = trimmed ? Number(trimmed) : Number.NaN;
@@ -134,11 +171,16 @@ export function mapError(
       return { ...base, kind: 'unavailable' };
 
     default:
-      // Every other 5xx, the 504 a backend host answers at its deadline
-      // included (backend ADR-066), and status 0: a network failure, a timeout
-      // or a CORS rejection, which has no body and so no correlation id. A
-      // command keeps its id after any of them, so the user's retry is the same
-      // idempotent request (`client-architecture.md` §20).
+      // Every other 5xx, plus status 0 — a network failure, a timeout, a CORS
+      // rejection. That includes the 504 `request.timed_out` every backend host
+      // now answers at its deadline (backend ADR-066): the gateway's deadline
+      // is longer than a service's, so a slow call can end this way instead of
+      // hanging. Nothing retries on its own, and a command that met one keeps
+      // its id (`CommandIdentity.onFailure` releases it for a validation
+      // failure only), so the user's retry is the same idempotent request.
+      // The 504 carries a problem body, so `base` has its correlation id. A
+      // network failure, a timeout or a CORS rejection has no body at all, so
+      // there is no correlation id to carry, and `base` reflects that too.
       return { ...base, kind: 'retry' };
   }
 }
