@@ -2,10 +2,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { IonIcon, IonText } from '@ionic/angular';
 
 /**
- * What a list says when it has nothing in it, as opposed to when it has not
- * loaded yet — those are different facts, and a blank screen states neither.
- * The way out, when there is one, is projected: the cart links to Products,
- * the listing has nothing to link to, and the component does not guess.
+ * What a screen says when there is nothing to show, since a blank one reads the
+ * same as one that has not loaded yet. The way out is the caller's to project,
+ * because not every screen has one.
  */
 @Component({
   selector: 'app-empty-state',

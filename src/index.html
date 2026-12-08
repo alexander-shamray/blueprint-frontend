@@ -2,45 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!--
-      Script only from this origin, and the two inline scripts by hash (#691):
-      the appearance script below, and the one the production build's critical
-      CSS inlining adds to switch its stylesheet on. `src/app/core/config/csp.spec.ts`
-      holds both hashes to the scripts. Early in <head> because a meta policy
-      governs only what follows it: Capacitor's Android bridge, injected straight
-      after <head>, runs before it, and frame-ancestors needs a header.
-    -->
+    <!-- Script only from this origin, and two inline scripts by the hashes that
+         `src/app/core/config/csp.spec.ts` holds: the appearance script below and
+         the one the production build's critical-CSS inlining adds. A meta policy
+         governs only what follows it, so it stays above every script here
+         (client-architecture.md §16). -->
     <meta
       http-equiv="Content-Security-Policy"
       content="script-src 'self' 'sha256-f+lB7VD7uopMF5o253ZEJIL5MGfOwYbpitK5KJwch/A=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
     />
     <title>BlueprintFrontend</title>
     <base href="/" />
-    <!--
-      `viewport-fit=cover` is what makes `env(safe-area-inset-*)` non-zero on a
-      notched device, and Ionic's `--ion-safe-area-*` variables read it (#86).
-      Without it the page stays inside the safe area and the insets are zero.
-    -->
+    <!-- Without `viewport-fit=cover` every `env(safe-area-inset-*)` is zero on a
+         notched device, and Ionic's `--ion-safe-area-*` variables, which read
+         it, pad nothing (client-architecture.md §15). -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <!--
-      Installable (#99). The theme colours are the palette's primary and the
-      dark sheet's own background, so the browser's chrome follows the sheet
-      the stylesheet chooses from the same device setting.
-    -->
+    <!-- The theme colours are `src/theme/variables.css`'s: the light sheet's
+         primary and the dark sheet's background. They follow the device, and not
+         an appearance chosen in the app. -->
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <meta name="theme-color" content="#1c4587" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a1a35" media="(prefers-color-scheme: dark)" />
-    <!--
-      The appearance, before first paint (#92). The stylesheet's dark sheet is
-      the class below, and the app puts it there once it has started; this does
-      it a moment earlier, from the stored choice and the device's own, so a
-      user who chose dark does not see a light flash. The key is Preferences'
-      on the web: group "CapacitorStorage", then the key AppearanceStore uses.
-      On native the stored choice is not in localStorage, so this follows the
-      device and the app corrects it at start-up, under the splash screen.
-    -->
+    <!-- `AppearanceStore`'s rule, applied before first paint so that a user who
+         chose dark sees no light flash. The key is the name Preferences gives
+         the store's entry on the web. On native the choice is not in
+         localStorage, so this follows the device and the app corrects it at
+         start-up, under the splash screen (client-architecture.md §12). -->
     <script>
       (function () {
         try {

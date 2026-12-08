@@ -8,12 +8,9 @@ import { OfflineBannerComponent } from '@shared/offline-banner.component';
 import { focusPageHeading } from './focus-page-heading';
 
 /**
- * Spec §5: Products, Cart, Account, plus History, which appears only while
- * signed in, and Publish, which appears only when catalog:write is held. The
- * tab HIDES; the guard on the route refuses; the backend decides. All three,
- * because a hidden button and a refused call are two different facts (spec
- * §4.3). The assistant's entry point sits over every tab while the BFF has it
- * on and a customer is signed in (spec §5.8).
+ * The tabs of spec §5. A hidden tab refuses nothing: the guard on its route
+ * refuses a typed address, and the backend decides, because a hidden button and
+ * a refused call are two different facts (spec §4.3).
  */
 @Component({
   selector: 'app-tabs',
@@ -31,7 +28,7 @@ import { focusPageHeading } from './focus-page-heading';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-tabs>
-      <!-- Above every tab's page, from the shell: the network is not one screen's fact (#99). -->
+      <!-- Above every tab's page, from the shell: the network is not one screen's fact. -->
       <app-offline-banner slot="top" />
 
       <ion-tab-bar slot="bottom">
@@ -69,8 +66,8 @@ import { focusPageHeading } from './focus-page-heading';
       </ion-tab-bar>
     </ion-tabs>
 
-    <!-- Over every tab, from the shell, and nothing at all while the BFF says
-         the assistant is off or nobody is signed in (#326). -->
+    <!-- Over every tab, from the shell. It renders nothing while the BFF says
+         the assistant is off or nobody is signed in (spec §5.8). -->
     <app-assistant-entry />
   `,
 })
@@ -91,12 +88,10 @@ export class TabsPage {
   private opened = false;
 
   constructor() {
-    // The shell owns this because every page is entered through it, and a page
-    // that managed its own focus would be one more thing a new page forgets.
-    //
-    // Captured, because Ionic dispatches `ionViewDidEnter` with `bubbles:
-    // false` (`lifecycle()` in @ionic/core): a bubble-phase listener on the
-    // document, which `host: { '(document:…)' }` is, never hears it.
+    // In the shell, because every page is entered through it, and focus left to
+    // each page is one more thing a new page forgets. Captured, because Ionic
+    // dispatches `ionViewDidEnter` with `bubbles: false`: a bubble-phase listener
+    // on the document, which `host: { '(document:…)' }` is, never hears it.
     const entered = (event: Event) => this.enteredPage(event);
     document.addEventListener('ionViewDidEnter', entered, { capture: true });
     inject(DestroyRef).onDestroy(() =>

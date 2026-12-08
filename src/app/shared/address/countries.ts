@@ -1,12 +1,7 @@
 /**
- * ISO 3166-1 alpha-2, the officially assigned codes.
- *
- * A convenience list, not a platform vocabulary — the same footing as
- * `CartPage.currencies`. `PlaceOrderValidator.cs` constrains the country only
- * as `^[A-Za-z]{2}\z`, so any two letters are legal there, and this list says
- * nothing about where the platform ships. What it buys is that the customer
- * picks a country by name instead of typing a code the backend would accept
- * whether or not it names anywhere.
+ * The assigned ISO 3166-1 alpha-2 codes, so that a customer picks a country by
+ * name. Not a platform vocabulary: `PlaceOrderValidator.cs` takes any two
+ * letters, and this list says nothing about where the platform ships.
  */
 export const COUNTRY_CODES: readonly string[] = (
   'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ ' +
@@ -26,9 +21,8 @@ export interface CountryOption {
 }
 
 /**
- * Every code with its name in `locale`, sorted by that name. `Intl` names the
- * region; where a runtime has no name for one, the code stands in rather than
- * the option disappearing.
+ * Sorted by the name in `locale`. Where a runtime has no name for a region, the
+ * code stands in rather than the option disappearing.
  */
 export function countryOptions(locale: string): readonly CountryOption[] {
   let names: Intl.DisplayNames | null = null;
