@@ -169,7 +169,7 @@ read here decides what is *shown*, never what is *allowed*.
 
 `toPermissions()` exists because of one detail of that mapper: Keycloak's
 multivalued mapper emits an array for two or more values and a bare string for
-one. Spreading the scalar case would turn `"orders:write"` into eleven
+one. Spreading the scalar case would turn `"orders:write"` into twelve
 single-character permissions, none of which match anything — a button that
 silently stays hidden for exactly the user who has one grant.
 
@@ -327,8 +327,9 @@ writes (spec §2's table). The spec was wrong and the platform is right, so
 `Observable<string>` and read the id out of the body.
 
 The absent `Location` is not an oversight either, and it leads directly into the
-next section: a `Location` header has to point at something, and there is
-nothing to point at. Neither service exposes a per-resource GET.
+next section: a `Location` header has to point at something, and when the
+results were written neither service exposed a per-resource GET. Catalog has
+one since (§12, *Product detail is a route*); Ordering still has none.
 
 ## 7. There is no order read, and the client says so instead of inventing one
 
@@ -719,9 +720,8 @@ public publish by widening one line".
 That has a blunt consequence for this client. Until `catalog-write` existed,
 `POST /api/v1/catalog/products` had no matching route at the edge at all: the
 publish screen's request 404'd at the gateway without ever reaching Catalog.
-The client's comments record that state (`catalog.api.ts`, `publish.page.ts`),
-because it was true while the screen was being written. It is no longer: the
-route landed on backend `main` in the same commit as the `Retry-After`
+That was true while the screen was being written. It is no longer: the route
+landed on backend `main` in the same commit as the `Retry-After`
 exposure, and the Playwright smoke now proves it end to end — the publish
 succeeds and the product appears on the Products tab.
 
@@ -897,7 +897,7 @@ the wire vocabulary and the backend refuses a sixth with a 400 keyed `Reason`
 ("Not a known cancellation reason."). Since the backend's ADR-087 the cancel
 route accepts `customer_request` alone and refuses the other four the same way,
 so `CancelOrderReason` is that one code and `OrderingApi.cancel` takes it,
-while `CancelReason` stays the vocabulary an order's `cancelReason` can read.
+while `CancelReason` stays the platform's whole vocabulary.
 `OrderDetailPage` offers none of them: it
 sends `customer_request` and says so on screen ("Cancelling here is recorded as
 the customer's own request"). The alternative would let a customer record
@@ -1044,9 +1044,10 @@ identity.
 the app in its signed-out state, and `AuthService.initialize()`'s contract says
 so on the interface, so a future native strategy inherits the requirement. It
 then distinguishes the two failures it caught, using
-`OAuthService#discoveryDocumentLoaded` — the library sets it true only on
-`loadDiscoveryDocument()`'s success path and never clears it. If discovery
-succeeded and `tryLogin()` failed, a stray `access_token` may already sit in
+`OAuthService#discoveryDocumentLoaded` — the library sets it true once
+`loadDiscoveryDocument()` has read the document, before it fetches the signing
+keys, and never clears it. If the document was read and the key fetch or
+`tryLogin()` failed, a stray `access_token` may already sit in
 storage that this strategy never adopted, so `logOut(true)` clears it and makes
 the two states agree. If discovery itself failed, `signIn()` must retry it:
 `initCodeFlow()` with an empty `loginUrl` does not navigate — it subscribes to a
@@ -2252,6 +2253,30 @@ user gets a sign-in that failed for no stated reason. Every one of the
 strategy's unit tests injects a `fetch` mock, which is exactly the layer that
 cannot see a browser refusing to hand over a real response — the bug was read
 out of the realm export, not observed on a device.
+
+**The native strategy runs one lifecycle operation at a time.** Opening a
+sign-in, redeeming its code, renewing and signing out each read state, await
+the network, the browser or secure storage, and then write. Run side by side,
+a renewal's write lands after a sign-out has cleared storage, or a sign-out
+revokes the token of the sign-in that followed it. A guard for each
+interleaving leaves the next one open, so `NativeAuthStrategy.serialize()`
+queues the operations and each settles before the next begins. A sign-out
+therefore reads the token that a renewal ahead of it has just rotated. The
+pending sign-in is the exception: the queue cannot be held while somebody is
+at the login page, so a step that resumes checks that its flow is still the
+pending one. A request to Keycloak is bounded, body included, because
+everything queued behind it waits.
+
+**A close the app makes must not read as the user dismissing the browser.**
+`@capacitor/browser`'s `browserFinished` carries no payload, so it cannot say
+which tab it is about. On Android `close()` resolves at once and the event, if
+one comes, follows later. After a sign-out and an immediate sign-in it could
+arrive with the new tab already open and reject a flow the user never touched.
+`adaptBrowser` therefore has an Android close wait for that event, up to
+`CLOSE_EVENT_BOUND_MS`, and consume it. The close runs inside the strategy's
+queue, so the next tab cannot open first. An event later than the bound is
+still taken for a dismissal. iOS resolves `close()` when the dismissal
+completes and sends no event for it, so nothing waits there.
 
 **What has not been done.** No device or emulator has run this client. The
 Android project builds a debug APK, the native strategy is covered by
