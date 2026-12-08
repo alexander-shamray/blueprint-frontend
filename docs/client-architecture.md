@@ -2883,3 +2883,50 @@ other `latest`.
 asks for a token to install even a public package, and that is the consumer's to
 supply; `projects/core/README.md`, which is published with the package, says
 how. No consumer has installed one from the registry yet.
+
+---
+
+## 22. The flows several pages share are written once, in `core/flows/`
+
+**The fact.** Two flows came to be written out in every page that has them,
+because a feature never imports another feature (spec §3): signing in after a
+401 and sending the refused command again, and a list read a cursor page at a
+time. Each copy was then corrected on its own, page by page, which is why §12
+holds one entry per page for what is one rule (#819).
+
+**Three classes, each built by the page that uses it.** None is a service: the
+state is one screen's, and a shared instance would carry one page's spent replay
+or cursor into another.
+
+| Class | Holds | Used by |
+|---|---|---|
+| `ReplayOnce` | the one replay a 401 gets, and what is shown when nothing was sent | checkout, publish and its image upload, the order page, the seller's list |
+| `FormSends` | which unanswered sends of a form will have their reply read | checkout, publish |
+| `PagedList` | the rows, the cursor, the generation, the restart held for a rate-limit window, and the list's states | products, orders, the seller's list |
+
+What stays with a page is what only it knows: what it sends, what would make a
+refused command no longer its own, and what follows a reply. The pages keep
+their members' names, so `ProductsPage.canLoadMore` is the store's own and
+§1 and §12 still name the right thing. `CartPage` keeps its own sign-in,
+which replays nothing, and its own generation, which guards a quote.
+
+**The replay is spent only by a send.** `ReplayOnce` asks the page to send and
+is told whether a request went out, so a page that refuses keeps its one replay
+and says nothing was sent. Publish already worked so (§12, *A publish the form
+refuses after the sign-in says it was not sent too*). Checkout whose quote went
+while the sign-in was pending now does too, and the order page with a cancel
+already out keeps the replay and leaves the line to that cancel's reply. Both
+had spent the bound on a send that never happened and left "Sign in to
+continue." in front of somebody signed in. The entries in §12 that say the line
+is set only where the bound is spent are left as written.
+
+**It is in no package** (§21). `ReplayOnce` and `FormSends` need `AuthService`,
+which `blueprint-core` may not reach, and no second client has asked for them.
+
+**File length is bounded, so a page does not grow back.** ESLint's `max-lines`
+counts code, not blanks or comments, and `eslint.config.js` owns the number and
+the list of files that were over it when it came in. A file leaves that list
+when it is split, and `lint-coverage.spec.ts` fails on one that no longer needs
+to be there. `tsconfig.json` refuses an unused local or parameter, which the
+compiler reports in every build that reads the file. What duplication was
+measured at is [`duplication-baseline.md`](duplication-baseline.md)'s.
