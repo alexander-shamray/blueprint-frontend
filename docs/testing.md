@@ -49,10 +49,11 @@ the lockfile have drifted apart, which is the failure worth having.
 Node bundles is older, and the two disagree on which optional peers a lockfile
 must hold: a lockfile the declared npm writes can leave out a peer nothing
 installs, and the bundled npm's `npm ci` then refuses it as missing before it
-installs anything. So every workflow job installs the declared npm after
-`setup-node` and before `npm ci`, and a lockfile is written here with that
-npm too: `npx -y <packageManager> install --package-lock-only`. The step
-takes only an exact `npm@<x.y.z>`, failing on any other spelling, and passes
+installs anything. So every workflow job that installs the root
+`package-lock.json` installs the declared npm after `setup-node` and before
+`npm ci`, and that lockfile is written here with that npm too:
+`npx -y <packageManager> install --package-lock-only`. The step takes only an
+exact `npm@<x.y.z>`, failing on any other spelling, and passes
 `--ignore-scripts` itself: a global install reads no project `.npmrc`, so the
 root one's setting would not reach it.
 
