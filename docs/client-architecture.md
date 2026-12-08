@@ -2906,9 +2906,12 @@ or cursor into another.
 
 What stays with a page is what only it knows: what it sends, what would make a
 refused command no longer its own, and what follows a reply. The pages keep
-their members' names, so `ProductsPage.canLoadMore` is the store's own and
-§1 and §12 still name the right thing. `CartPage` keeps its own sign-in,
-which replays nothing, and its own generation, which guards a quote.
+their public members' names, so `ProductsPage.canLoadMore` (§1) and
+`ProductsPage.reload()` (§12) are the store's own by another name. What §12
+says of `ProductsPage`'s private members is `PagedList`'s now: the version
+captured at construction, which it calls `constructedAtVersion`, the generation
+and `load()`. Those entries are left as written. `CartPage` keeps its own
+sign-in, which replays nothing, and its own generation, which guards a quote.
 
 **The replay is spent only by a send.** `ReplayOnce` asks the page to send and
 is told whether a request went out, so a page that refuses keeps its one replay
