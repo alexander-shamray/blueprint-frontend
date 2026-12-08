@@ -786,6 +786,25 @@ describe('OrderDetailPage', () => {
     expect(mounted.fixture.componentInstance.order()).not.toBeNull();
   });
 
+  it('reads again when the renewal lands before the 401 of the read sent without it (#832)', async () => {
+    const mounted = mount(GUID_A);
+    controller = mounted.controller;
+    const refused = controller.expectOne(`${READ}${GUID_A}`);
+
+    mounted.user.set({ ...demo, expiresAt: 1_800_000_000 });
+    await mounted.fixture.whenStable();
+    refused.flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    await mounted.fixture.whenStable();
+
+    // A refusal of the renewed token itself is not asked about again.
+    const renewed = controller.expectOne(`${READ}${GUID_A}`);
+    expect(mounted.fixture.componentInstance.error()).toBeNull();
+    renewed.flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    await mounted.fixture.whenStable();
+    controller.expectNone(`${READ}${GUID_A}`);
+    expect(mounted.fixture.componentInstance.error()).toMatchObject({ kind: 'signIn' });
+  });
+
   it('does not read again on a renewed token when the read did not fail with a 401 (#601)', async () => {
     const mounted = await mountWith(order());
     controller = mounted.controller;

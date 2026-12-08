@@ -95,7 +95,7 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
 })
 export class OrdersPage {
   private readonly ordersApi = inject(OrdersApi);
-  private readonly auth = inject(AuthService);
+  private readonly user = inject(AuthService).user();
 
   /** The gateway's `authenticated` bucket: `/bff/**` draws on it, as quote and checkout do. */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
@@ -103,9 +103,13 @@ export class OrdersPage {
   /** An entry fell inside a blocked window and read nothing; the next read clears it. */
   private readonly skippedSignal = signal(false);
 
+  /** The expiry of the token the latest read went out with. */
+  private sentWithExpiry = 0;
+
   private readonly list = new PagedList<OrderSummary>({
     fetch: (cursor) => {
       this.skippedSignal.set(false);
+      this.sentWithExpiry = this.user()?.expiresAt ?? 0;
       return this.ordersApi.list(cursor);
     },
     rateLimit: this.rateLimit,
@@ -138,10 +142,9 @@ export class OrdersPage {
     // Compared with the last subject seen, not the one this page was built for:
     // a subject can come back, on native without a sign-out between, and the
     // return has to clear the other's list too (`client-architecture.md` §12).
-    const user = this.auth.user();
-    let lastSeen = untracked(() => user()?.subject ?? null);
+    let lastSeen = untracked(() => this.user()?.subject ?? null);
     effect(() => {
-      const subject = user()?.subject ?? null;
+      const subject = this.user()?.subject ?? null;
       if (subject === lastSeen) return;
       lastSeen = subject;
       untracked(() => this.list.clear());
@@ -149,16 +152,12 @@ export class OrdersPage {
 
     // On native `user()` stays set while the access token expires and renews on
     // a timer, so a read sent in that gap is answered 401. The renewal moves
-    // `expiresAt` under the same subject, which is when to read again. One that
-    // lands before the 401 finds no banner here, and Try again is left.
-    let lastExpiry = untracked(() => user()?.expiresAt ?? null);
+    // `expiresAt` and may land on either side of that 401, so it is compared
+    // with the expiry the read was sent with.
     effect(() => {
-      const expiry = user()?.expiresAt ?? null;
-      if (expiry === lastExpiry) return;
-      lastExpiry = expiry;
-      untracked(() => {
-        if (this.error()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
-      });
+      const renewed = (this.user()?.expiresAt ?? 0) > this.sentWithExpiry;
+      if (this.error()?.kind !== 'signIn' || !renewed || this.rateLimit.blocked()) return;
+      untracked(() => this.retryLoad());
     });
   }
 

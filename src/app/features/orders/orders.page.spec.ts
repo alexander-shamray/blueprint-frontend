@@ -291,6 +291,43 @@ describe('OrdersPage', () => {
     expect(mounted.fixture.componentInstance.orders().map((o) => o.orderId)).toEqual(['o1']);
   });
 
+  it('reads again when the renewal lands before the 401 of the read sent without it (#832)', () => {
+    const mounted = mount();
+    controller = mounted.controller;
+    const page = mounted.fixture.componentInstance;
+    page.ionViewWillEnter();
+    const refused = list(controller);
+
+    mounted.user.set({ ...demo, expiresAt: 1_800_000_000 });
+    mounted.fixture.detectChanges();
+    refused.flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    mounted.fixture.detectChanges();
+
+    // A refusal of the renewed token itself is not asked about again.
+    list(controller).flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    mounted.fixture.detectChanges();
+    controller.expectNone((r) => r.url === LIST);
+    expect(page.error()).toMatchObject({ kind: 'signIn' });
+  });
+
+  it('holds the read a renewal asks for until the open window closes (#832)', () => {
+    const mounted = mount();
+    controller = mounted.controller;
+    const authenticated = TestBed.inject(RateLimitWindows).forPartition('authenticated');
+    mounted.fixture.componentInstance.ionViewWillEnter();
+    list(controller).flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    authenticated.open({ kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30 });
+
+    mounted.user.set({ ...demo, expiresAt: 1_800_000_000 });
+    mounted.fixture.detectChanges();
+    controller.expectNone((r) => r.url === LIST);
+
+    authenticated.close();
+    mounted.fixture.detectChanges();
+    list(controller).flush({ items: [summary('o1')], nextCursor: null });
+    expect(mounted.fixture.componentInstance.error()).toBeNull();
+  });
+
   it('does not read again on a renewed token when the read did not fail with a 401 (#601)', () => {
     const mounted = mount();
     controller = mounted.controller;
