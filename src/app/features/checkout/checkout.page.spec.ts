@@ -772,6 +772,31 @@ describe('CheckoutPage', () => {
     controller.expectOne('http://localhost:5000/api/v1/orders');
   });
 
+  it('says an order was not sent when its quote went while the sign-in was pending', async () => {
+    const url = 'http://localhost:5000/api/v1/orders';
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+    // The basket changes from another tab, and the quote goes with it.
+    signIn.mockImplementationOnce(async () => TestBed.inject(CartStore).setQuantity('p1', 2));
+
+    fixture.componentInstance.placeOrder();
+    controller.expectOne(url).flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await fixture.whenStable();
+
+    controller.expectNone(url);
+    expect(fixture.componentInstance.error()).toMatchObject({ title: 'That was not sent.' });
+
+    // Nothing was sent, so the one replay is still owed under the next quote.
+    TestBed.inject(CheckoutHandoff).set({
+      currency: 'GBP',
+      lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 20 }],
+      total: 20, unpriced: [],
+    });
+    fixture.componentInstance.placeOrder();
+    controller.expectOne(url).flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await fixture.whenStable();
+    controller.expectOne(url);
+  });
+
   it('disables Place order while a 429 window is open', async () => {
     fixture.componentInstance.placeOrder();
     controller.expectOne('http://localhost:5000/api/v1/orders').flush(

@@ -19,6 +19,8 @@ import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { FormSends } from '@core/flows/form-sends';
+import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
 import { notSentError } from '@shared/not-sent-error';
@@ -294,22 +296,10 @@ export class CheckoutPage {
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  /**
-   * One automatic replay per successful round trip. A 401 answered by a
-   * sign-in that is itself answered by another 401 — an account that has
-   * lost the permission, a realm mid-restart — would otherwise be an
-   * unbounded loop of sign-in prompts, and a loop is not a replay.
-   */
-  private replayedAfterSignIn = false;
+  private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
 
-  /**
-   * Orders out and unanswered, since the button stays live: each is its
-   * `stillFor`, false once the page will drop that reply.
-   */
-  private readonly outstanding = new Set<() => boolean>();
-
-  /** Bumped each time the effect below starts the form again for a new owner. */
-  private subjectChanges = 0;
+  /** Orders out and unanswered, since the button stays live. */
+  private readonly sends = new FormSends(this.auth, this.identity);
 
   /**
    * Carried from the quote, with no fallback — quoteGuard guarantees a quote
@@ -361,13 +351,13 @@ export class CheckoutPage {
       // Built while nobody was signed in: the form is the first buyer's.
       if (previous === null) return;
       untracked(() => {
-        this.subjectChanges++;
+        this.sends.startAgain();
         this.form.reset();
         this.prefilled = false;
         this.saveAddress.reset();
         this.errorState.set(null);
         this.fieldErrorsState.set({});
-        this.replayedAfterSignIn = false;
+        this.replay.rearm();
         // A new form entry, as after a success: the old id was the previous
         // buyer's command, and idempotency keys on the subject anyway.
         this.identity.onSuccess();
@@ -470,7 +460,8 @@ export class CheckoutPage {
     });
   }
 
-  placeOrder(): void {
+  /** Whether an order was sent; a sign-in's one replay is spent only on true. */
+  placeOrder(): boolean {
     // Guards the same window the button's [disabled] binding guards, and for
     // the same reason: after a success or an already_committed,
     // handoff.clear() has run but router.navigate() has not resolved yet,
@@ -489,7 +480,7 @@ export class CheckoutPage {
     // the customer the order is on its way, and this method still sends
     // whatever it is asked to.
     const quote = this.handoff.quote();
-    if (quote === null) return;
+    if (quote === null) return false;
 
     const address = this.form.getRawValue();
 
@@ -514,32 +505,16 @@ export class CheckoutPage {
 
     this.inFlightState.update((count) => count + 1);
 
-    // A reply belongs on screen only while the buyer who sent it is the one
-    // signed in and still owns the form, as `OrderDetailPage.cancel()` drops
-    // its own. Anyone else would otherwise be taken to that buyer's order, or
-    // have their own form replayed under the refused buyer's sign-in. A reply
-    // dropped this way spends nothing: the id is held, so the owner's next
-    // Place order is a replay of the same order. Nor does it belong once its id
-    // has been replaced, by a new form entry or by the success of another press
-    // of this one: the reply is about a command the form has moved past, and
-    // read now it would be held against the id that replaced it (#425).
-    const issuedFor = this.auth.user()()?.subject ?? null;
-    const changesAtIssue = this.subjectChanges;
-    const stillFor = (): boolean =>
-      this.subjectChanges === changesAtIssue &&
-      this.identity.current() === command.commandId &&
-      (this.auth.user()()?.subject ?? null) === issuedFor;
-
-    this.outstanding.add(stillFor);
+    // A reply is read only while the buyer who sent it still owns the form, and
+    // the id it went under still stands: anyone else would be taken to that
+    // buyer's order. One dropped spends nothing, so the owner's next Place order
+    // is a replay of the same order.
+    const landed = this.sends.sent(command.commandId);
     this.ordering.place(command).subscribe({
       next: (orderId) => {
         this.inFlightState.update((count) => count - 1);
-        this.outstanding.delete(stillFor);
-        if (!stillFor()) {
-          this.identity.onDropped(command.commandId);
-          return;
-        }
-        this.replayedAfterSignIn = false;
+        if (!landed()) return;
+        this.replay.rearm();
         this.errorState.set(null);
         this.fieldErrorsState.set({});
         this.identity.onSuccess();
@@ -549,11 +524,7 @@ export class CheckoutPage {
       },
       error: (failure: HttpErrorResponse) => {
         this.inFlightState.update((count) => count - 1);
-        this.outstanding.delete(stillFor);
-        if (!stillFor()) {
-          this.identity.onDropped(command.commandId);
-          return;
-        }
+        if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
         this.errorState.set(displayed);
         // Replaced, not merged: every response is the whole of what the
@@ -608,80 +579,23 @@ export class CheckoutPage {
         // second order.
       },
     });
+    return true;
   }
 
   /**
-   * Re-authenticate, then send the same order again.
-   *
-   * On the web this replay does not happen, and that is not a flaw in it:
-   * `WebAuthStrategy.signIn()` is `initCodeFlow()`, a top-level navigation
-   * to Keycloak, and the heap — this component, its CommandIdentity, the
-   * handoff — is destroyed on the way out. The user comes back to a fresh
-   * app at `/` (spec §4.1: a reload signs the web session out, and there is
-   * no refresh token to avoid the round trip). The replay is written for
-   * the interface, not for one strategy: the native strategy (spec §4.2)
-   * returns from `signIn()` with the app still standing, and there the
-   * customer gets their order placed instead of a banner and a form they
-   * have to re-submit by hand.
-   *
-   * The rejection path is the one `CartPage.getQuote()` documents:
-   * `signIn()` rejects with a bare string when discovery fails, which is
-   * why `mapError` takes `unknown`.
-   *
-   * The replay goes out only when the subject that was refused is the one
-   * signed in afterwards, as `OrderDetailPage`'s Cancel replay does. The
-   * same commandId is the same command only for the same principal —
-   * idempotency keys on the subject too — so a native sign-in that someone
-   * else completes would otherwise place this basket, to this address, as
-   * an order on their account that they never pressed Place order for. A
-   * different subject finds the form started again by the constructor's
-   * subject effect, nobody signed in is sent nothing, and nothing is sent in
-   * anyone else's name. Nor is anything replayed when that effect has started
-   * the form again in between, even for the refused subject coming back: what
-   * it would send is no longer the order that was refused.
+   * Re-authenticate, then send the same order again. The same commandId is the
+   * same command only for the same principal, since idempotency keys on the
+   * subject too, so a sign-in somebody else completes sends nothing. Nor does one
+   * that finds the form started again: that is no longer the order refused.
+   * Pressing Place order again is safe, because the command id is held.
    */
   private signInAndReplay(): void {
-    const refusedSubject = this.auth.user()()?.subject ?? null;
-    const changesAtRefusal = this.subjectChanges;
-
-    this.auth.signIn().then(
-      () => {
-        const sameSubject =
-          refusedSubject !== null &&
-          this.auth.user()()?.subject === refusedSubject &&
-          this.subjectChanges === changesAtRefusal;
-        // Read here, not when the 401 landed: two 401s pending at once would
-        // both have read it unspent and replayed twice (#533).
-        // A window that opened while the sign-in was pending is not sent
-        // into, and the bound stays unspent: the button is disabled for the
-        // window, and a later 401 may still replay once it closes (#584). The
-        // 401's sign-in banner is dropped so the window's own, with its
-        // countdown, shows instead.
-        if (!sameSubject) return;
-        // A replay already spent sends nothing either, and the buyer is signed
-        // in: the banner would tell them otherwise, so it is dropped too
-        // (#599). Pressing Place order again is safe, the command id is held,
-        // and a spent bound says so rather than leaving nothing (#610); an
-        // open window needs no line, its countdown speaks. Nor does a send
-        // still out whose reply the page will read, such as the replay a second
-        // 401's sign-in finds sent: it says what became of the order (#653,
-        // #727).
-        if (this.replayedAfterSignIn || this.rateLimit.blocked()) {
-          if (this.errorState()?.kind === 'signIn') {
-            const awaited = [...this.outstanding].some((stillFor) => stillFor());
-            const silent = this.rateLimit.blocked() || awaited;
-            this.errorState.set(silent ? null : notSentError());
-          }
-          return;
-        }
-        // Spent where the replay is sent, not before the sign-in settles: a
-        // dismissed or foreign sign-in sent nothing, so the bound has not
-        // been used (#157).
-        this.replayedAfterSignIn = true;
-        this.placeOrder();
-      },
-      (failure: unknown) => this.errorState.set(mapError(failure)),
-    );
+    this.replay.signInAndReplay({
+      error: this.errorState,
+      still: this.sends.entry(),
+      send: () => this.placeOrder(),
+      unsent: () => (this.sends.awaited() ? null : notSentError()),
+    });
   }
 
   /**
