@@ -847,6 +847,31 @@ describe('OrderDetailPage', () => {
     expect(page.cancelled()).toBe(true);
   });
 
+  it('keeps the one replay when a sign-in finds a cancel already out', async () => {
+    const mounted = await mountWith(order());
+    controller = mounted.controller;
+    const page = mounted.fixture.componentInstance;
+    const sent = () => controller!.expectOne((r) => r.url.endsWith('/cancel'));
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+    let finishSignIn: () => void = () => undefined;
+    signIn.mockImplementationOnce(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
+
+    page.cancel();
+    sent().flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    page.cancel();
+    const pressed = sent();
+    finishSignIn();
+    await mounted.fixture.whenStable();
+
+    // The buyer is signed in, and the cancel they pressed will say what became of it.
+    controller.expectNone((r) => r.url.endsWith('/cancel'));
+    expect(page.error()).toBeNull();
+
+    pressed.flush({ title: 'Unauthorized', status: 401 }, unauthorized);
+    await mounted.fixture.whenStable();
+    sent();
+  });
+
   it('replays once when two sign-ins are pending at once', async () => {
     const mounted = await mountWith(order());
     controller = mounted.controller;
