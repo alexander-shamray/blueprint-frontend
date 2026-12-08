@@ -1,13 +1,15 @@
 # The lockfile check
 
 `npm ci` installs exactly what `package-lock.json` names: each package from
-the URL its `resolved` gives, held to the hash its `integrity` gives, with its
-install scripts run. A commit that repoints a `resolved` and rewrites its
-`integrity` to match therefore runs code from anywhere on every install, and
-nothing else reads that: `npm audit` judges a package by name and version, the
-`commits` job installs it, and the sweeps no longer slice the lockfile
-(`.harness/sweep-rows.tsv`, blueprint-frontend#448). This check is the one
-reader, and it reads every commit CI sees rather than a sample (#449).
+the URL its `resolved` gives, held to the hash its `integrity` gives. No
+install script runs, since the root `.npmrc` sets `ignore-scripts`. A commit
+that repoints a `resolved` and rewrites its `integrity` to match still puts
+code from anywhere into every install, and that code runs when the build, the
+tests or the application load the package. Nothing else reads that:
+`npm audit` judges a package by name and version, the `commits` job installs
+it, and the sweeps no longer slice the lockfile (`.harness/sweep-rows.tsv`,
+blueprint-frontend#448). This check is the one reader, and it reads every
+commit CI sees rather than a sample (#449).
 
 ```bash
 py -3.12 tools/lockfile-check/lockfile_check.py                 # this checkout's lockfile
@@ -30,9 +32,9 @@ Every entry under `packages` but the root is refused, and named, when:
 | it is not an object | nothing above can be read from it |
 
 `INSTALL_SCRIPTS` holds names, not versions: a new version of a package
-already trusted to run a script at install is the bump the rest of this check
-and `npm audit` read, and a version pin here would only make every
-Dependabot bump of esbuild fail a check that has nothing new to say. A name
+already listed is the bump the rest of this check and `npm audit` read, and a
+version pin here would only make every Dependabot bump of esbuild fail a
+check that has nothing new to say. A name
 is added in a pull request before the one that brings its package, since
 the base commit's copy judges that one, and its reviewer reads what the
 script does.
