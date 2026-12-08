@@ -252,13 +252,6 @@ export class CheckoutPage {
   /** Orders out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
 
-  /**
-   * No fallback, which would be a guess about money: `quoteGuard` opens this page
-   * only with a quote (`client-architecture.md` §9). Once the quote is gone this
-   * throws, so the template and `placeOrder()` read the handoff instead.
-   */
-  readonly currency = computed(() => this.handoff.quote()!.currency);
-
   constructor() {
     this.form.valueChanges.subscribe(() => this.identity.onEdit());
 
