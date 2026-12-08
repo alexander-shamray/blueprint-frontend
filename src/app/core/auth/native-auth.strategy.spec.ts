@@ -590,10 +590,11 @@ describe('NativeAuthStrategy', () => {
     const signOut = strategy.signOut();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
-    // Long enough for the 75% renewal to come due. A renewal sent here would
-    // redeem the token being revoked and rotate it to one nothing revokes.
+    // Long enough for the 75% renewal to come due. The call is what is watched:
+    // the queue holds a renewal's request back with or without the timer.
+    const renewNow = vi.spyOn(strategy, 'renewNow');
     await vi.advanceTimersByTimeAsync(300_000);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(renewNow).not.toHaveBeenCalled();
 
     releaseRevoke({ ok: true, json: async () => ({}) });
     await signOut;
