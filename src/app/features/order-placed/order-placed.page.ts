@@ -120,8 +120,8 @@ export class OrderPlacedPage {
 
   /**
    * Signed out, or signed in as anyone but the page's buyer. A stream would answer
-   * them 404 for as long as the page stood, on their own budget. A page handed
-   * its id while signed out is foreign too, and waits for a buyer.
+   * another buyer 404 for as long as the page stood, on their own budget. A page
+   * handed its id while signed out is foreign too, and waits for a buyer.
    */
   readonly foreign = computed(() => {
     const owner = this.ownerState();
