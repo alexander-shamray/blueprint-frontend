@@ -190,7 +190,7 @@ export class CartPage {
    * generation no longer matches was superseded by a quantity or currency
    * change that invalidated it, or by a newer `getQuote()`, and is dropped
    * rather than applied — the same shape, deliberately,
-   * as `ProductsPage.generation` guards a `loadMore()` in flight against a
+   * as `PagedList.generation` guards a `loadMore()` in flight against a
    * `reload()` that started a fresh sequence underneath it. Without this, a
    * `getQuote()` in flight when the user taps `+` or switches currency lands
    * AFTER `invalidateQuote()` has nulled the now-stale quote, and silently
