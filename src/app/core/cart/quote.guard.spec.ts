@@ -54,13 +54,9 @@ describe('quoteGuard', () => {
     });
     expect(run()).toBe(true);
 
-    // The money one, at the level it lives: this is ProductsPage.addToCart(),
-    // which calls the store directly and touches nothing on the cart page.
-    // Invalidation used to hang off CartPage's own steppers and currency
-    // select, so after this line the guard still admitted /tabs/cart/checkout
-    // and the customer was shown a total priced for a basket they no longer
-    // had. (The platform reprices at order time, so they were not charged it
-    // — but the one job of a quote is to say what someone will pay.)
+    // The call `ProductsPage.addToCart()` makes, which touches nothing on the
+    // cart page. A guard that missed it would show the customer a total priced
+    // for a basket they do not have.
     store.add(product('p2'));
 
     const result = run();

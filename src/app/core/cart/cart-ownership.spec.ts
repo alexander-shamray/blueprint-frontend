@@ -211,7 +211,7 @@ describe('CartOwnership across tabs (#724)', () => {
     await otherTabStores(null);
     expect(stored()).toBeNull();
 
-    // A basket begun signed out now, so the next sign-in adopts it.
+    // Nobody owns a basket begun here, so the next sign-in adopts it.
     cart.add(product);
     signIn('s2');
     expect(cart.count()).toBe(1);

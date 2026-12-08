@@ -6,13 +6,9 @@ import { noSuchOrder, orderPathSegment } from './order-path';
 import { CancelOrderReason, CancelOrderRequest, PlaceOrderCommand } from './types';
 
 /**
- * Ordering.Api/Endpoints/OrderEndpoints.cs, through the gateway.
- *
- * There is no read here, and the omission is still the platform's rather than
- * this file's: Ordering exposes no endpoint that reads an order back, and
- * OrderingPermissions.cs says why there is no `orders:read` to require. The
- * buyer's order read is the BFF's projection (backend ADR-051), so it lives
- * on `OrdersApi`, beside this file rather than in it.
+ * Ordering.Api/Endpoints/OrderEndpoints.cs, through the gateway. Ordering exposes
+ * no read: the buyer's order read is the BFF's projection, on `OrdersApi`
+ * (`client-architecture.md` §7, backend ADR-051).
  */
 @Injectable({ providedIn: 'root' })
 export class OrderingApi {
@@ -25,12 +21,9 @@ export class OrderingApi {
   }
 
   /**
-   * Requires `orders:cancel`. Replies 204. The backend's ADR-087 accepts
-   * `customer_request` alone on this route: any other `CancelReasons` code,
-   * like an unknown one, is a 400 keyed `Reason`. The parameter is typed to
-   * match, while CANCEL_REASONS keeps the whole vocabulary for reading
-   * `cancelReason` off an order. The tracking detail
-   * (`OrderDetailPage.USER_REASON`) says why the customer's reason is that one.
+   * Requires `orders:cancel`. Replies 204. Any reason but `customer_request` is a
+   * 400 keyed `Reason` (backend ADR-087), so the parameter is typed to that one;
+   * `OrderDetailPage.USER_REASON` says why it is the customer's.
    */
   cancel(orderId: string, reason: CancelOrderReason): Observable<void> {
     const body: CancelOrderRequest = { reason };

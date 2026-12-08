@@ -2,27 +2,16 @@ import { Signal, signal } from '@angular/core';
 import { DisplayError } from '../errors/error-mapper';
 
 /**
- * The order id the placed page is given when the platform answered
- * `command.already_committed`: the order exists, but no id came back and there
- * is no id to read it back by (`GET /bff/v1/orders/{id}` needs one). It lives
- * here rather than on the checkout page because two features need it and a
- * feature never imports another feature (spec §3) — the ESLint rule and the
- * boundary test both enforce that.
+ * The order id the placed page is given after `command.already_committed`: the
+ * order exists and no id came back to read it by. It is in core because two
+ * features need it and a feature never imports another (spec §3).
  */
 export const ALREADY_COMMITTED = 'already-committed';
 
 /**
- * Spec §5.3's command-id lifecycle, as a state machine rather than as three
- * lines scattered through a page.
- *
- * The backend keys IdempotencyBehavior on subject, operation and commandId. A
- * retry with the same id is a replay; a concurrent second request with the
- * same id is refused with 409 `request.in_progress`; a retry of an id whose
- * result has expired is 409 `command.already_committed`; and a DIFFERENT
- * command under an id whose first command completed is 409 `command.id_reused`
- * (backend ADR-057), refused without running. So the id is minted
- * once per FORM, not once per click — and the difference between the two is
- * the difference between a replay and a second order.
+ * Spec §5.3's command-id lifecycle. The platform keys idempotency on the id, so
+ * one is minted per form and not per click, which is the difference between a
+ * replay and a second order (`client-architecture.md` §4; §5 for the 409s).
  */
 export class CommandIdentity {
   private readonly id = signal(crypto.randomUUID());
@@ -34,41 +23,29 @@ export class CommandIdentity {
   readonly current: Signal<string> = this.id.asReadonly();
 
   /**
-   * True once the platform has said this id already committed — either
-   * `command.already_committed`, or `command.id_reused`, which ADR-057 answers
-   * only when the id's first command succeeded. Do not resubmit it.
-   *
-   * This is a *record* of the fact, not an enforcement: `current()` returns a
-   * usable id regardless of this signal's value. A page holding a spent identity
-   * must check `isSpent()` and disable submit, rather than relying on this class
-   * to refuse the id. This design — a signal meant to be read by callers — is
-   * acceptable, but the guarantee lives entirely in the two pages that consume
-   * this class, each of which must enforce it.
+   * True once the platform has said this id committed, so it must not be sent
+   * again. It is a record and refuses nothing: `begin()` still hands the id out,
+   * and it is the page that has to stop the send.
    */
   readonly isSpent: Signal<boolean> = this.spent.asReadonly();
 
   /**
-   * A request is going out under the current id, which this returns. Every send
-   * goes through here, because the buttons stay live while one is out
-   * (client-architecture.md §4) and only this count can say that a validation
-   * refusal arrived with another attempt still unresolved. A send that read
-   * `current()` instead would get no error, so `command-sends.spec.ts` refuses it.
+   * Every send takes its id here, because a button stays live while one is out
+   * (`client-architecture.md` §4) and only this count says that a validation 400
+   * landed beside another attempt. `command-sends.spec.ts` refuses `current()`.
    */
   begin(): string {
     this.outstanding++;
-    // An edit from here on is not releasing the id the last failure freed: this
-    // request has claimed it, and minting now would leave it running under an
-    // id nothing holds any more.
+    // This request claims the id the last failure freed, so an edit must not
+    // mint: the request would be left running under an id nothing holds.
     this.failedValidationOnly = false;
     return this.id();
   }
 
   /**
-   * The reply to a request under `commandId` landed and the page will not read
-   * it, as `CheckoutPage.placeOrder()` drops one that lands after its buyer
-   * signed out. It may have said the request committed, so the id is held as it
-   * is after a 5xx. A reply under an id already replaced says nothing about the
-   * current one, whose count holds only its own requests.
+   * The reply under `commandId` landed and the page will not read it. It may have
+   * said the command committed, so the id is held as after a 5xx. One under an id
+   * since replaced is not in the count, which holds the current id's requests.
    */
   onDropped(commandId: string): void {
     if (commandId !== this.id()) return;
@@ -80,40 +57,30 @@ export class CommandIdentity {
   onFailure(error: DisplayError): void {
     this.settle();
 
-    // A validation failure never reached a handler — the request was refused
-    // before IdempotencyBehavior claimed anything — so the id is free to be
-    // released once the user changes the form. Every other failure may have
-    // committed, so the id is held — and held for good: validation runs first,
-    // so a 400 under an id an earlier attempt committed says nothing about
-    // that commit, and releasing the id on it would place a second order.
-    // Only mint() clears it (client-architecture.md §12, *A validation refusal
-    // does not prove the id never committed*). The same 400 says nothing either
-    // about an attempt still out, which may yet commit, so it holds the id as
-    // well (§12, *A validation refusal says nothing about a request still out*).
+    // Validation runs before the platform looks the id up, so a 400 proves only
+    // that its own attempt did not commit. An earlier failure of another kind, or
+    // an attempt still out, may have, and releasing the id would then place a
+    // second order. The record stays until mint() (`client-architecture.md` §12,
+    // the two entries that open *A validation refusal*).
     if (error.kind !== 'validation' || this.outstanding > 0) this.mayHaveCommitted = true;
     this.failedValidationOnly = error.kind === 'validation' && !this.mayHaveCommitted;
 
-    // A reused id is spent for the same reason: its first command completed,
-    // so under this id the form meets the same refusal for as long as the
-    // platform keeps the result, and under a fresh one an edited request
-    // becomes a second order. Whether a new form entry may start is the
-    // page's call, made by calling onSuccess(), as it is for the other code.
+    // A reused id is spent too: its first command completed, so under this id the
+    // form meets the same refusal for as long as the platform keeps the result,
+    // and under a fresh one an edited request becomes a second order. After
+    // either kind, whether a new entry may start is the page's call, made by
+    // calling onSuccess().
     if (error.kind === 'alreadyCommitted' || error.kind === 'idReused') this.spent.set(true);
   }
 
   /**
-   * An edit releases the id ONLY when every failure under it was a validation
-   * failure, with nothing else out when it landed and nothing sent since. After
-   * a network failure or a 5xx the submission may have committed, and
-   * resubmitting changed data under a fresh id is the duplicate the whole
-   * mechanism exists to prevent — a later validation 400 included.
+   * An edit releases the id only when every failure under it was a validation one,
+   * with nothing else out when it landed and nothing sent since. Otherwise the
+   * changed form under a fresh id may be a second order.
    */
   onEdit(): void {
-    // A spent id is permanent: the platform has told us this id committed, and
-    // resubmitting under a fresh id is the second order the whole mechanism
-    // exists to prevent. No edit — not even after a validation failure — may
-    // release it. Only onSuccess() may clear spent, because only a completed
-    // submission, or a different buyer signing in, starts a new form entry.
+    // No edit releases a spent id, since the platform has said it committed. Only
+    // a new form entry does, which the page starts with onSuccess().
     if (this.spent()) return;
 
     if (!this.failedValidationOnly) return;

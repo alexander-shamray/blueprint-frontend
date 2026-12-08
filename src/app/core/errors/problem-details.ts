@@ -1,28 +1,19 @@
 /**
  * RFC 9457, as the platform sends it. `title` and `detail` are the backend's
- * words and are rendered as sent (spec §6) — the client authors no error text
- * beyond the six generic banners.
- *
- * The three extension members are Common.Web's, not the RFC's:
- *   code           the stable identifier a client switches on. ResultExtensions.cs
- *                  puts Error.Code here; the four 409 handlers put their own.
- *                  RFC 9457 makes `detail` human-readable, so switching on prose
- *                  is what this member exists to prevent.
- *   correlationId  ProblemDetailsExtensions.cs:57. Read from the BODY and never
- *                  from the X-Correlation-Id header: that header is not
- *                  CORS-safelisted and the gateway does not expose it, so
- *                  script cannot see it cross-origin.
- *   traceId        ProblemDetailsExtensions.cs:60.
+ * words and are shown as sent (spec §6). `code`, `correlationId` and `traceId`
+ * are not the RFC's but `Common.Web`'s.
  */
 export interface ProblemDetails {
   readonly type?: string;
   readonly title?: string;
   readonly status?: number;
   readonly detail?: string;
+  /** The stable identifier to switch on, since `detail` is prose (`client-architecture.md` §5). */
   readonly code?: string;
+  /** Read from here and never from `X-Correlation-Id` (`client-architecture.md` §10). */
   readonly correlationId?: string;
   readonly traceId?: string;
-  /** ValidationProblemDetails only. Keyed by field, as ValidationExceptionHandler.cs:35 builds it. */
+  /** On a validation problem only, keyed by field (`ValidationExceptionHandler.cs`). */
   readonly errors?: Readonly<Record<string, readonly string[]>>;
 }
 

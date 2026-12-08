@@ -3,38 +3,16 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #314, `docs/client-architecture.md` §17: no user-facing sentence is written
- * as a bare string.
- *
- * `i18n-coverage.spec.ts` reads markers that exist, and the template lint rule
- * reads static text, so a sentence typed as a TypeScript literal or inside a
- * bound expression (`[label]="'New price'"`, `{{ ok ? 'Saved now' : '' }}`) is
- * outside both. This reads those two places and fails on a literal that looks
- * like prose. In TypeScript that is a capitalised word followed by another
- * word of any length; in a binding or a built string, two words side by side,
- * one of them two letters or more. A selector, a header name, a URL, a route
- * path and a storage key contain no space, and an OAuth scope or an ISO code
- * list has no capitalised word, so the shape is the allow-list for all of them
- * and nothing is listed by hand. A single word, and a sentence that starts in
- * lower case, are not caught, because an enum value and a label read the same;
- * that is a limit, kept in §17.
- *
- * What the shape cannot tell from a sentence is skipped by position instead:
- * an import specifier, a property name, a type, the value of a property named
- * `template` or `styles`, and the argument of `new Error(…)`, which §17 keeps
- * as a diagnostic. Only inline templates are read; a `templateUrl` file is not.
- * A tagged `$localize` template is a marked message and is not a
- * literal; a template under any other tag is (#552). A built string is read
- * whole, each substitution standing in as a word, so a sentence split by `${}`
- * is still one. `ALLOWED` is for what is left, and every entry says why.
- */
+// The lint rule reads static template text and `i18n-coverage.spec.ts` reads
+// markers, so a sentence typed in TypeScript or in a bound expression
+// (`[label]="'New price'"`) is outside both. This finds it by its shape, then
+// by its position, and last by `ALLOWED`. What it cannot catch, a single word
+// among them, is listed in client-architecture.md §17.
 const root = process.cwd();
 
 /**
- * A plain literal: a capitalised word, then another word of any length, either
- * holding an apostrophe or a hyphen ("Add a product", "Don't save", #543). An
- * ISO code list or a scope is not.
+ * A capitalised word, then another ("Don't save"). A selector, a URL or a key
+ * holds no space, and a scope or an ISO code list no such word.
  */
 const SENTENCE = /^[A-Z][a-z]*(?:['’-][a-z]+)*[ \t]+[A-Za-z]/;
 /** Inside a binding or a built string, two words side by side, one of two letters or more. */
@@ -117,13 +95,13 @@ const ALLOWED: readonly { file: string; text: string; why: string }[] = [
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    // Test support is dev-facing, as the template lint rule treats its fixtures.
+    // Test support holds fixtures, whose text no user reads.
     if (entry.isDirectory()) return entry.name === 'testing' ? [] : sources(path);
     return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [path] : [];
   });
 }
 
-/** The string literals an expression's source holds, ignoring the `${}` of nothing. */
+/** The quoted literals in an expression's source, without their quotes. */
 function quoted(expression: string): string[] {
   return [...expression.matchAll(/'([^'\\]*(?:\\.[^'\\]*)*)'|"([^"\\]*(?:\\.[^"\\]*)*)"/g)].map(
     (m) => m[1] ?? m[2] ?? '',
@@ -145,6 +123,10 @@ function isLocalize(node: ts.TaggedTemplateExpression): boolean {
   return ts.isIdentifier(node.tag) && node.tag.text === '$localize';
 }
 
+/**
+ * Where a literal is no message, whatever its shape. An `Error`'s text is one
+ * such place: it is a diagnostic, never shown (client-architecture.md §17).
+ */
 function isSkippedPosition(node: ts.Node): boolean {
   const parent = node.parent;
   if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) return true;
@@ -175,8 +157,8 @@ function untaggedProse(fileName: string, source: string): string[] {
       if (!isSkippedPosition(node) && SENTENCE.test(node.text)) found.push(node.text);
     } else if (ts.isTemplateExpression(node)) {
       const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-      // A substitution reads as a one-letter word, so `Only ${n} left` is one sentence
-      // (#552), while `${base}products/mine` stays one token.
+      // A substitution reads as a one-letter word, so `Only ${n} left` is one
+      // sentence, while `${base}products/mine` stays one token.
       if (!isSkippedPosition(node) && WORDS.test(parts.join('x'))) {
         found.push(parts.join('${}'));
       }

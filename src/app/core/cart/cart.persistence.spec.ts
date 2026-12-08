@@ -4,41 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CartLine } from './cart.store';
 import { CartPersistence } from './cart.persistence';
 
-/**
- * The real plugin, over jsdom's `localStorage`, cleared around every test.
- *
- * The first version of this spec mocked `@capacitor/preferences` with
- * `vi.mock` and an in-memory `Map`, which is what issue #5 suggested. It
- * passed on Windows and failed on Linux CI, and the failure was the bad kind:
- * `vi.mock` was silently not applied, so the adapter talked to real
- * `localStorage` while the assertions read the `Map`. Nothing errored. Five
- * tests reported the WRONG answer — a leftover cart from the previous test
- * read as this test's result — and two passed by coincidence, because a
- * round trip through one store looks the same as a round trip through
- * another. A spec whose mock might or might not be installed, depending on
- * the machine, is worse than no mock at all: it does not fail, it lies.
- *
- * The mock is not fixable from here either. `Preferences` is a Proxy from
- * Capacitor's `registerPlugin` with no own properties, so `vi.spyOn` cannot
- * take (`The property "get" is not defined on the object`), and whether
- * `vi.mock` intercepts a bare specifier depends on how `@angular/build`'s
- * bundler resolved it on that platform — which is not a contract this spec
- * can rest on.
- *
- * So nothing is mocked. That is not a concession: the adapter is real, the
- * plugin is real, and the store beneath them is jsdom's `localStorage`, which
- * Vitest gives each spec FILE fresh, so no other spec can see or pollute it.
- * Clearing before and after each test closes the only remaining gap — the one
- * `tabs.page.spec.ts` warns about, where a spec depends on the order the
- * suite ran in. The result covers more than the mocked version did: it proves
- * this adapter works against Capacitor Preferences, which is the one thing a
- * `Map` standing in for the plugin could never show.
- *
- * Seeding and reading back go through `Preferences` rather than through
- * `localStorage` directly, deliberately. The plugin prefixes its keys
- * (`CapacitorStorage.blueprint.cart`), and a test that hardcoded the prefix
- * would be pinning Capacitor's internals instead of this adapter's contract.
- */
+// The real plugin over jsdom's `localStorage`, not a mock: whether `vi.mock`
+// intercepts `@capacitor/preferences` depends on how the bundler resolved it on
+// the platform, and one that does not raises no error. `vi.spyOn` cannot take
+// on the plugin's Proxy. Seeding goes through `Preferences` too, so that no
+// case pins the prefix the plugin gives its keys.
 const STORED_KEY = 'blueprint.cart';
 
 const line = (productId: string, quantity = 1): CartLine => ({
@@ -75,12 +45,9 @@ describe('CartPersistence', () => {
   });
 
   it('reads a cart stored under blueprint.cart by an earlier version of the app', async () => {
-    // The key is a compatibility contract, not a constant: every customer who
-    // has ever used this app has a cart sitting at this string, and renaming
-    // it orphans all of them silently — an empty cart on next launch, no
-    // error anywhere. Seeding with the literal rather than importing the
-    // constant is the whole point; importing it would make the test agree
-    // with any rename it was asked to agree with.
+    // Renaming the key orphans every cart already on a device, with no error.
+    // It is seeded as a literal because a constant shared with the adapter
+    // would follow the rename, and this case would still pass.
     await Preferences.set({ key: STORED_KEY, value: JSON.stringify([line('p1')]) });
 
     await expect(persistence.read()).resolves.toEqual([line('p1')]);
@@ -108,17 +75,16 @@ describe('CartPersistence', () => {
   });
 
   it('treats a corrupt entry as an empty cart rather than throwing', async () => {
-    // The most consequential line in the file. `CartStore` hydrates from this
-    // in its constructor, so a throw here is not a lost cart — it is a root
-    // store that cannot be built, which is a blank app on launch.
+    // `CartStore.restore()` is an app initializer, so a throw here is not a
+    // lost cart but an app that does not start.
     await Preferences.set({ key: STORED_KEY, value: '{ not json' });
 
     await expect(persistence.read()).resolves.toEqual([]);
   });
 
   it('treats a storage that refuses the read as an empty cart rather than throwing', async () => {
-    // On the web Preferences is localStorage, so a storage that refuses is
-    // how it fails: blocked site storage throws on access (#660).
+    // On the web Preferences is localStorage, and blocked site storage throws
+    // on access.
     await persistence.write([line('p1')]);
     const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('unavailable');
@@ -132,28 +98,23 @@ describe('CartPersistence', () => {
   });
 
   it('treats stored JSON that is not an array as an empty cart', async () => {
-    // `{"productId":"p1"}` parses perfectly well and is not a cart. Without
-    // the `Array.isArray` guard it reaches `CartStore` as an object, and the
-    // failure surfaces later and somewhere else.
+    // It parses, so the corrupt entry above does not cover it.
     await Preferences.set({ key: STORED_KEY, value: JSON.stringify({ productId: 'p1' }) });
 
     await expect(persistence.read()).resolves.toEqual([]);
   });
 
   it('treats a stored JSON null as an empty cart', async () => {
-    // `JSON.parse('null')` returns null, which is neither falsy at the string
-    // level — so the `!value` early return does not catch it — nor an array.
-    // It is the one input that reaches the `Array.isArray` guard as the only
-    // thing standing between storage and `CartStore`.
+    // The stored string is not empty, so the `!value` early return that answers
+    // a missing entry does not catch it.
     await Preferences.set({ key: STORED_KEY, value: 'null' });
 
     await expect(persistence.read()).resolves.toEqual([]);
   });
 
-  // Issue #9: `Array.isArray` answers the shape question one level deep, and
-  // every case below passed it — reaching `CartStore` as lines whose fields
-  // are `undefined`, rendering `NaN` and sending an `undefined` productId to
-  // the quote. Each is one element that is not a `CartLine`.
+  // Every case is an array, so only the check on each element keeps it out of
+  // `CartStore`, where a field missing from a line renders as `NaN` or sends an
+  // `undefined` productId to the quote.
   it.each<[string, unknown]>([
     ['a number', 1],
     ['null', null],
@@ -173,8 +134,7 @@ describe('CartPersistence', () => {
 
   it('treats the whole cart as empty when one line of several is malformed', async () => {
     // Not a filter. A cart missing one line the customer put in it is a
-    // different cart shown as theirs; an empty one is visibly a lost cart,
-    // which is the posture the corrupt-entry case already takes.
+    // different cart shown as theirs, where an empty one is visibly lost.
     await Preferences.set({
       key: STORED_KEY,
       value: JSON.stringify([line('p1'), { productId: 'p2' }]),
@@ -187,18 +147,15 @@ describe('CartPersistence', () => {
     ['a fractional quantity', { ...line('p1'), quantity: 1.5 }],
     ['an empty productId and currency', { ...line(''), currency: '' }],
   ])('reads back a line with %s exactly as it was written', async (_, stored) => {
-    // The validator must be no stricter than what `CartStore` lets through to
-    // `write()`. `setQuantity` removes only at nought or below and nothing
-    // refuses an empty string, so these are writable today — and a reader
-    // that rejected them would empty a cart the store had just persisted.
+    // `CartStore` can write both: `setQuantity` removes only at nought or below,
+    // and nothing refuses an empty string. A reader that rejected either would
+    // empty a cart the store had just persisted.
     await persistence.write([stored]);
 
     await expect(persistence.read()).resolves.toEqual([stored]);
   });
 
   it('keeps only the CartLine fields of a stored line', async () => {
-    // A stored line with an extra field is still a readable cart, but the
-    // extra field must not ride into the store under the CartLine type.
     await Preferences.set({
       key: STORED_KEY,
       value: JSON.stringify([{ ...line('p1'), stray: true }]),

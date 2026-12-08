@@ -1,9 +1,7 @@
 /**
- * The client's whole configuration surface. Two clients and one authority,
- * because the realm has two clients and one authority
- * (deploy/compose/keycloak/realm-export.json): `web-app` for the browser,
- * `mobile-app` for Android and iOS. Which one is used is decided once, by the
- * factory in core/auth/auth.providers.ts, and nowhere else (spec §4).
+ * The client's whole configuration surface. The realm has a client for the
+ * browser and one for Android and iOS, and only the factory in
+ * `core/auth/auth.providers.ts` chooses between them (spec §4).
  */
 export interface Environment {
   readonly production: boolean;

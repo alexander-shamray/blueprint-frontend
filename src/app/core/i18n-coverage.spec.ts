@@ -3,24 +3,10 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #103, `docs/client-architecture.md` §17: every user-facing message is marked,
- * has an explicit id, and is in the extracted file.
- *
- * The template lint rule is the gate for a text node or an attribute with no
- * marker at all, and it cannot see a string built in TypeScript. This test is
- * the other half, and its subject is what the extraction should hold rather
- * than what a run found: it reads every marker in the source, requires each to
- * carry an explicit `@@id` (a generated id changes when the wording does, and
- * a translator's work goes with it), and holds the set of ids in the source
- * equal to the set in `src/locale/messages.xlf`. A message added without
- * running `npx ng extract-i18n`, or removed without it, is a red build.
- *
- * A marker is read wherever a template is: an inline `template` property and a
- * `templateUrl` file. A bare `i18n` or `i18n-<attribute>` with no value is a
- * marker with an empty id (#543), so it fails the id test rather than passing
- * every test unseen.
- */
+// The template lint rule asks for a marker and not for its id, and sees no
+// `$localize` (client-architecture.md §17). An id has to be explicit, because a
+// generated one changes with the wording and the translation is lost with it.
+// When the ids here and in `messages.xlf` differ, run `npx ng extract-i18n`.
 const root = process.cwd();
 
 function sources(dir: string): string[] {
@@ -47,8 +33,8 @@ function inlineTemplates(fileName: string, source: string): string[] {
 }
 
 /**
- * `i18n="@@id"` and `i18n-attr="@@id"` in a template, whatever the element; a
- * marker written bare, with no value, is read as the empty id.
+ * The value of each `i18n` and `i18n-<attribute>` marker in a template. A bare
+ * one is the empty id, so it fails the id test rather than passing unseen.
  */
 function templateMarkers(template: string): string[] {
   return [...template.matchAll(/(?<=\s)i18n(?:-[\w-]+)?(?:="([^"]*)")?(?=[\s>/])/g)].map(

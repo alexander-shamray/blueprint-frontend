@@ -4,32 +4,11 @@ import { dirname, join, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-/**
- * Spec §3: "A feature never imports another feature", and core knows nothing
- * about screens. The ESLint rule is the enforcement; this test is the proof
- * that the rule is wired to something, because a misconfigured
- * no-restricted-imports passes silently and a rule nobody checks is a comment.
- *
- * ESLint's `no-restricted-imports` matches on the raw specifier text alone —
- * it has no filesystem context, so it cannot resolve `../cart` and ask
- * "where does this actually land?". This test can, and that is precisely the
- * case a static import-pattern glob cannot cover: a *bare* relative escape
- * (`../cart`, with no trailing path segment) resolves outside the importing
- * file's own feature directory but matches no glob shape. Flagging every
- * relative import that resolves outside the owner feature — regardless of
- * where it lands — closes that hole without producing false positives on
- * legitimate same-feature relative imports (`./sub/thing`, `../sibling-file`),
- * because resolution is checked against the real directory tree, not a
- * pattern.
- *
- * The specifiers come from the TypeScript parser rather than a pattern over
- * the text (#551), so every way a module is named counts: `import … from`, a
- * side-effect `import '…'`, `export … from`, `import x = require('…')`, an
- * `import('…')` call and an `import('…')` type. Both halves read them the same
- * way: core may reach no feature by the alias or by a relative path, and the
- * ESLint rule sees no `import()` call at all. A specifier in a comment or a
- * string is not an import, so the fixtures below can spell one out.
- */
+// Spec §3's boundaries, resolved on disk; where ESLint's rule disagrees, this
+// is right. That rule matches text. Inside one feature it over-fires, on its own
+// alias (`@features/products/x` in `products/`) and on `../sub/x`. It misses a
+// bare `../cart`, every `import()` call, and core reaching a feature by a
+// relative path.
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
@@ -37,7 +16,10 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Every module specifier a file names as a string literal, in source order. */
+/**
+ * Every module a file names as a string literal, in source order. Parsed, not
+ * matched: a specifier in a comment or a string, as in the fixtures, is none.
+ */
 function importSpecifiers(fileName: string, source: string): string[] {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
@@ -72,11 +54,8 @@ function isInside(path: string, dir: string): boolean {
 }
 
 /**
- * Finds every import in `featuresRoot` that reaches outside the importing
- * file's own top-level feature directory — either through the `@features/*`
- * alias (naming a different feature) or through a relative specifier
- * (`./`, `../`, ...) that resolves outside the owner directory once the
- * importing file's location is taken into account.
+ * Every import that leaves its file's own feature: by the alias of another, or
+ * by a relative path that resolves outside it, wherever that lands.
  */
 function findFeatureBoundaryOffenders(featuresRoot: string): string[] {
   const offenders: string[] = [];
@@ -103,7 +82,7 @@ function findFeatureBoundaryOffenders(featuresRoot: string): string[] {
   return offenders;
 }
 
-/** Finds every import in `coreRoot` that names a feature by the alias or lands under `featuresRoot`. */
+/** Every import in core that names a feature by the alias, or by a path into one. */
 function findCoreBoundaryOffenders(coreRoot: string, featuresRoot: string): string[] {
   const offenders: string[] = [];
 

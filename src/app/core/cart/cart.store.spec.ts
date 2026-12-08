@@ -35,10 +35,7 @@ describe('CartStore', () => {
   });
 
   describe('version', () => {
-    // The counter CheckoutHandoff and CartPage compare a quote against. It is
-    // the store's job precisely because the screens that mutate the basket —
-    // the cart page's steppers, the products page's Add button — are not the
-    // screen that holds the quote.
+    // The counter `CheckoutHandoff` and `CartPage` compare a quote against.
     it('moves on every mutation that changes the basket', () => {
       const versions = [store.version()];
 
@@ -55,16 +52,14 @@ describe('CartStore', () => {
       store.clear();
       versions.push(store.version());
 
-      // Strictly increasing: every entry greater than the one before it. The
-      // assertion is "it moved", not "it moved by one" — callers compare, they
-      // do not count.
+      // That it moved, and not by how much: callers compare versions, they do
+      // not count them.
       expect(versions.every((v, i) => i === 0 || v > versions[i - 1])).toBe(true);
     });
 
     it('moves when a restore replaces the basket wholesale', async () => {
-      // Load-bearing when another tab's write brings the restore, since it
-      // drops a quote standing in this tab: the version means "the lines
-      // changed", and a restore changes them.
+      // When another tab's write brings the restore, this is what drops a quote
+      // standing in this tab.
       const before = store.version();
 
       await store.restore();
@@ -76,9 +71,7 @@ describe('CartStore', () => {
       store.add(product('p1'));
       const before = store.version();
 
-      // A quantity for a product the cart no longer holds — plausible from a
-      // UI holding a stale reference. Nothing changed, so no quote priced for
-      // this basket has gone stale.
+      // A product the cart does not hold, as a UI with a stale reference asks.
       store.setQuantity('p2', 3);
 
       expect(store.version()).toBe(before);
@@ -137,10 +130,8 @@ describe('CartStore', () => {
   });
 
   it('setQuantity for a productId not in the cart is a no-op and does not persist', () => {
-    // .map() allocates a new array even when nothing matches, so without an
-    // early return this no-op call would still trigger the persistence
-    // effect and write unchanged content — wasteful, not data-lossy, but
-    // pointless work on every call from a stale UI reference.
+    // `map` allocates a new array even when nothing matches, so without an
+    // early return this call would write unchanged lines.
     store.add(product('p1'));
     TestBed.tick();
     write.mockClear();
@@ -156,15 +147,9 @@ describe('CartStore', () => {
 
   it('persists on every change', () => {
     store.add(product('p1'));
-    // Under zoneless change detection an effect() is scheduled, not run
-    // synchronously on signal write — `await Promise.resolve()` alone does
-    // not reliably flush it (it happens to pass on some runs only because the
-    // scheduler's microtask beats the assertion by luck, which is exactly the
-    // kind of flake this test must not have). TestBed.tick() synchronously
-    // runs the pending effect, so the assertion follows a real flush rather
-    // than a timing coincidence. There's no ComponentFixture here (CartStore
-    // is injected directly, not rendered), so `fixture.whenStable()` is not
-    // an option — TestBed.tick() is the fixture-free equivalent.
+    // The effect is scheduled, not run on the signal write, and a bare
+    // `await Promise.resolve()` flushes it only by luck. `TestBed.tick()` runs
+    // it synchronously, and there is no fixture here to wait on.
     TestBed.tick();
 
     expect(write).toHaveBeenCalledWith([
@@ -226,11 +211,8 @@ describe('CartStore', () => {
   });
 
   it('a genuine change made after restore but before the effect flushes still persists', async () => {
-    // This is the case the reference-identity guard exists for: restore()
-    // sets `pendingRestore` to the array it just read, but a real mutation
-    // made before that array is ever observed by the (deferred) effect must
-    // still be written — the guard must suppress only the restore's own
-    // echo, not everything that happens to be pending when it flushes.
+    // The guard may suppress only the restore's own echo. A flag saying that a
+    // restore is pending would swallow this change with it.
     const stored = [{ productId: 'p9', name: 'Restored', amount: 3, currency: 'GBP', quantity: 4 }];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -242,8 +224,8 @@ describe('CartStore', () => {
 
     const restored = TestBed.inject(CartStore);
     await restored.restore();
-    // Deliberately no TestBed.tick() here: the restore's own write-back must
-    // still be pending (unflushed) when the genuine mutation below happens.
+    // No `TestBed.tick()` here: the effect the restore scheduled must still be
+    // pending when the change below is made.
     restored.setQuantity('p9', 7);
     TestBed.tick();
 
@@ -289,40 +271,19 @@ describe('CartStore', () => {
   });
 
   it('a bare flush with no restore() and no mutation must not persist', () => {
-    // This is the race from the bug report: the persistence effect is
-    // scheduled once at construction, with the signal still holding the
-    // value it was born with. If that first flush writes anything at all,
-    // it overwrites whatever a slow restore() has not yet had the chance to
-    // read back — the on-screen cart is fine, storage is gone. Nothing has
-    // happened here — no restore(), no add/setQuantity/remove/clear — so a
-    // flush of this state must be silent.
-    //
-    // TestBed.tick(), not `await Promise.resolve()`: under zoneless change
-    // detection the effect is scheduled through
-    // scheduleCallbackWithRafRace, not run synchronously on signal write,
-    // and a bare microtask does not reliably land after that scheduling —
-    // it would make this assertion pass or fail on timing luck rather than
-    // on the guard actually working. TestBed.tick() flushes synchronously.
+    // The effect is scheduled at construction, so its first flush can land
+    // while a slow `restore()` is still reading. Anything it writes then
+    // replaces the stored cart, while the one on screen comes out right.
     TestBed.tick();
 
     expect(write).not.toHaveBeenCalled();
   });
 
   it('a cart the user emptied via clear() still persists, even though it is value-identical to the state the store was born with', () => {
-    // Force the born-with flush to actually happen first, exactly as in the
-    // race test above, WITHOUT clearing the spy afterwards — the point is to
-    // count everything the effect ever wrote across both flushes. `[]` from
-    // being born with no cart yet read, and `[]` from the user emptying a
-    // cart via clear(), are equal in value and different only in identity.
-    // A guard written against value ("is this array empty?" or, worse, a
-    // `hydrated` boolean toggled by the born-with flush) would conflate the
-    // two and could suppress the clear() write as well — silently, so a
-    // deliberately emptied cart would come back full on the next reload.
-    // Pre-fix, this fails for the opposite reason: nothing suppresses the
-    // born-with flush, so it counts as a first (wrong) write and the total
-    // is 2, not 1. Only an identity check against the exact born-with
-    // object gets both halves right at once: the born-with flush silent,
-    // the clear() flush loud.
+    // The first flush is forced and the spy not cleared after it, so both
+    // writes are counted: with no guard there are two. A guard on emptiness
+    // would silence the second as well, and an emptied cart would come back
+    // full on the next reload.
     TestBed.tick();
 
     store.add(product('p1'));

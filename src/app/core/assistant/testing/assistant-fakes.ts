@@ -55,8 +55,8 @@ export class FakeHost {
   readonly fetch = (input: string, init?: RequestInit): Promise<Response> => {
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-    // Only a request that carries a deadline or a cancel has a signal, so a
-    // spec that compares a whole request is unchanged.
+    // The key is left out where there is no signal, so a spec can compare a
+    // whole request without naming it.
     this.requests.push({
       method,
       url: input,

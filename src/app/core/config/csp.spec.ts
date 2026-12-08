@@ -3,21 +3,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #691, `docs/client-architecture.md` §16: the web shell's Content-Security-Policy
- * admits script from this origin and two inline scripts by hash. A hash that no
- * longer matches its script blocks it with no error any other gate would see:
- * the appearance script's dark sheet flashes light, and the build's critical-CSS
- * script never switches the stylesheet on, so the production app is unstyled.
- */
+// The shell's policy admits two inline scripts by hash (client-architecture.md
+// §16), and a hash that does not match its script blocks it. Without the
+// appearance script a dark page flashes light; without the build's critical-CSS
+// script the stylesheet is never switched on and the production app is unstyled.
 const html = readFileSync(join(process.cwd(), 'src', 'index.html'), 'utf8');
 const live = html.replace(/<!--[\s\S]*?-->/g, '');
 
 /**
- * The script `@angular/build`'s critical-CSS inlining (Beasties) writes into the
- * production `index.html`, copied by hand from a build. The `web` job compares
- * the policy with the built shell (`tools/release-check`, #703), so an
- * `@angular/build` that writes another script fails there; recopy it then.
+ * What `@angular/build`'s critical-CSS inlining writes into the production
+ * `index.html`, copied by hand. A version that writes another script fails
+ * `tools/release-check` in the `web` job; recopy it then.
  */
 const CRITICAL_CSS_SCRIPT =
   "document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})";

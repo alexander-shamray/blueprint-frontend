@@ -30,7 +30,7 @@ describe('CommandIdentity', () => {
   });
 
   it('keeps the id when an identical request is still in flight', () => {
-    // request.in_progress means the FIRST attempt is still running. A new id
+    // request.in_progress means the first attempt is still running. A new id
     // would turn the retry into a second order.
     const identity = new CommandIdentity();
     const first = identity.current();
@@ -61,8 +61,7 @@ describe('CommandIdentity', () => {
   });
 
   it('does not mint a new id on an edit that follows no failure', () => {
-    // Typing in a form that has never been submitted must not churn the id:
-    // the id identifies the SUBMISSION, and there has not been one.
+    // The id identifies a submission, and there has not been one to release.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -72,9 +71,8 @@ describe('CommandIdentity', () => {
   });
 
   it('does not mint a new id on an edit after a non-validation failure', () => {
-    // The submission may have committed. Editing and resubmitting under a new
-    // id is exactly the duplicate order IdempotencyBehavior exists to prevent,
-    // so an edit here does NOT release the id.
+    // The submission may have committed, so the edited form under a new id may
+    // be a second order.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -95,9 +93,8 @@ describe('CommandIdentity', () => {
   });
 
   it('spends the id after a reused-id answer, and an edit does not release it', () => {
-    // command.id_reused (ADR-057): this id's first command completed. The id
-    // replays nothing this form now holds, and a fresh one would place the
-    // edited request as a second order, so no edit may mint one.
+    // command.id_reused (backend ADR-057): this id's first command completed, so
+    // a fresh id would place the edited request as a second order.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -116,8 +113,6 @@ describe('CommandIdentity', () => {
   });
 
   it('does not mint a new id on edit after success', () => {
-    // After a successful submission, the id is fresh. An edit from valueChanges
-    // is a no-op: the id identifies the submission, not the form state.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -130,10 +125,8 @@ describe('CommandIdentity', () => {
   });
 
   it('does not un-spend an id on edit after already-committed, even if validation failed', () => {
-    // alreadyCommitted marks this id as spent and permanently exhausted, and as
-    // one that may have committed, so a later validation failure does not make
-    // it releasable. Either record alone holds it: the platform has told us this
-    // id committed, and resubmitting under a fresh id would be a second order.
+    // alreadyCommitted marks the id as spent and as one that may have committed,
+    // and either record alone holds it through a later validation failure.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -148,8 +141,6 @@ describe('CommandIdentity', () => {
   });
 
   it('does not mint on edit after alreadyCommitted with no intervening failure', () => {
-    // A spent id is not released by mere editing. The page must check isSpent()
-    // and disable submit; this class does not refuse the id.
     const identity = new CommandIdentity();
     const first = identity.current();
 
@@ -169,8 +160,6 @@ describe('CommandIdentity', () => {
     expect(identity.isSpent()).toBe(true);
 
     identity.onSuccess();
-    // Success mints a new id and clears spent, because the successful submission
-    // has completed and a new form entry begins.
     expect(identity.current()).not.toBe(first);
     expect(identity.isSpent()).toBe(false);
   });

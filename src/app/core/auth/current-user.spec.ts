@@ -28,9 +28,7 @@ describe('decodeUser', () => {
   });
 
   it('treats a single-valued permission claim as one permission', () => {
-    // Keycloak collapses a multivalued claim to a scalar when there is one
-    // value, so the browser user holding exactly one permission would
-    // otherwise decode as a string being spread into characters.
+    // Keycloak collapses a multivalued claim to a bare string for one value.
     expect(decodeUser(token({ preferred_username: 'x', sub: 's', permission: 'orders:write', exp: 1 }))
       ?.permissions).toEqual(['orders:write']);
   });

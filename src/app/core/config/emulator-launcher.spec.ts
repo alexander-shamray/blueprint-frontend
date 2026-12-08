@@ -2,15 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * `emulator:android:run:windows` launches the app with `adb shell am start -n
- * <id>/.MainActivity`, and that id is `appId` in `capacitor.config.ts` — the
- * owner — restated as a literal in `package.json`. A changed `appId` would
- * leave the script starting nothing until someone ran it on Windows, so this
- * reads both as text and holds them equal (#222). Text rather than an import:
- * the config file pulls in the Capacitor CLI's types, which a unit test has no
- * reason to load.
- */
+// `emulator:android:run:windows` in `package.json` repeats the `appId` that
+// `capacitor.config.ts` owns. Were only the owner changed, the script would
+// start nothing, and nobody would know until it was next run on Windows.
 function read(file: string): string {
   return readFileSync(join(process.cwd(), file), 'utf8');
 }

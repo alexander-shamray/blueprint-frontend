@@ -9,10 +9,9 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * #373: `public/silent-refresh.html` is the page `WebAuthStrategy.renew()`'s hidden iframe
- * lands on, and what it posts to its parent is the only way the renewed code reaches the
- * library. The subject is the page's own script, read from the file and run against the URL
- * the identity provider redirects to, so an edit to the page is what these cases see.
+ * The hidden iframe of `WebAuthStrategy.renew()` lands on this page, and only what
+ * it posts carries the renewed code to the library (client-architecture.md §2).
+ * The cases run the script read from the file, so they see an edit to the page.
  */
 const page = readFileSync(join(process.cwd(), 'public/silent-refresh.html'), 'utf8');
 const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
@@ -82,9 +81,8 @@ describe('silent-refresh.html posts the authorization response to its parent (#3
         requireHttps: false,
         disablePKCE: false,
       });
-      // What the authorize request would have stored: the nonce `state` carries back, which the
-      // library's own check compares, and the PKCE verifier the exchange must send, as
-      // `WebAuthStrategy` keeps PKCE on.
+      // What the authorize request would have stored: the nonce the library
+      // compares with `state`, and the PKCE verifier the exchange must send.
       const storage = new MemoryStorage();
       storage.setItem('nonce', 'n1');
       storage.setItem('PKCE_verifier', 'v1');
@@ -117,10 +115,9 @@ describe('silent-refresh.html posts the authorization response to its parent (#3
       ['the query without its leading #', 'state=n1&code=c1'],
     ])('exchanges nothing for %s, which is the #373 time-out', async (_, message) => {
       deliver(message);
-      // A well-formed response delivered after it runs the same listener and the
-      // same exchange, so once its POST is out, any POST the first message
-      // caused is out too, however late the exchange runs: no fixed wait to
-      // outlast.
+      // A well-formed response sent second runs the same listener and exchange,
+      // so once its POST is out, any POST the first message caused is out too.
+      // A fixed wait could end before a late exchange.
       deliver(postedOn(`${REDIRECT}?state=n1&code=after`).message);
 
       const after = await vi.waitFor(() =>
