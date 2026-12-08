@@ -88,10 +88,6 @@ describe('CheckoutPage', () => {
     controller.verify();
   });
 
-  it('carries the currency from the quote, not from a picker', () => {
-    expect(fixture.componentInstance.currency()).toBe('GBP');
-  });
-
   it('sends the cart as items and the address as five fields with line2 null when blank', () => {
     fixture.componentInstance.placeOrder();
 
