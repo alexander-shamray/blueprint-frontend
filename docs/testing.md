@@ -165,6 +165,22 @@ Its own suite runs in the workflow that enforces it (`python -m unittest` in
 `test_git_pr_trailer_helpers.py` in the harness suite. Reverting a pull request
 is `bash .claude/scripts/git-revert-pr.sh <n>` from a working branch.
 
+**The comment gate needs a base or a path.** `--base` judges the lines the
+branch adds as its commits hold them, so run it after the commit; `--tree`
+judges every line of the tracked files under the paths it is given, as the
+working tree holds them, which is how a sweep checks a directory:
+
+```bash
+git fetch origin main
+py -3.12 .github/comment-gate/comment_gate.py --base origin/main
+py -3.12 .github/comment-gate/comment_gate.py --tree <path>
+py -3.12 -m unittest discover -s .github/comment-gate
+```
+
+A local run is handed no title and no labels, so it can refuse a `docs` or a
+sweep pull request for its comment-to-code ratio where CI does not. What the
+gate reads and refuses is [its README](../.github/comment-gate/README.md)'s.
+
 **The issue-form gate needs the repository's labels**, which a `gh` session
 reads and pipes in:
 
