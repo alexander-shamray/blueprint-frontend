@@ -38,8 +38,8 @@ import '@ionic/core';
 // stays empty under a passing test. `isolate` prevents it.
 if (customElements.get('ion-app')) {
   throw new Error(
-    'spec files share a window: "isolate" is off in angular.json, or --debug turned it off, ' +
-      'which runs one file at a time with --include',
+    'spec files share a window: "isolate" is off in angular.json, or --debug turned it off; ' +
+      'debug one file at a time, with --include',
   );
 }
 
