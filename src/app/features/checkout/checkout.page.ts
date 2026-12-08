@@ -594,7 +594,12 @@ export class CheckoutPage {
       error: this.errorState,
       still: this.sends.entry(),
       send: () => this.placeOrder(),
-      unsent: () => (this.sends.awaited() ? null : notSentError()),
+      unsent: () => {
+        if (this.sends.awaited()) return null;
+        // Without a quote the button is dead, so the line does not say to press it.
+        const unsent = notSentError();
+        return this.handoff.quote() === null ? { ...unsent, detail: null } : unsent;
+      },
     });
   }
 

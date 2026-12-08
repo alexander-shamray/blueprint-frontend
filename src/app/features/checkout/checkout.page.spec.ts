@@ -783,7 +783,11 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     controller.expectNone(url);
-    expect(fixture.componentInstance.error()).toMatchObject({ title: 'That was not sent.' });
+    // Place order is disabled without a quote, so the line must not say to press it.
+    expect(fixture.componentInstance.error()).toMatchObject({
+      title: 'That was not sent.',
+      detail: null,
+    });
 
     // Nothing was sent, so the one replay is still owed under the next quote.
     TestBed.inject(CheckoutHandoff).set({
