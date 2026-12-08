@@ -222,7 +222,9 @@ export class AssistantConversation {
    * before the latest bump writes nothing back.
    */
   private sends = 0;
-  /** Bumped by each read `lost()` begins, so only the latest one answers. */
+  /** Bumped by each abandon: the host no longer admits who a conversation was opened for. */
+  private abandons = 0;
+  /** Bumped by each read `resume()` or `lost()` begins, so only the latest one answers. */
   private reads = 0;
 
   constructor(
@@ -244,18 +246,27 @@ export class AssistantConversation {
     // An abandon, start-over or send since this began owns the conversation:
     // a read in flight at sign-out must not restore the customer's before it.
     const sent = this.sends;
+    const read = ++this.reads;
+    const latest = () => this.sends === sent && this.reads === read;
     // Only a 404 (read() answers null) says the host forgot it; a read that
     // throws (a 401 being renewed, a 5xx, no network) says nothing of the
-    // kind, so the stored id stays for the next reload to try again.
+    // kind, so the stored id stays for the next showing or reload to try again.
     let view: ConversationView | null;
     try {
       view = await this.client.read(id);
-    } catch {
+    } catch (e) {
+      if (!latest()) return;
+      this.update({
+        ...this.state,
+        problem: { code: 'unreachable', detail: e instanceof Error ? e.message : String(e) },
+      });
       return;
     }
-    if (this.sends !== sent) return;
+    if (!latest()) return;
     if (!view) {
       this.ids.set(null);
+      // What an earlier try that failed said no longer holds: the host answered.
+      if (this.state.problem) this.update({ ...this.state, problem: null });
       return;
     }
     this.update({
@@ -273,13 +284,11 @@ export class AssistantConversation {
 
   setVisible(visible: boolean): void {
     this.visible = visible;
-    // Reopened after the host could not be reached: read again, which clears
-    // the problem on an answer, ends the conversation on a 404 and keeps the
-    // problem on another failure, rather than follow a stream that may stay
-    // silent and leave the alert standing. A stream still open after a failed
-    // cancel is no exception: the read replaces it.
+    // Reopened after a read failed: read again, rather than follow a stream
+    // that may stay silent and leave the alert standing. With no id here the
+    // failed read was a reload's, and `lost()` would drop the stored id unread.
     if (visible && this.state.problem?.code === 'unreachable') {
-      void this.lost();
+      void (this.state.id === null ? this.resume() : this.lost());
       return;
     }
     this.settleStream();
@@ -338,6 +347,8 @@ export class AssistantConversation {
     const id = this.state.id;
     if (!id || !this.state.running) return;
     const sent = this.sends;
+    // Dropped first, so the same failure again is a change the client shows.
+    this.dropStopProblem();
     try {
       await this.client.cancel(id);
     } catch (e) {
@@ -345,11 +356,9 @@ export class AssistantConversation {
       // waited has nothing left to stop.
       if (sent !== this.sends || !this.state.running) return;
       // Still running: the host never took the cancel, so Stop stays.
-      // A host that answered was reached, so its refusal is worded apart.
-      const code = e instanceof AssistantProblem ? 'stop-failed' : 'unreachable';
       this.update({
         ...this.state,
-        problem: { code, detail: e instanceof Error ? e.message : String(e) },
+        problem: { code: 'stop-failed', detail: e instanceof Error ? e.message : String(e) },
       });
       return;
     }
@@ -358,8 +367,7 @@ export class AssistantConversation {
 
   /** Clears what a Stop that failed said, once it no longer holds. */
   private dropStopProblem(): void {
-    const code = this.state.problem?.code;
-    if (code === 'unreachable' || code === 'stop-failed') {
+    if (this.state.problem?.code === 'stop-failed') {
       this.update({ ...this.state, problem: null });
     }
   }
@@ -384,14 +392,20 @@ export class AssistantConversation {
     this.ids.set(null);
     this.answered.clear();
     this.sends++;
+    this.abandons++;
     this.visible = false;
     this.update(EMPTY_CONVERSATION);
   }
 
   /** The new conversation's id, or null when the send that asked for it is no longer current. */
   private async openNew(sent: number): Promise<string | null> {
+    const abandoned = this.abandons;
     const id = await this.client.open(this.opening());
-    if (this.sends !== sent) return null;
+    if (this.sends !== sent) {
+      // Nobody else holds this id, so left alone it would stay on the host.
+      if (this.abandons === abandoned) await this.client.forget(id).catch(() => undefined);
+      return null;
+    }
     this.ids.set(id);
     this.update({ ...this.state, id, lastEventId: 0 });
     return id;
