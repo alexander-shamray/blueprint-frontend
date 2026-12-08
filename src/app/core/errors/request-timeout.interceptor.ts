@@ -2,9 +2,10 @@ import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular
 import { throwError, timeout } from 'rxjs';
 
 /**
- * How long a request may go unheard of (`client-architecture.md` §20). Longer
- * than the gateway's own deadline (backend `GatewayLimits.RequestTimeout`), so
- * a gateway that can be reached answers its 504 first, with a correlation id.
+ * How long a request may go with nothing heard of it: from the start, and then
+ * since its last `HttpEvent` (`docs/client-architecture.md` §20). Longer than
+ * the gateway's own deadline (backend `GatewayLimits.RequestTimeout`), so where
+ * the gateway can be reached its 504, with its correlation id, arrives first.
  */
 export const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -12,15 +13,22 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const REQUEST_TIMEOUT = new HttpContextToken<number>(() => REQUEST_TIMEOUT_MS);
 
 /**
- * Ends a request nobody answered, which would hold every guard released only in
- * `next` or `error`. It fails as `HttpClient` fails one that reached nobody,
- * with status 0, so no caller meets a second shape (`client-architecture.md` §20).
+ * Ends a request nobody answered. Without it an XHR or a `fetch` waits until
+ * the operating system gives up on the connection, and a guard released only in
+ * `next` or `error` stays held with nothing shown (#697).
+ *
+ * `each` is an idle bound: a request that reports no progress emits nothing
+ * between `Sent` and its response, so for it the bound is a total one, and a
+ * stream is cut only when it falls silent.
+ *
+ * It fails as `HttpClient` fails a request that reached nobody, an
+ * `HttpErrorResponse` of status 0, so `mapError`, the streams' reconnection and
+ * the other interceptors need no second shape. That holds for the interceptors
+ * listed before this one, which is why it is listed last (`app.config.ts`).
  */
 export const requestTimeoutInterceptor: HttpInterceptorFn = (request, next) =>
   next(request).pipe(
     timeout({
-      // A bound on silence between events, so a stream that still reports
-      // progress is never cut.
       each: request.context.get(REQUEST_TIMEOUT),
       with: () =>
         throwError(
