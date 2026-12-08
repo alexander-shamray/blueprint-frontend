@@ -28,8 +28,9 @@ C:
 
 # D -- docs or harness. The documents, the harness and its sync record, CI,
 # the native projects, the web assets, e2e, the package manifests, tools, and
-# the root configuration files, the manifest and angular.json among them for a
-# script or a build configuration that moves no pin.
+# the root configuration files, the manifest, angular.json and tsconfig.json
+# among them for a script, a build configuration or a compiler option that
+# moves no pin and no path alias.
 D:
   - 'docs/**'
   - '.claude/**'
@@ -59,6 +60,7 @@ D:
   - 'playwright.config.ts'
   - 'package.json'
   - 'angular.json'
+  - 'tsconfig.json'
 
 # E -- dependency graph. The manifest and lockfile together, the build
 # configuration a path alias or a budget lives in, and the spec's section 11

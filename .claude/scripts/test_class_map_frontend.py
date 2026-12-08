@@ -53,11 +53,11 @@ class EveryTrackedPathHasAClass(unittest.TestCase):
         self.assertTrue(any(admits(t, "public/silent-refresh.html") for t in classes["B"]))
         self.assertTrue(any(admits(t, "public/manifest.webmanifest") for t in classes["D"]))
 
-    def test_a_script_or_build_configuration_change_reaches_class_d(self):
-        # A rename that moves no pin is a root configuration edit, docs/change-locality.md
-        # section 3, so a rule moved with one is C+D; a pin is still E's.
+    def test_a_script_build_configuration_or_compiler_option_reaches_class_d(self):
+        # One that moves no pin or path alias is a root configuration edit, docs/change-locality.md
+        # section 3, so a rule moved with one is C+D; a pin or an alias is still E's.
         classes = class_map()
-        for path in ("package.json", "angular.json"):
+        for path in ("package.json", "angular.json", "tsconfig.json"):
             self.assertTrue(any(admits(t, path) for t in classes["D"]), path)
             self.assertTrue(any(admits(t, path) for t in classes["E"]), path)
 

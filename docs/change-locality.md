@@ -146,9 +146,10 @@ Notes that decide the edge cases:
   every parent's range, or inside the override that replaces one, is not such
   a change: it moves `package-lock.json` alone.
 - **A script or a build configuration added or renamed in `package.json` or
-  `angular.json`, with no pin moved and no lockfile change, is a root
-  configuration edit**, which Class D admits, so the class map lists both
-  files under `D` as well as `E`. A rule that moves with one is `C+D`, never
+  `angular.json`, or a compiler option in `tsconfig.json`, with no pin or path
+  alias moved and no lockfile change, is a root configuration edit**, which
+  Class D admits, so the class map lists the three files under `D` as well as
+  `E`. A rule that moves with one is `C+D`, never
   a third letter: `pr-locality.sh` admits at most two letters, or `A+D+E`.
   A pin, a path alias or a budget is still Class E's.
 - **`android/` and `ios/` are committed, not generated here.** CI compiles the
