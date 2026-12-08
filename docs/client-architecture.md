@@ -74,8 +74,8 @@ platform said; a failure is what this attempt did. The error branch used to set
 `hasMore` false, which reads as "there is nothing more to fetch" — so one 429 or
 one 503 on page two ended pagination for the session, and no retry window
 closing could bring it back. Now the failure is recorded as an error,
-`ProductsPage.canLoadMore` keeps the scroll quiet while one stands — its doc
-comment names each reason it stops — and a
+`ProductsPage.canLoadMore` keeps the scroll quiet while one stands — the
+comments inside `PagedList.canLoadMore` name each reason it stops — and a
 **Try again** control resumes from the cursor that failed (on a first-page failure that cursor is null, so resuming
 and restarting are the same request). The control is itself disabled for the
 length of a 429's window, which is the other half of spec §6's 429 row — see
