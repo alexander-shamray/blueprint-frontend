@@ -1,6 +1,4 @@
-/* You can add global styles to this file, and also import other style files */
-
 /*
- * Global rules only. The palette and the tokens are `src/theme/variables.css`,
- * and no page carries a colour of its own (#92).
+ * Empty: the palette, the tokens and the global rules that use them are in
+ * `src/theme/variables.css`, which is loaded after Ionic's sheets.
  */

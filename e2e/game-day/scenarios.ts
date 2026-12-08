@@ -257,7 +257,7 @@ const offline: Scenario = {
   impact: 'browser',
   promise:
     'offline, the shell shows the offline banner and a loaded list says it is stale; back online, both go',
-  source: 'src/app/shared/offline-banner.component.ts:19',
+  source: 'src/app/shared/offline-banner.component.ts:17',
   services: [],
   deadlineSeconds: 15,
   settleSeconds: 15,
