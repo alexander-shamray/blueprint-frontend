@@ -29,9 +29,8 @@ export class FormSends {
 
   /**
    * Records a send under `commandId`. What it returns is called once, when the
-   * reply lands, and says whether to read it: only while whoever sent it is
-   * signed in, on the same entry, with the id not replaced. A dropped reply
-   * holds the id, since it may have said the command committed.
+   * reply lands, and says whether to read it. A reply it drops still holds the id,
+   * since it may have said the command committed.
    */
   sent(commandId: string): () => boolean {
     const sender = this.subject();

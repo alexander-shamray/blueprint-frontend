@@ -1,15 +1,7 @@
 /**
- * The wire shapes, hand-written, one interface per backend record, each citing
- * the file and symbol it mirrors (spec §1, property 2; spec §3, "Types").
- * Generation from the OpenAPI documents was considered and deferred: the BFF
- * publishes no document, a handful of endpoints do not pay for the tooling, and a
- * citing comment is what lets grep find drift in either direction. The `e2e`
- * job's `e2e/wire-drift.spec.ts` now reads those citations too: it holds each
- * interface against the service's OpenAPI document and fails on drift, and an
- * interface that is neither checked there nor cited from the BFF fails as well.
- *
- * Field names are camelCase because that is what ASP.NET Core's default
- * JsonSerializerOptions produces, not because the client prefers it.
+ * The wire shapes, hand-written, one interface per backend record (spec §3,
+ * "Types"). `e2e/wire-drift.ts` reads the file and symbol each comment cites, so
+ * a BFF type that loses its citation fails there (`client-architecture.md` §14).
  */
 
 /** Common.Application/CursorPage.cs — `CursorPage<T>`. Null `nextCursor` is the last page. */
@@ -28,12 +20,9 @@ export interface ProductSummary {
   /** DateTimeOffset on the wire; the client only ever displays it. */
   readonly publishedAt: string;
   /**
-   * Inventory's level as Catalog last projected it, and `null` where none was
-   * ever reported: `GetProductsHandler.cs` LEFT JOINs `catalog.StockLevels`,
-   * which `StockLevelProjection.cs` fills only on a `StockLevelChanged`. So
-   * null is "never reported" and not "none", and a screen that rendered it as
-   * out of stock would be refusing to sell a product nobody has counted.
-   * A hint for the listing, not a reservation — `client-architecture.md` §12.
+   * Inventory's level as Catalog last projected it: a hint, not a reservation.
+   * Null is "never reported" and not "none", so a screen that showed it as out of
+   * stock would refuse a product nobody has counted (`client-architecture.md` §12).
    */
   readonly quantityAvailable: number | null;
 }
@@ -43,19 +32,15 @@ export interface PublishProductCommand {
   readonly commandId: string;
   readonly name: string;
   /**
-   * The `key` a `ProductImageUpload` returned once its bytes are in the
-   * store, never a URL (backend §10.8). Omitted for a product with no image,
-   * which the backend reads as null. `PublishProductCommand.cs` has no
-   * `ThumbnailUrl`, and the backend ignores a member it does not bind, so a
-   * URL sent here would publish the product bare without a word (#175).
+   * The `key` of a stored `ProductImageUpload`, never a URL; omitted for no image.
+   * The backend ignores a member it does not bind, so a `thumbnailUrl` here would
+   * publish the product bare and report success (`client-architecture.md` §12).
    */
   readonly imageKey?: string;
   /**
-   * `decimal?` on the backend, and the nullability is load-bearing there: an
-   * omitted amount would bind as 0 and publish a free product. The client
-   * always sends a number, so the type is not optional here — but it must
-   * never send `null` to mean "the user left it blank", because the backend's
-   * validator turns that into a field-keyed 400 which is exactly right.
+   * `decimal?` on the backend, so that an omitted amount is a 400 and does not
+   * bind as 0 and publish a free product. Zero is a legal price, so a blank field
+   * must never be sent as one (`client-architecture.md` §12).
    */
   readonly amount: number;
   readonly currency: string;
@@ -63,9 +48,8 @@ export interface PublishProductCommand {
 
 /**
  * Catalog.Application/Products/GetOwnProducts/OwnProductDto.cs — `OwnProductDto`.
- * One row of `GET /v1/catalog/products/mine`: the listing's row and the one
- * field the public reads hide, because a seller's own list keeps a withdrawn
- * product where the listing leaves it out (backend ADR-074).
+ * The listing's row and `withdrawnAt`: a seller's own list keeps a withdrawn
+ * product, where the listing leaves it out (backend ADR-074).
  */
 export interface OwnProduct {
   readonly productId: string;
@@ -91,11 +75,8 @@ export interface WithdrawProductRequest {
 
 /**
  * Catalog.Api/Endpoints/ProductEndpoints.cs — `ChangePriceRequest`. The
- * product is the route's. `decimal?` on the backend for the reason
- * `PublishProductCommand.amount` gives, so the client sends the number typed
- * and never `null` for a blank. The currency is the product's own: a price
- * cannot change currency (`product.currency_fixed`, 422), so it is sent back as
- * the listing gave it and never chosen again.
+ * currency is the product's own, sent back as the listing gave it: a price
+ * cannot change currency (`product.currency_fixed`, 422).
  */
 export interface ChangePriceRequest {
   readonly commandId: string;
@@ -105,10 +86,8 @@ export interface ChangePriceRequest {
 
 /**
  * Web.Bff/ProductImages/ProductImageUploadRequest.cs — `ProductImageUploadRequest`.
- * The two values the client chooses; the server chooses the key, the host and
- * the expiry. The allowed types and the size bound are the BFF's validator's,
- * and are not repeated here: past them it answers a 400 keyed `ContentType` or
- * `SizeBytes`, which the form shows under the image.
+ * The allowed types and the size bound are the BFF validator's and are not
+ * repeated here: past them it answers a 400, which the form shows under the image.
  */
 export interface ProductImageUploadRequest {
   readonly contentType: string;
@@ -117,8 +96,8 @@ export interface ProductImageUploadRequest {
 
 /**
  * Web.Bff/ProductImages/ProductImageUploads.cs — `ProductImageUpload`. A
- * pre-signed `PUT` to the object store, which is the one host this client
- * calls that is not the gateway (`client-architecture.md` §11).
+ * pre-signed `PUT` to the object store, a host that is not the gateway
+ * (`client-architecture.md` §11).
  */
 export interface ProductImageUpload {
   readonly uploadUrl: string;
@@ -141,23 +120,9 @@ export interface QuoteRequestLine {
 }
 
 /**
- * Web.Bff/Endpoints/QuoteRequest.cs — `QuoteRequest`. A body rather than a
- * query string because the request is a list of records, and the endpoint is
- * therefore a POST: the record's own comment argues both, and adds that
- * nothing caches a quote keyed to one customer's basket.
- *
- * The lines are sent as the cart holds them. A product named by more than one
- * line is merged by the endpoint — `Order.AddLine` merges the same basket one
- * service over — so the client must not drop a repeated line to tidy the
- * request: under the old contract a repeated id carried no information, and
- * now it carries a quantity.
- *
- * `QuoteRequestValidator` bounds this against `OrderLimits` — `MinQuantity` 1,
- * `MaxQuantity` 999 summed per product, `MaxLines` 100 — deliberately the same
- * numbers `PlaceOrderValidator` enforces, so a quote never prices a basket the
- * order would refuse. Those numbers are not repeated here: past them the
- * platform answers a field-keyed 400 that `mapError()` already surfaces, and a
- * second copy in the client is a copy that drifts from the one enforced.
+ * Web.Bff/Endpoints/QuoteRequest.cs — `QuoteRequest`. The BFF merges a product
+ * named by several lines, so none is dropped here. Its `OrderLimits` bounds are
+ * not copied either: a copy drifts (`client-architecture.md` §12).
  */
 export interface QuoteRequest {
   readonly currency: string;
@@ -168,18 +133,13 @@ export interface QuoteRequest {
 export interface QuoteLine {
   readonly productId: string;
   readonly name: string;
-  /**
-   * The price of ONE of it, which is a thing the screen needs rather than an
-   * intermediate value: a cart renders "2 × 12.50 = 25.00", and `amount` is
-   * the first of those three numbers.
-   */
+  /** The price of one unit. */
   readonly amount: number;
-  /** Echoed from the request, so the reply stands on its own. */
+  /** Echoed from the request, and summed where several lines named the product. */
   readonly quantity: number;
   /**
-   * `amount * quantity`, computed by the BFF. Supplying the unit price and the
-   * quantity but not this would leave every line total computed in the client,
-   * which is the same defect `total` exists to prevent, one level down.
+   * `amount * quantity`, computed by the BFF so that the client multiplies no
+   * money (`client-architecture.md` §9).
    */
   readonly lineTotal: number;
 }
@@ -189,10 +149,9 @@ export interface QuoteResponse {
   readonly currency: string;
   readonly lines: readonly QuoteLine[];
   /**
-   * The basket: the sum of every line's `lineTotal`, quantities included.
-   * Spec §5.2: shown as sent, never recomputed — two places computing a total
-   * is two places to get rounding wrong, which is the reason QuoteResponse.cs
-   * gives for computing it there at all.
+   * The sum of every `lineTotal`. Shown as sent and never recomputed, because two
+   * places computing a total are two places to get rounding wrong (spec §5.2,
+   * `client-architecture.md` §9).
    */
   readonly total: number;
   /** Products asked about that Catalog returned no price for. Named, not omitted. */
@@ -216,9 +175,8 @@ export interface Address {
 
 /**
  * Ordering.Application/Orders/PlaceOrder/PlaceOrderCommand.cs — `PlaceOrderCommand`.
- * There is no customerId, and the omission is the backend's control: the
- * subject of a write is bound from the principal and never from the request.
- * A client that added one would be handing the platform a field it refuses.
+ * There is no customerId on purpose: the backend binds the subject of a write
+ * from the principal and never from the request.
  */
 export interface PlaceOrderCommand {
   readonly commandId: string;
@@ -233,11 +191,9 @@ export interface CancelOrderRequest {
 }
 
 /**
- * Common.Contracts/Ordering/V1/Commands.cs — `CancelReasons`. A frozen list,
- * in the backend's declaration order. The backend refuses a code it does not
- * know rather than defaulting, so a client inventing a sixth would get a
- * field-keyed 400 naming `Reason` — which is the right answer and still a bug
- * on this side.
+ * Common.Contracts/Ordering/V1/Commands.cs — `CancelReasons`, in the backend's
+ * declaration order. The list is closed: a code the backend does not know is a
+ * 400 keyed `Reason`.
  */
 export const CANCEL_REASONS = [
   'out_of_stock',
@@ -250,10 +206,9 @@ export const CANCEL_REASONS = [
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 /**
- * What `POST /v1/orders/{id}/cancel` accepts: the backend's ADR-087 refuses
- * every other `CancelReasons` code with a 400 keyed `Reason`, as it does an
- * unknown one. `CancelReason` stays the whole vocabulary, which is what an
- * order's `cancelReason` can read.
+ * What `POST /v1/orders/{id}/cancel` accepts. Every other `CancelReasons` code is
+ * refused as an unknown one is (backend ADR-087), because only the platform can
+ * state it (`client-architecture.md` §12).
  */
 export type CancelOrderReason = Extract<CancelReason, 'customer_request'>;
 
@@ -264,12 +219,9 @@ export interface Money {
 }
 
 /**
- * Web.Bff/Orders/BuyerStatuses.cs — §10.7's closed vocabulary, in rank order:
- * `placed` lowest, `delivered` highest, and the three cancellation members
- * sharing one rank because one `OrderCancelled` decides between them. These
- * are buyer statuses the BFF computes, not saga states, and the client maps
- * none of its own: the backend's §10.7 says neither the saga's states nor
- * `OrderStatus` reaches a client.
+ * Web.Bff/Orders/BuyerStatuses.cs — the closed vocabulary of backend §10.7, lowest
+ * rank first. The BFF computes these, they are not saga states, and the client
+ * derives none of its own (`client-architecture.md` §7).
  */
 export const BUYER_STATUSES = [
   'placed',
@@ -295,13 +247,9 @@ export const CANCELLATION_STATUSES: readonly BuyerStatus[] = [
 ];
 
 /**
- * The one member no later event moves an order off. `delivered` outranks a
- * cancellation (`BuyerStatus.Of`), and the projection absorbs Ordering and
- * Shipping events in whatever order they arrive, so an order read as
- * cancelled can still read delivered once a `ShipmentDelivered` lands (#158).
- * A cancellation member is therefore not final. What this decides is only
- * when a poll stops asking; the timeline draws from the timestamps, never
- * from this list.
+ * Where an order's stream is closed, since no later event moves it. A cancellation
+ * is not here: `delivered` outranks it and events are absorbed in any order, so a
+ * cancelled order can still read delivered (`client-architecture.md` §7).
  */
 export const TERMINAL_STATUSES: readonly BuyerStatus[] = ['delivered'];
 
@@ -317,8 +265,8 @@ export interface OrderTimeline {
 
 /**
  * Web.Bff/Orders/OrderResponses.cs — `OrderLineSummary`. `productName` is
- * null whenever the BFF never saw the product's Catalog event, which §10.7
- * names as ordinary rather than exotic.
+ * null whenever the BFF never saw the product's Catalog event, which backend
+ * §10.7 calls ordinary, so a screen needs words for it.
  */
 export interface OrderLineSummary {
   readonly productId: string;
@@ -327,12 +275,9 @@ export interface OrderLineSummary {
 }
 
 /**
- * Web.Bff/Orders/OrderResponses.cs — `OrderSummary`, one row of
- * `GET /bff/v1/orders`.
- *
- * `status` is typed `string` rather than `BuyerStatus` on purpose: the set is
- * closed by contract, and a screen that meets a member outside it renders the
- * string as sent rather than trusting a type the wire never promised.
+ * Web.Bff/Orders/OrderResponses.cs — `OrderSummary`. `status` is a `string` and
+ * not a `BuyerStatus` on purpose: a screen that meets a member outside the set
+ * renders it as sent, and the narrower type would say that none can arrive.
  */
 export interface OrderSummary {
   readonly orderId: string;
@@ -342,8 +287,8 @@ export interface OrderSummary {
   readonly refunded: boolean;
   readonly refundedAt: string | null;
   /**
-   * A hint and not an authority (§10.7): computed from a projection that lags
-   * `Order.Cancel`, so it can read true while the command answers 422. It
+   * A hint and not an authority (backend §10.7): it comes from a projection that
+   * lags `Order.Cancel`, so it can read true while the command answers 422. It
    * chooses what to offer; the cancel's own answer is still handled.
    */
   readonly cancellable: boolean;
@@ -382,16 +327,9 @@ export interface OrderDetail extends Omit<OrderSummary, 'lines'> {
 }
 
 /**
- * Catalog.Api/CatalogPermissions.cs and Ordering.Api/OrderingPermissions.cs.
- * Claims, not roles: the `commerce-api` client scope maps a multivalued
- * `permission` claim and `RequireClaim` reads it. There is no `catalog:read`
- * and no `orders:read` — a permission nothing requires is a dead name in the
- * realm, and both files say so explicitly.
- *
- * The order read still requires none of these. It is the BFF's, not
- * Ordering's, and `Web.Bff/Endpoints/OrderEndpoints.cs` requires an
- * authenticated principal and binds the subject from it — so being signed in
- * is the whole of what it asks, and `signedInGuard` is what the route checks.
+ * Catalog.Api/CatalogPermissions.cs and Ordering.Api/OrderingPermissions.cs: claims,
+ * not roles (`client-architecture.md` §3). There is no `catalog:read` or
+ * `orders:read`: the listing is anonymous and the order read asks for a session (§7).
  */
 export const PERMISSIONS = {
   catalogWrite: 'catalog:write',

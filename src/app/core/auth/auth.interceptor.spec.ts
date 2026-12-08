@@ -36,9 +36,8 @@ describe('authInterceptor', () => {
   });
 
   it('attaches nothing to the Keycloak host', () => {
-    // A request to the identity provider must never carry the platform's
-    // token: the two are different audiences and one is not the other's
-    // business.
+    // The library's calls to Keycloak go through this same `HttpClient`, and
+    // Keycloak is not an audience of the platform's token.
     http.get('http://localhost:8080/realms/commerce/protocol/openid-connect/token').subscribe();
 
     expect(

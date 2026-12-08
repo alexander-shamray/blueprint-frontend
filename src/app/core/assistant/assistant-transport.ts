@@ -17,11 +17,9 @@ import {
 import { AssistantClient, EventSourceLike, Fetch, STREAM_CLOSED } from './assistant-client';
 
 /**
- * How the event stream reconnects. The BFF ends a stream inside its operation
- * timeout and asks for `retry: 1000` (`Web.Bff/Assistant/AssistantEndpoints.cs`
- * — `RetryAfter`), which is the wait after a stream that ended cleanly; one
- * that failed waits from `initialMs`, doubled per failure up to `maxMs`, and an
- * event received starts that over.
+ * The waits after a stream that failed: from `initialMs`, doubled per failure up
+ * to `maxMs`, until an event arrives. A stream the BFF ends on its lifetime is
+ * reopened after the `retry:` it sent, or `initialMs` when it sent none.
  */
 export const ASSISTANT_STREAM = {
   initialMs: 1_000,
@@ -33,20 +31,18 @@ const CONNECTING = 0;
 const OPEN = 1;
 
 /**
- * Every assistant request says the BFF behind it limits on its own, so a
- * refusal of its making shuts no window of the gateway's (`SERVICE_LIMITER`).
+ * The BFF limits the assistant on its own, and without `SERVICE_LIMITER` its 429
+ * would open the gateway's window and stop Cart, Checkout and History
+ * (client-architecture.md §10).
  */
 function assistantContext(): HttpContext {
   return new HttpContext().set(SERVICE_LIMITER, true);
 }
 
 /**
- * The assistant's two calls of the outside world, over `HttpClient`
- * (`docs/client-architecture.md` §19). `HttpClient` and not `fetch` and
- * `EventSource`, for the reason `OrdersApi.stream` gives: the BFF's
- * `/v1/assistant` group requires a bearer, EventSource cannot send one, the
- * token does not go in a query string, and going through `HttpClient` keeps
- * the auth, rate-limit and log interceptors on every request.
+ * The assistant's two outside calls, over `HttpClient` (client-architecture.md
+ * §19): the BFF requires a bearer, which an EventSource cannot send, and the
+ * auth, rate-limit and log interceptors stay on every request.
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantTransport {
@@ -60,10 +56,8 @@ export class AssistantTransport {
   }
 
   /**
-   * `fetch`'s shape over `HttpClient`: an answer with a status is a
-   * `Response` whatever the status, as `fetch` resolves one, and only a
-   * request that reached nobody rejects. An aborted signal unsubscribes, which
-   * cancels the request.
+   * As `fetch` does, resolves an answer of any status and rejects only a
+   * request that reached nobody or was aborted.
    */
   readonly fetch: Fetch = (input, init) =>
     new Promise<Response>((resolve, reject) => {
@@ -111,7 +105,7 @@ function headersOf(init: RequestInit | undefined): Record<string, string> {
   return Object.fromEntries(new Headers(headers).entries());
 }
 
-/** A `Response` for a status: the null-body statuses take none, as `fetch` gives them none. */
+/** `new Response` throws on any body, an empty string included, for a null-body status. */
 function toResponse(status: number, body: string | null): Response {
   const empty = status === 204 || status === 205 || status === 304;
   return new Response(empty ? null : body, {
@@ -121,15 +115,9 @@ function toResponse(status: number, body: string | null): Response {
 }
 
 /**
- * An EventSource over `HttpClient`, as much of one as `AssistantClient`
- * reads: named events with ids, reconnection with `Last-Event-ID`, and
- * `CLOSED` once it gives up.
- *
- * It reconnects only on what a retry can mend: no answer at all, a 429 the
- * gateway or the BFF's limiter returned, a 5xx, or a stream the server ended
- * on its lifetime. Every other answer is not a stream, and it gives up on
- * those as a browser's does — a 404 for a conversation the host no longer
- * holds, a 401 or 403 for a caller it no longer admits, and any other 4xx.
+ * As much of an EventSource as `AssistantClient` reads. It reconnects on what a
+ * retry can mend: no answer, a 429, a 5xx, or a stream the server ended. On any
+ * other 4xx, such as a 404 for a conversation the host has dropped, it gives up.
  */
 export class HttpEventSource implements EventSourceLike {
   readyState = CONNECTING;

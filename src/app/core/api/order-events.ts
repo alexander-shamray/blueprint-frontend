@@ -11,15 +11,9 @@ export interface OrderStreamEvent {
 const EVENT_NAME = 'order';
 
 /**
- * The events in `text` that complete after `from`, and where the next read
- * should start.
- *
- * `text` is the response so far, whole, because that is what a progress event
- * carries: a frame the last chunk cut in half stays unread until its blank
- * line arrives, and `consumed` stops before it. Comments (the server's
- * `: keep-alive`), the `retry:` line and events with another name are framing
- * and are dropped. A frame whose data is not JSON is dropped as well rather
- * than ending the stream: the next event carries the whole order again.
+ * The order events in `text` that complete after `from`, and where the next read
+ * starts, as `readSseFrames` has both. A frame whose data is not JSON is dropped
+ * and does not end the stream: the next event carries the whole order again.
  */
 export function readOrderEvents(
   text: string,

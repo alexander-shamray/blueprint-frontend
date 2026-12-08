@@ -834,7 +834,7 @@ describe('AssistantConversation', () => {
     const { host, conversation } = setup();
     conversation.setVisible(true);
 
-    // The sheet goes with the sign-out and says nothing; abandon is the last word.
+    // The sheet goes with the sign-out and never calls `setVisible(false)`.
     conversation.abandon();
     await conversation.send('next customer', null, 'en-US');
     host.stream.emit('turn_ended', ENDED, 1);

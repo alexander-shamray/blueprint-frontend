@@ -2,23 +2,9 @@ import { Injectable, Signal, signal } from '@angular/core';
 import { ProductSummary } from '@core/api/types';
 
 /**
- * The stock levels the catalogue's reads have seen this session, by product
- * id, so the cart can warn about a persisted line that now asks for more than
- * is there.
- *
- * In core because two features need it and a feature never imports another
- * (spec §3): the products pages are the only things that read the catalogue,
- * and the cart is what holds lines that outlive them. A `CartLine` does not
- * carry the level instead, because the persisted copy is a snapshot from
- * whenever the product was added — the warning is about "now", and the
- * catalogue's reads are the only "now" the platform offers.
- *
- * A hint, never a gate. The reservation is Inventory's verdict and the order
- * already has a path for it to refuse, so nothing here blocks a quote or an
- * order — `client-architecture.md` §12 says why the listing's number cannot.
- *
- * Not persisted: a level from an earlier session is older than anything a
- * fresh listing will say, and the listing is the landing tab.
+ * The stock levels the catalogue's reads have seen this session, so the cart can
+ * warn about a line that asks for more. It is a hint and blocks no quote or order
+ * (`client-architecture.md` §12), and is not persisted: a stored level is stale.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogAvailability {
@@ -40,10 +26,9 @@ export class CatalogAvailability {
   }
 
   /**
-   * The level last seen, or `undefined` when no catalogue read has returned
-   * this product this session. `null` is the platform's "never reported" and is
-   * passed through, not folded into `undefined`: both mean "do not warn", but
-   * they are different facts and a caller may want to say which.
+   * The level last seen, or `undefined` when no catalogue read has returned this
+   * product this session. `null` is the platform's "never reported", a different
+   * fact, and is passed through. Neither is a reason to warn.
    */
   of(productId: string): number | null | undefined {
     const known = this.levels();

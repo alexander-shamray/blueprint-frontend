@@ -21,16 +21,9 @@ function isAppearance(value: unknown): value is Appearance {
 }
 
 /**
- * The appearance the user picked, kept in Capacitor Preferences and put on the
- * root element as Ionic's dark class (#92).
- *
- * "System" is this class asking the operating system's media query and
- * following it, and not the stylesheet doing so: the stylesheet is the
- * class-based palette, so a user who chose light on a dark device gets light.
- * `index.html` sets the class before first paint from the same stored value,
- * so a user who chose dark does not see a light flash while this starts.
- *
- * Preferences is not secret, and the cart sits beside it.
+ * The user's appearance, put on the root as Ionic's dark class. The device is
+ * followed here and not by the stylesheet, whose media query would win over a
+ * choice of light. `index.html` repeats the rule (client-architecture.md §12).
  */
 @Injectable({ providedIn: 'root' })
 export class AppearanceStore {

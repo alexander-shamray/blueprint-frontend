@@ -9,18 +9,9 @@ export interface SseFrame {
 const FRAME_END = /\r\n\r\n|\n\n|\r\r/;
 
 /**
- * The frames in `text` that complete after `from`, the server's last `retry:`
- * hint among them, and where the next read should start.
- *
- * `text` is the response so far, whole, because that is what a download
- * progress event carries: a frame the last chunk cut in half stays unread
- * until its blank line arrives, and `consumed` stops before it. A comment, and
- * a frame with no `data:` line (the `retry:` preamble), dispatches nothing,
- * as the HTML standard's event stream says.
- *
- * Every frame is handed on, named, because each reader keeps a different
- * share: `order-events.ts` one event name, the assistant's transport its
- * protocol's six.
+ * The frames in `text` that complete after `from`, and where the next read starts.
+ * `text` is the whole response so far, as a download progress event carries it, so
+ * a frame the last chunk cut in half stays unread until its blank line arrives.
  */
 export function readSseFrames(
   text: string,
@@ -68,5 +59,7 @@ function readFrame(block: string): { frame: SseFrame | null; retry: number | nul
     else if (field === 'retry' && /^\d+$/.test(value)) retry = Number(value);
   }
 
+  // A frame with no `data:` line, such as the `retry:` preamble or a keep-alive
+  // comment, dispatches nothing, as the HTML standard's event stream says.
   return { frame: data.length === 0 ? null : { id, event, data: data.join('\n') }, retry };
 }

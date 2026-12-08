@@ -55,7 +55,7 @@ describe('NativeAuthStrategy', () => {
       browser.finished = h;
     }),
   };
-  /** Stands in for @capacitor/app's appUrlOpen, so a test can deliver the return itself. */
+  /** Stands in for @capacitor/app's `appUrlOpen`, and keeps the handler it is given. */
   const urlOpen = {
     handler: null as ((url: string) => void) | null,
     onUrlOpen: vi.fn(async (h: (url: string) => void) => {
@@ -68,9 +68,8 @@ describe('NativeAuthStrategy', () => {
   beforeEach(() => {
     store.clear();
     vi.clearAllMocks();
-    // clearAllMocks resets recorded calls but KEEPS implementations, so a
-    // test that makes the store fail would otherwise leak that failure into
-    // every test after it. Re-establish the working store each time.
+    // `clearAllMocks` keeps implementations, so a test that makes the store
+    // fail would leak that failure into every test after it.
     secure.get.mockImplementation(async (k: string) => store.get(k) ?? null);
     secure.set.mockImplementation(async (k: string, v: string) => void store.set(k, v));
     secure.remove.mockImplementation(async (k: string) => void store.delete(k));
@@ -80,12 +79,8 @@ describe('NativeAuthStrategy', () => {
     browser.finished = null;
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    // jsdom's Crypto implements getRandomValues and randomUUID and nothing
-    // else — it has no `subtle` at all (jsdom/lib/jsdom/living/crypto/
-    // Crypto-impl.js). Node's WebCrypto does, so the S256 challenge these
-    // tests assert is a real SHA-256 rather than a stand-in. Production has
-    // it for the reason the strategy's own comment gives: both platforms
-    // serve the bundle from a secure context.
+    // jsdom's Crypto has no `subtle`. Node's WebCrypto does, so the S256
+    // challenge these tests assert is a real SHA-256 rather than a stand-in.
     vi.stubGlobal('crypto', webcrypto);
     // A five-minute token schedules a renewal under four minutes out. Without
     // a fake clock that timer is real, and it would fire against a torn-down
@@ -111,23 +106,17 @@ describe('NativeAuthStrategy', () => {
   });
 
   /**
-   * Starts a sign-in and returns its promise WITHOUT awaiting it: since #3 the
-   * promise settles when the flow completes, not when the browser opens, so
-   * awaiting `signIn()` here would wait for a callback the test has not sent
-   * yet. `signIn` awaits the S256 digest before opening the browser, which is
-   * more than one microtask deep, so spin a bounded number of them rather
-   * than guessing a count.
+   * Starts a sign-in and returns its promise unawaited: it settles when the
+   * flow completes, on a callback the test has not sent yet.
    */
   async function startSignIn(): Promise<{ flow: Promise<void> }> {
     const flow = strategy.signIn();
     // `vi.waitFor`, not a microtask spin: `signIn` awaits the SHA-256 digest
     // first, and Node's WebCrypto runs that on the libuv threadpool, so it
-    // settles on a macrotask that draining microtasks never reaches. waitFor
-    // advances the fake clock, which does.
+    // settles on a macrotask that draining microtasks never reaches.
     await vi.waitFor(() => expect(browser.open).toHaveBeenCalled());
-    // Wrapped in an object, not returned bare: `await` flattens a promise of
-    // a promise, so returning `flow` from an async function would await the
-    // sign-in itself — the very thing these tests must not do yet.
+    // Wrapped in an object, because `await` flattens a promise of a promise:
+    // with `flow` returned bare, the caller would await the sign-in itself.
     return { flow };
   }
 
@@ -138,14 +127,14 @@ describe('NativeAuthStrategy', () => {
     );
   }
 
-  /** Answers the token endpoint with a session and the sign-out endpoints with nothing. */
+  /** Answers token requests with a session, and sign-out requests with nothing. */
   function realm(refresh: string, username = 'demo'): void {
     fetchMock.mockImplementation(async (url: string) =>
       endsSession(url) ? { ok: true, json: async () => ({}) } : tokenResponse(refresh, username),
     );
   }
 
-  /** The logout endpoint, and the revocation endpoint it falls back to (#640). */
+  /** The logout endpoint, or the revocation endpoint a sign-out falls back to. */
   function endsSession(url: string): boolean {
     return url.endsWith('/logout') || url.endsWith('/revoke');
   }
@@ -156,15 +145,13 @@ describe('NativeAuthStrategy', () => {
 
     const url = browser.open.mock.calls[0][0].url;
     // Derived, not literal: the unit-test target declares no
-    // `fileReplacements` (angular.json), so a spec loads the PRODUCTION
-    // environment.ts. Pinning a literal host here would pin which config
-    // file the harness happens to load, which is not a property of this
-    // class. That the authorize URL is built from the configured issuer IS.
+    // `fileReplacements` (angular.json), so a spec loads the production
+    // environment.ts. A literal host would pin which config file the harness
+    // loads, which is not a property of this class.
     expect(url.startsWith(`${environment.auth.issuer}/protocol/openid-connect/auth?`)).toBe(true);
-    // These three stay literal, because both environment files agree on them
-    // and each pins a choice between two configured values that differ:
-    // nativeClientId over webClientId ('web-app'), nativeRedirectUri over
-    // redirectUri, and S256 over 'plain'.
+    // Literal, because each pins a choice between two values that differ:
+    // nativeClientId over webClientId, S256 over `plain`, and
+    // nativeRedirectUri over redirectUri.
     expect(url).toContain('client_id=mobile-app');
     expect(url).toContain('code_challenge_method=S256');
     expect(url).toContain(encodeURIComponent('blueprint://auth/callback'));
@@ -174,10 +161,8 @@ describe('NativeAuthStrategy', () => {
     void startSignIn();
     await vi.waitFor(() => expect(browser.open).toHaveBeenCalled());
 
-    // The system browser's cookie jar is the device's, not this app's, so a
-    // realm session found there may be somebody else's: the user who signed
-    // out before a sign-out could reach the realm, or one signed in through
-    // another app. Without a prompt Keycloak would answer with that session.
+    // Without a prompt Keycloak answers with whatever realm session the
+    // device's browser holds, which may be somebody else's.
     const url = new URL(browser.open.mock.calls[0][0].url);
     expect(url.searchParams.get('prompt')).toBe('login');
   });
@@ -191,11 +176,9 @@ describe('NativeAuthStrategy', () => {
 
     expect(strategy.accessToken()).not.toBeNull();
     expect(strategy.user()()?.username).toBe('demo');
-    // The exchange must carry the verifier: a public client with PKCE
-    // required is refused without it, which is the failure the web
-    // strategy's HybridOAuthStorage exists to prevent on its own platform.
+    // Keycloak refuses the exchange of a public client with PKCE required when
+    // it carries no verifier.
     expect(String(fetchMock.mock.calls[0][1].body)).toContain('code_verifier=');
-    // Secure storage, not Preferences: the refresh token is a credential.
     expect(secure.set).toHaveBeenCalledWith(REFRESH_TOKEN_KEY, 'refresh-1');
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-1');
   });
@@ -223,13 +206,12 @@ describe('NativeAuthStrategy', () => {
       () => (settled = true),
     );
 
-    // Everything that is not the callback has now had its chance to run.
+    // Gives everything that is not the callback its chance to run.
     await vi.advanceTimersByTimeAsync(0);
 
-    // This is the whole bug in #3: `Browser.open()` resolving means the tab
-    // is showing, not that anybody typed a password. A caller that acted here
-    // — CheckoutPage.signInAndReplay does — would replay its order with the
-    // same expired token and collect a second 401.
+    // The tab is showing, but nobody has typed a password. Resolved here, the
+    // promise would have checkout replay its order with the same expired token
+    // and collect a second 401.
     expect(settled).toBe(false);
     expect(strategy.accessToken()).toBeNull();
 
@@ -250,9 +232,7 @@ describe('NativeAuthStrategy', () => {
   });
 
   it('rejects when the browser is dismissed without returning, rather than dangling forever', async () => {
-    // initialize registers the browserFinished listener; without it a
-    // cancelled sign-in would leave its promise unsettled for the life of
-    // the app, and CheckoutPage would wait on it forever.
+    // `initialize` registers the dismissal listener.
     await strategy.initialize();
     const { flow } = await startSignIn();
 
@@ -269,9 +249,8 @@ describe('NativeAuthStrategy', () => {
     const second = strategy.signIn();
     await vi.advanceTimersByTimeAsync(0);
 
-    // One browser, and the first flow's verifier and state intact. Two
-    // `signIn()` calls used to mean two tabs and a verifier overwritten
-    // underneath whichever one the user was part-way through (#3).
+    // An unchanged `state` says the flow was not replaced, and with it the
+    // verifier of the tab the user is part-way through.
     expect(browser.open).toHaveBeenCalledOnce();
     expect(strategy.pendingState()).toBe(pendingState);
 
@@ -285,9 +264,8 @@ describe('NativeAuthStrategy', () => {
     const { flow } = await startSignIn();
     const state = strategy.pendingState();
 
-    // Keycloak answers a denial by redirecting to the SAME redirect_uri with
-    // `error` and the original `state` and no `code`. Treating that as "not
-    // ours" left the tab open over the app with the flow still pending.
+    // Keycloak answers a denial by redirecting to the same redirect_uri with
+    // `error`, the original `state` and no `code`.
     await strategy.handleCallback(
       `blueprint://auth/callback?error=access_denied&error_description=denied&state=${state}`,
     );
@@ -304,9 +282,8 @@ describe('NativeAuthStrategy', () => {
 
     await strategy.renewNow();
 
-    // Deleting the credential here would turn one bad minute at the identity
-    // provider into a forced interactive sign-in. Only a refusal of the
-    // GRANT means the token is dead.
+    // Only a refusal of the grant means the token is dead. Deleting it here
+    // would force an interactive sign-in.
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-1');
     expect(strategy.accessToken()).toBeNull();
   });
@@ -329,27 +306,20 @@ describe('NativeAuthStrategy', () => {
       () => new Promise((resolve) => (releaseRenewal = resolve)),
     );
     const renewal = strategy.renewNow();
-    // Wait until the token request is genuinely in flight before signing out.
-    // Without this the sign-out's generation bump lands while the renewal is
-    // still on its storage READ, so it bails there and never reaches the
-    // network — testing the wrong guard, and leaving the suspended mock to be
-    // picked up by the revocation instead.
+    // Until the request is in flight there is no response for the sign-out to
+    // cross, and `releaseRenewal` is unset.
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
-    // Sign out is asked for while that request is outstanding. It waits its
-    // turn (#8) rather than racing the renewal.
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
     const signOut = strategy.signOut();
 
-    // Now the renewal's response arrives, carrying a perfectly good token.
     releaseRenewal(tokenResponse('refresh-2'));
     await renewal;
     await signOut;
 
-    // Adopting it and keeping it would resurrect a session the user ended.
-    // Serialised, the renewal completes first and the sign-out then presents
-    // the ROTATED token — the one the unserialised strategy left live at the
-    // realm, because it presented the token the renewal had already retired.
+    // The renewal completes first, so the sign-out has to present the rotated
+    // token. The one read before it is already retired, and presenting that
+    // would leave the rotated one live at the realm.
     expect(strategy.accessToken()).toBeNull();
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     expect(
@@ -362,14 +332,14 @@ describe('NativeAuthStrategy', () => {
     fetchMock.mockResolvedValue(tokenResponse('refresh-2'));
     await strategy.renewNow();
 
-    // A locked Keychain: the scheduled renewal cannot even read the token.
-    // The timer calls this with no caller to catch it, so the strategy must.
+    // A locked Keychain: the scheduled renewal cannot even read the token, and
+    // a timer has no caller to catch the rejection.
     secure.get.mockRejectedValueOnce(new Error('keychain is locked'));
 
     await vi.advanceTimersByTimeAsync(225_000);
 
-    // The assertion is that this test did not fail: vitest fails a test on an
-    // unhandled rejection, which is what `void this.renewNow()` produced.
+    // The other half needs no assertion: vitest fails the run on an unhandled
+    // rejection.
     expect(strategy.accessToken()).toBeNull();
   });
 
@@ -383,11 +353,10 @@ describe('NativeAuthStrategy', () => {
     await deliverCallback();
     await flow;
 
-    // The verifier is private, so take it from the exchange the strategy
-    // actually sent and recompute the digest over it. Asserting only
-    // `code_challenge_method=S256` would pass for a challenge that was a
-    // stand-in, a truncation, or standard base64 — each of which Keycloak
-    // refuses at the exchange, on a device, with no unit test complaining.
+    // The verifier is private, so take it from the exchange and recompute the
+    // digest over it. Asserting only `code_challenge_method=S256` would pass
+    // for a challenge that is truncated or in standard base64, which Keycloak
+    // refuses at the exchange.
     const body = new URLSearchParams(String(fetchMock.mock.calls[0][1].body));
     const verifier = body.get('code_verifier');
     const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier!));
@@ -403,10 +372,9 @@ describe('NativeAuthStrategy', () => {
   it('two callers racing before the digest resolves still get one browser and one outcome', async () => {
     fetchMock.mockResolvedValue(tokenResponse('refresh-1'));
 
-    // Synchronously, with no await between them: the in-flight guard has to
-    // hold across `signIn`'s FIRST await (the S256 digest), not merely at its
-    // entry. Guarding at entry while claiming the slot after the digest let
-    // both callers through, and the loser's promise was abandoned unsettled.
+    // No await between them: `signIn` has to claim the slot before its S256
+    // digest. Claimed after it, both callers would get through and the loser's
+    // promise would never settle.
     const first = strategy.signIn();
     const second = strategy.signIn();
 
@@ -424,8 +392,8 @@ describe('NativeAuthStrategy', () => {
     const second = strategy.signIn();
 
     await expect(first).rejects.toThrow(/no browser/);
-    // The second caller holds the same promise. Clearing the record without
-    // settling it left this one waiting for the life of the app.
+    // The second caller joined the flow, so clearing the record without
+    // settling it would leave this one waiting for the life of the app.
     await expect(second).rejects.toThrow(/no browser/);
     expect(strategy.pendingState()).toBeNull();
   });
@@ -438,9 +406,8 @@ describe('NativeAuthStrategy', () => {
     await deliverCallback();
 
     await expect(flow).rejects.toThrow(/keychain/);
-    // adopt() puts the access token in memory BEFORE it writes the refresh
-    // token, so a throw there used to leave a half-session: a token in
-    // memory, a promise nobody would ever settle, and no renewal scheduled.
+    // `adopt` puts the access token in memory before it writes the refresh
+    // token, so a refused write must not leave a token that nothing renews.
     expect(strategy.accessToken()).toBeNull();
   });
 
@@ -468,9 +435,9 @@ describe('NativeAuthStrategy', () => {
     await renewal;
     await signOut;
 
-    // The write inside adopt() is itself an await, and a sign-out crossing it
-    // put the credential back into storage the user had just cleared. Queued
-    // behind the write, the sign-out finds it and removes it.
+    // Queued behind the write, the sign-out finds the credential and removes
+    // it. Run beside the write, it would clear storage that the write then
+    // fills again.
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     expect(strategy.accessToken()).toBeNull();
   });
@@ -482,22 +449,18 @@ describe('NativeAuthStrategy', () => {
     await strategy.renewNow();
     expect(strategy.accessToken()).not.toBeNull();
 
-    // Now the store goes unreadable, for THIS call and not the setup above.
+    // Unreadable for the sign-out, and not for the setup above.
     secure.get.mockRejectedValueOnce(new Error('keychain is locked'));
 
     await expect(strategy.signOut()).resolves.toBeUndefined();
 
-    // A store that cannot be read cannot be revoked from either. Rejecting
-    // here left the access token in memory and the UI signed in because the
-    // Keychain was briefly busy, which is the one outcome nobody asked for.
     expect(strategy.accessToken()).toBeNull();
   });
 
   it('settles the flow when the S256 digest itself fails', async () => {
-    // crypto.subtle missing or refusing. The pending record is claimed before
-    // this await, so a throw here used to leave it set and unsettled — and
-    // the NEXT sign-in joined that promise forever, with no browser ever
-    // opened and so no dismissal event to rescue it.
+    // The pending record is claimed before the digest, and with no browser
+    // opened no dismissal event will clear it. Left set, it would have the next
+    // sign-in join a promise that never settles.
     vi.stubGlobal('crypto', {
       getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
       subtle: { digest: () => Promise.reject(new Error('no subtle crypto')) },
@@ -506,7 +469,7 @@ describe('NativeAuthStrategy', () => {
     await expect(strategy.signIn()).rejects.toThrow(/no subtle crypto/);
     expect(strategy.pendingState()).toBeNull();
 
-    // And the next attempt is a fresh flow rather than a join onto a dead one.
+    // The next attempt is a fresh flow rather than a join onto a dead one.
     vi.stubGlobal('crypto', webcrypto);
     const { flow } = await startSignIn();
     expect(strategy.pendingState()).not.toBeNull();
@@ -514,7 +477,6 @@ describe('NativeAuthStrategy', () => {
   });
 
   it('does not resurrect the session when sign-out crosses the code exchange', async () => {
-    // The exchange is in flight when the user signs out.
     let releaseExchange!: (value: unknown) => void;
     fetchMock.mockImplementationOnce(
       () => new Promise((resolve) => (releaseExchange = resolve)),
@@ -526,18 +488,16 @@ describe('NativeAuthStrategy', () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
     const signOut = strategy.signOut();
 
-    // The flow must REJECT, not resolve, and at once rather than when the
-    // exchange returns. Resolving told CheckoutPage.signInAndReplay() that
-    // authentication had completed, so it replayed the order with no access
-    // token and collected another 401.
+    // At once, rather than when the exchange returns. Resolving would tell
+    // checkout that the user has signed in, and it would replay the order with
+    // no access token and collect another 401.
     await expect(flow).rejects.toThrow(/sign-out/i);
 
     releaseExchange(tokenResponse('refresh-1'));
     await callback;
     await signOut;
 
-    // Adopting the exchange's tokens would sign the user straight back in
-    // after they left. Nor may they be written and left for the sign-out to
+    // Nor may the exchange's tokens be written and left for the sign-out to
     // find: that stores a credential for a session nobody asked for.
     expect(strategy.accessToken()).toBeNull();
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
@@ -563,9 +523,8 @@ describe('NativeAuthStrategy', () => {
     const stale = strategy.renewNow();
     await vi.waitFor(() => expect(secure.set).toHaveBeenCalled());
 
-    // Sign out, and sign in again as someone else, before it resumes. A
-    // different username, so this session's token is a different string from
-    // the stale one and the assertions below cannot pass by accident.
+    // A different username, so that this session's token differs from the
+    // stale one and the assertions below cannot pass by accident.
     realm('brand-new', 'second-session');
     const signOut = strategy.signOut();
     const flow = strategy.signIn();
@@ -577,11 +536,9 @@ describe('NativeAuthStrategy', () => {
     await callback;
     await flow;
 
-    // The new session is NOT logged out, and — the part the unserialised
-    // strategy documented as a residual rather than fixing — it keeps its
-    // STORED credential too. The stale write used to land on top of the new
-    // session's value and its rollback then removed it; now the write
-    // finishes before the sign-out, which finishes before the sign-in.
+    // The stored credential is asserted as well as the session: a stale write
+    // that landed after the sign-in would replace it and leave the session in
+    // memory looking right.
     expect(strategy.user()()?.username).toBe('second-session');
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('brand-new');
   });
@@ -625,7 +582,7 @@ describe('NativeAuthStrategy', () => {
     await strategy.renewNow();
     fetchMock.mockClear();
 
-    // Sign out, with the revocation request parked.
+    // Sign out, with the logout request parked.
     let releaseRevoke!: (value: unknown) => void;
     fetchMock.mockImplementationOnce(
       () => new Promise((resolve) => (releaseRevoke = resolve)),
@@ -633,10 +590,8 @@ describe('NativeAuthStrategy', () => {
     const signOut = strategy.signOut();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
-    // Long enough for the 75% renewal to come due. Sign-out ends the session
-    // BEFORE it reads or revokes anything, so the timer is already cancelled:
-    // a renewal firing here would redeem the very token being revoked and
-    // rotate it to one nothing will ever revoke.
+    // Long enough for the 75% renewal to come due. A renewal sent here would
+    // redeem the token being revoked and rotate it to one nothing revokes.
     await vi.advanceTimersByTimeAsync(300_000);
     expect(fetchMock).toHaveBeenCalledOnce();
 
@@ -651,9 +606,8 @@ describe('NativeAuthStrategy', () => {
     fetchMock.mockResolvedValue(tokenResponse('refresh-2'));
     await strategy.renewNow();
 
-    // A renewal whose storage READ is suspended, and which will come back
-    // empty-handed. Its no-token branch used to call abandonSession()
-    // unconditionally.
+    // A renewal whose storage read is suspended and comes back empty, which
+    // has it end the session.
     let releaseRead!: (value: string | null) => void;
     secure.get.mockImplementationOnce(
       () => new Promise<string | null>((resolve) => (releaseRead = resolve)),
@@ -682,9 +636,8 @@ describe('NativeAuthStrategy', () => {
     await strategy.renewNow();
     fetchMock.mockClear();
 
-    // Renewal fires at 75% of a five-minute token, so a quarter of its life —
-    // 75 seconds — is still ahead of it. Signing the user out at the first
-    // failed attempt throws away a token that still works.
+    // Renewal fires at 75% of a five-minute token, so 75 seconds of a token
+    // that still works are ahead of it.
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await vi.advanceTimersByTimeAsync(225_000);
 
@@ -692,8 +645,7 @@ describe('NativeAuthStrategy', () => {
     expect(strategy.accessToken()).not.toBeNull();
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-2');
 
-    // And it retries, at 75% of whatever life is left — a backoff that comes
-    // out of the token's own exp rather than a number chosen here.
+    // The retry falls due at 75% of the 75 seconds left.
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
   });
@@ -710,9 +662,9 @@ describe('NativeAuthStrategy', () => {
     const signOut = strategy.signOut();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-    // A fresh interactive sign-in, asked for AFTER the sign-out began and
-    // while its revocation is outstanding — the checkout 401 path can do
-    // exactly this. It opens no browser until the sign-out has finished (#8).
+    // Asked for while the sign-out's logout request is outstanding, as the
+    // checkout 401 path can do. It opens no browser until the sign-out has
+    // finished.
     fetchMock.mockResolvedValue(tokenResponse('after-signout', 'second-session'));
     const flow = strategy.signIn();
     const callback = deliverCallback();
@@ -741,9 +693,8 @@ describe('NativeAuthStrategy', () => {
     // The browser showing the login page is closed with it.
     expect(browser.close).toHaveBeenCalled();
 
-    // And the return leg, if it arrives anyway, signs nobody in: signing out
-    // is the later instruction, and a flow started before it does not
-    // override it.
+    // The return leg, if it arrives anyway, signs nobody in: signing out is
+    // the later instruction.
     fetchMock.mockClear();
     fetchMock.mockResolvedValue(tokenResponse('sneaky'));
     await strategy.handleCallback(`blueprint://auth/callback?code=abc&state=${state}`);
@@ -759,10 +710,8 @@ describe('NativeAuthStrategy', () => {
 
     await deliverCallback();
 
-    // `pending` is cleared before the close, so a rejection there used to skip
-    // both the adoption and every `pending.reject()` — leaving signIn()'s
-    // caller waiting for the life of the app on a promise nothing could
-    // settle. Dismissing a tab is not worth that.
+    // The close comes before the adoption and the settlement, so a rejection
+    // let through there would skip both and leave the caller waiting.
     await expect(flow).resolves.toBeUndefined();
     expect(strategy.accessToken()).not.toBeNull();
   });
@@ -772,9 +721,9 @@ describe('NativeAuthStrategy', () => {
     fetchMock.mockResolvedValue(tokenResponse('refresh-2'));
     await strategy.renewNow();
 
-    // Revocation unreachable AND the store refusing to remove or overwrite:
-    // the credential survives, and initialize() would restore it on the next
-    // launch — a sign-out that silently did not sign anybody out.
+    // The realm is unreachable and the store refuses both a remove and an
+    // overwrite, so the credential survives and `initialize` would restore it
+    // at the next launch.
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     secure.remove.mockRejectedValue(new Error('keychain is locked'));
     secure.set.mockRejectedValue(new Error('keychain is locked'));
@@ -795,8 +744,8 @@ describe('NativeAuthStrategy', () => {
 
     await expect(strategy.signOut()).resolves.toBeUndefined();
 
-    // Overwritten with an empty value rather than left intact: `read` treats
-    // empty as absent, so the next launch restores nothing.
+    // `initialize` takes an empty value for no credential, so the next launch
+    // restores nothing.
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('');
     expect(strategy.accessToken()).toBeNull();
   });
@@ -809,8 +758,8 @@ describe('NativeAuthStrategy', () => {
     await expect(strategy.renewNow()).rejects.toThrow(/keychain/);
 
     // `adopt` sets the access token before it writes, and `initialize`
-    // swallows what `renewNow` throws — so without a rollback here a locked
-    // Keychain at launch left a token in memory that nothing would renew.
+    // swallows what `renewNow` throws, so without a rollback a locked Keychain
+    // at launch would leave a token in memory that nothing renews.
     expect(strategy.accessToken()).toBeNull();
   });
 
@@ -839,10 +788,9 @@ describe('NativeAuthStrategy', () => {
 
     await strategy.renewNow();
 
-    // Signed out, because there is no access token to attach. But the
-    // credential survives: a network that blinked says nothing about whether
-    // the realm would still honour it, and discarding it would force a login
-    // Keycloak never asked for.
+    // Signed out, because there is no access token to attach, but a network
+    // that blinked says nothing about whether the realm would still honour the
+    // stored credential.
     expect(strategy.accessToken()).toBeNull();
     expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-1');
     expect(secure.remove).not.toHaveBeenCalled();
@@ -857,7 +805,7 @@ describe('NativeAuthStrategy', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
 
     // Nothing in memory to time a retry by, so the backoff does: 15 s, then
-    // 30 s. Before #662 nothing ever asked again.
+    // 30 s.
     await vi.advanceTimersByTimeAsync(15_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(30_000 - 1);
@@ -937,7 +885,7 @@ describe('NativeAuthStrategy', () => {
     expect(strategy.accessToken()).toBeNull();
     expect(strategy.storedSession()()).toBe(true);
 
-    // Cleared, and the realm it could not reach reported (#691).
+    // Cleared, and the realm it could not reach reported.
     await expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
     expect(strategy.storedSession()()).toBe(false);
@@ -1005,8 +953,8 @@ describe('NativeAuthStrategy', () => {
     await strategy.signOut();
 
     // The logout endpoint, not the revocation endpoint: revoking the refresh
-    // token left the realm's SSO session alive in the system browser, where
-    // the next sign-in on the device could be answered with it.
+    // token leaves the realm's SSO session alive in the system browser
+    // (client-architecture.md §12).
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`${environment.auth.issuer}/protocol/openid-connect/logout`);
@@ -1014,12 +962,9 @@ describe('NativeAuthStrategy', () => {
     expect(body.get('client_id')).toBe('mobile-app');
     expect(body.get('refresh_token')).toBe('refresh-1');
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
-    // "Before" as an ordering, not just as "the logout is the first fetch":
-    // reading the token into a local and then clearing storage ahead of the
-    // logout call passes the assertions above while doing the thing they
-    // exist to forbid. Invocation order is what actually pins it — a logout
-    // that loses the race leaves a live session at the realm for its full
-    // idle timeout with nothing left on the device to end it with.
+    // Invocation order is what pins "before": reading the token into a local
+    // and clearing storage ahead of the logout would pass every assertion
+    // above.
     expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(
       secure.remove.mock.invocationCallOrder[0],
     );
@@ -1036,8 +981,7 @@ describe('NativeAuthStrategy', () => {
     await strategy.signOut();
 
     // A refusal is an answer about the request, so the token may still be
-    // live: kill at least that. An unreachable realm is not retried, since a
-    // second request to it would hold the queue for a second timeout.
+    // live.
     expect(fetchMock.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual([
       'logout',
       'revoke',
@@ -1053,15 +997,11 @@ describe('NativeAuthStrategy', () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     // Rejected only once the device is clear, so the account page can say
-    // the realm's session may still be live (#691).
+    // the realm's session may still be live.
     await expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
-    // A deliberate choice, not an oversight: the realm session outlives the
-    // sign-out until its idle timeout, and nobody holds a token to use in the
-    // meantime because the only copy is gone. Keeping the credential on the
-    // device so the logout could be retried would leave it available to
-    // whoever picks up a device its owner has finished with; the next
-    // sign-in's `prompt=login` is what keeps that session from answering it.
+    // Deliberate: a credential kept so that the logout could be retried would
+    // be there for whoever picks the device up (client-architecture.md §12).
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(strategy.accessToken()).toBeNull();
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
@@ -1087,8 +1027,8 @@ describe('NativeAuthStrategy', () => {
     await strategy.initialize();
 
     expect(strategy.accessToken()).not.toBeNull();
-    // The listener is registered by initialize, which is what makes the
-    // return from the system browser reach handleCallback at all.
+    // Without this listener the return from the system browser never reaches
+    // `handleCallback`.
     expect(urlOpen.handler).not.toBeNull();
   });
 
@@ -1096,9 +1036,8 @@ describe('NativeAuthStrategy', () => {
     store.set(REFRESH_TOKEN_KEY, 'expired');
     fetchMock.mockRejectedValue(new Error('offline'));
 
-    // A rejected app initializer aborts bootstrap, and main.ts only logs it:
-    // the whole application would render blank because one stored credential
-    // went stale (AuthService#initialize).
+    // A rejected app initializer aborts bootstrap, and the whole application
+    // renders blank (client-architecture.md §12).
     await expect(strategy.initialize()).resolves.toBeUndefined();
     expect(strategy.accessToken()).toBeNull();
   });
@@ -1108,10 +1047,8 @@ describe('NativeAuthStrategy', () => {
   });
 
   /**
-   * #8: the four interleavings five review rounds left open, written as
-   * interleavings rather than as tests of the guard that used to stand in each
-   * one's way. Each is two user-or-timer actions crossing an await; each
-   * failed against the guarded, unserialised strategy.
+   * Cases for the strategy's queue, most of them two user or timer actions
+   * that cross an `await` (client-architecture.md §15).
    */
   describe('one lifecycle operation at a time (#8)', () => {
     /** The refresh tokens whose realm session a sign-out ended. */
@@ -1132,7 +1069,7 @@ describe('NativeAuthStrategy', () => {
           ),
       );
       const renewal = strategy.renewNow();
-      // Settled, and with the realm it could not reach reported (#691).
+      // Settled, and with the realm it could not reach reported.
       const signedOut = expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
       await vi.advanceTimersByTimeAsync(60_000);
@@ -1144,8 +1081,8 @@ describe('NativeAuthStrategy', () => {
 
     it('bounds a response whose headers arrive and whose body never does', async () => {
       store.set(REFRESH_TOKEN_KEY, 'refresh-1');
-      // `fetch` resolves on the headers; the body is read afterwards, and a
-      // timer cleared at the headers left that read unbounded.
+      // `fetch` resolves on the headers and the body is read afterwards, so a
+      // timer cleared at the headers would leave that read unbounded.
       fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({
         ok: true,
         status: 200,
@@ -1155,7 +1092,7 @@ describe('NativeAuthStrategy', () => {
           ),
       }));
       const renewal = strategy.renewNow();
-      // Settled, and with the realm it could not reach reported (#691).
+      // Settled, and with the realm it could not reach reported.
       const signedOut = expect(strategy.signOut()).rejects.toBeInstanceOf(RealmSessionNotEnded);
 
       await vi.advanceTimersByTimeAsync(60_000);
@@ -1166,10 +1103,9 @@ describe('NativeAuthStrategy', () => {
     });
 
     it('does not read its own close of the browser as the user dismissing it', async () => {
-      // The real plugin fires `browserFinished` for ANY close, including the
-      // one the callback makes. The flow is still pending at that point now —
-      // it has to be, or a second sign-in would open a second browser — so
-      // the dismissal listener must tell a redeeming flow from an abandoned one.
+      // The close the callback makes fires the dismissal event here, while the
+      // flow is still pending, so the listener has to tell a redeeming flow
+      // from an abandoned one.
       await strategy.initialize();
       fetchMock.mockResolvedValue(tokenResponse('refresh-1'));
       browser.close.mockImplementation(async () => browser.finished?.());
@@ -1188,8 +1124,8 @@ describe('NativeAuthStrategy', () => {
       browser.close.mockImplementation(async () => browser.finished?.());
 
       // The sign-out abandons the open flow at once but closes its browser
-      // only at its turn in the queue, and that close fires the dismissal
-      // event — by which time the pending flow is a newer one, not yet open.
+      // only at its turn in the queue. That close fires the dismissal event
+      // when the pending flow is already a newer one, not yet open.
       const signOut = strategy.signOut();
       const second = strategy.signIn();
       await expect(first).rejects.toThrow(/sign-out/i);
@@ -1235,10 +1171,9 @@ describe('NativeAuthStrategy', () => {
     it('a sign-in abandoned inside its digest window opens no browser over the next one', async () => {
       realm('refresh-1');
 
-      // Synchronously, with no await between them: the first flow is still on
-      // its S256 digest when the sign-out abandons it and a second flow
-      // claims the slot. The first used to carry on into `browser.open`
-      // regardless, putting a dead flow's login page over the live one.
+      // No await between them: the first flow has not reached `browser.open`
+      // when the sign-out abandons it and a second flow claims the slot.
+      // Carrying on would put a dead flow's login page over the live one.
       const first = strategy.signIn();
       void first.catch(() => undefined);
       const signOut = strategy.signOut();
@@ -1261,9 +1196,9 @@ describe('NativeAuthStrategy', () => {
       const renewal = strategy.renewNow();
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
-      // A whole interactive sign-in requested while that renewal is on the
-      // wire. A sign-in never advanced `sessionGeneration`, so the renewal's
-      // check passed afterwards and its refusal ended the NEW session.
+      // A whole interactive sign-in asked for while that renewal is on the
+      // wire. Its refusal drops the stored credential, so it has to be handled
+      // before the new session writes one.
       realm('after-sign-in', 'second-session');
       const flow = strategy.signIn();
       const callback = deliverCallback();
@@ -1290,10 +1225,9 @@ describe('NativeAuthStrategy', () => {
       const signOut = strategy.signOut();
       await vi.waitFor(() => expect(browser.close).toHaveBeenCalled());
 
-      // A sign-in that begins after the sign-out and completes while it is
-      // still closing the browser. Sign-out took its `adoptions` snapshot
-      // after that await, so it counted this session as its own, revoked its
-      // refresh token and cleared it.
+      // Asked for while the sign-out is still closing the browser, and before
+      // it reads the stored token. Completed there, this session would be the
+      // one whose token the sign-out reads, revokes and clears.
       realm('after-sign-in', 'second-session');
       const flow = strategy.signIn();
       const callback = deliverCallback();
@@ -1317,10 +1251,8 @@ describe('NativeAuthStrategy', () => {
       const callback = deliverCallback();
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
-      // `handleCallback` used to clear the flow before the exchange, which
-      // dropped the in-flight guard while `first` was still unsettled: this
-      // call minted a second flow and opened a second browser, and the first
-      // callback's `close()` then dismissed it.
+      // The flow has to keep its slot through the exchange, or this call starts
+      // a second flow while `first` is still unsettled.
       const second = strategy.signIn();
       expect(strategy.pendingState()).toBe(state);
 
@@ -1348,7 +1280,7 @@ function fakeBrowserPlugin() {
   return plugin;
 }
 
-/** Android's order (#28): `close()` resolves first, and the event follows it. */
+/** Android's order: `close()` resolves first, and the event follows it. */
 function finishLaterOnClose(plugin: ReturnType<typeof fakeBrowserPlugin>, delayMs = 500): void {
   plugin.close.mockImplementation(async () => {
     setTimeout(() => plugin.emit?.(), delayMs);
@@ -1408,7 +1340,7 @@ describe('adaptBrowser', () => {
     await vi.advanceTimersByTimeAsync(1);
     await closing;
 
-    // The stated residual: nothing is waiting any more, so nothing absorbs it.
+    // Nothing is waiting past the bound, so nothing absorbs the event.
     plugin.emit?.();
     expect(dismissed).toHaveBeenCalledOnce();
   });
@@ -1429,7 +1361,7 @@ describe('adaptBrowser', () => {
     await adapter.close();
     expect(vi.getTimerCount()).toBe(0);
 
-    // `browserFinished` on iOS is only ever the Done button.
+    // On iOS `browserFinished` is only ever the user's own dismissal.
     plugin.emit?.();
     expect(dismissed).toHaveBeenCalledOnce();
   });
@@ -1481,10 +1413,10 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
     const signOut = strategy.signOut();
     const second = strategy.signIn();
     await expect(first).rejects.toThrow(/sign-out/i);
-    // Waited for before the clock is moved on purpose: without the adapter's
-    // wait, the second tab opens while the old tab's event is still to come,
-    // which is the order #28 describes. (`waitFor` advances the fake clock as
-    // it polls, which is what lets the waiting close see its event.)
+    // Waited for before the clock is moved: without the adapter's wait, the
+    // second tab opens while the old tab's event is still to come. `waitFor`
+    // advances the fake clock as it polls, which is what lets the waiting
+    // close see its event.
     await vi.waitFor(() => expect(plugin.open).toHaveBeenCalledTimes(2));
     await vi.advanceTimersByTimeAsync(CLOSE_EVENT_BOUND_MS * 2);
     await signOut;

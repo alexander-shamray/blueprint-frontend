@@ -13,12 +13,9 @@ import { ProductImageUpload, ProductImageUploadRequest } from './types';
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 32 * 1024;
 
 /**
- * Backend E.6.11, the product image upload, in its two hops. The first is the
- * BFF's, through the gateway's `web-bff` route; the second goes to the object
- * store the BFF signed for, which is a second host and the exception
- * `client-architecture.md` §11 argues.
- *
- * Knows HTTP and the wire types and nothing about screens (spec §3).
+ * The product image upload in its two hops (backend E.6.11): the BFF, through the
+ * gateway, signs a URL, and the bytes go straight to the object store it names.
+ * `client-architecture.md` §11 argues that second host.
  */
 @Injectable({ providedIn: 'root' })
 export class ProductImagesApi {
@@ -35,13 +32,9 @@ export class ProductImagesApi {
   }
 
   /**
-   * The bytes, straight to the store. Only `Content-Type` is set from the
-   * signed headers: `Content-Length` is a header the browser forbids a script
-   * to set, and it sends the file's own length, which is the size `issue` was
-   * told. No interceptor that reads the gateway touches this request, because
-   * its URL is not the gateway's: no bearer goes to the store, and its refusals
-   * are not the gateway limiter's to count. The time bound is every request's,
-   * and this one states its own.
+   * Only `Content-Type` is set from the signed headers: the browser forbids a
+   * script to set `Content-Length` and sends the file's own, so `file` must be the
+   * one whose size `issue` was told (`client-architecture.md` §11).
    */
   upload(upload: ProductImageUpload, file: Blob): Observable<void> {
     const contentType = upload.headers['Content-Type'] ?? file.type;

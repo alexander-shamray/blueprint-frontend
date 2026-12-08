@@ -41,10 +41,8 @@ describe('CheckoutHandoff', () => {
   });
 
   it('does not invalidate a quote the moment it is set', () => {
-    // The trap in a version check: stamp the quote with the version it will
-    // be compared against a beat later, and it can read as stale on the very
-    // tick it was recorded. `set()` records the version in force NOW, which
-    // is by definition the basket the quote was priced for.
+    // The version has moved since the handoff was built, so a stamp of any
+    // version but the current one reads as stale at once.
     store.add(product('p2'));
     handoff.set(quote);
 
@@ -54,9 +52,8 @@ describe('CheckoutHandoff', () => {
   it('reports no quote once the basket has been mutated from anywhere', () => {
     handoff.set(quote);
 
-    // Not through CartPage, and that is the whole point: this is the call
-    // ProductsPage.addToCart() makes. Invalidation is tied to the mutation,
-    // so a screen that knows nothing about quotes still invalidates one.
+    // The call `ProductsPage.addToCart()` makes, from a screen that knows
+    // nothing about quotes.
     store.add(product('p2'));
 
     expect(handoff.quote()).toBeNull();
@@ -73,8 +70,6 @@ describe('CheckoutHandoff', () => {
   it('leaves a quote alone when a mutator changed nothing', () => {
     handoff.set(quote);
 
-    // setQuantity for a product the cart does not hold is a no-op — the
-    // basket the quote was priced for is unchanged, so the quote is not.
     store.setQuantity('not-in-the-cart', 4);
 
     expect(handoff.quote()).toBe(quote);

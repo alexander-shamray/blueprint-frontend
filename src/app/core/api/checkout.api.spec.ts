@@ -36,8 +36,7 @@ describe('CheckoutApi', () => {
 
     const request = controller.expectOne((r) => r.url === URL);
 
-    // The verb is the contract (ADR-045): the old GET answers 405 now, and a
-    // 405 is indistinguishable on this side from the platform being down.
+    // The verb is the contract (backend ADR-045): a GET is answered 405.
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       currency: 'EUR',
@@ -54,10 +53,8 @@ describe('CheckoutApi', () => {
   });
 
   it('sends every line, including a repeated product', () => {
-    // The BFF merges a repeated product, as Order.AddLine does one service
-    // over, and the reply echoes the summed Quantity so the merge is visible.
-    // Deduplicating here — which the old GET did, correctly, because an id
-    // carried no information — would now discard part of the basket.
+    // The BFF merges a repeated product and echoes the summed quantity, so
+    // deduplicating here would discard part of the basket.
     api
       .quote(
         [

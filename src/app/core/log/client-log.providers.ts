@@ -9,13 +9,9 @@ import { filter } from 'rxjs';
 import { ClientLog, pathOf } from './client-log';
 
 /**
- * The navigation half of #93: every completed navigation, as the path it
- * landed on. The OAuth return lands on `/?code=…&state=…`, which is why only
- * the path is kept. `core` knows routes as strings and nothing about the
- * screens behind them (spec §3).
- *
- * The request half is `clientLogInterceptor`, which `app.config.ts` lists
- * beside the other interceptors.
+ * Records each completed navigation by its path alone, because the OAuth return
+ * lands on `/?code=…&state=…`. Requests are recorded by `clientLogInterceptor`,
+ * which is listed with the other interceptors and not provided here.
  */
 export function provideClientLog(): EnvironmentProviders {
   return makeEnvironmentProviders([

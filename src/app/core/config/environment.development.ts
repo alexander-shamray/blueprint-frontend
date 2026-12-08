@@ -1,13 +1,9 @@
 import type { Environment } from './environment.model';
 
 /**
- * Every value here is read from the backend's Compose stack rather than chosen:
- * - gateway 5000       deploy/compose/services/gateway.yml:34
- * - Keycloak 8080      deploy/compose/infrastructure.yml (KC_HOSTNAME)
- * - redirect 5173      realm-export.json, web-app.redirectUris + webOrigins,
- *                      and gateway.yml:32's Cors__Origins__0
- * A client that needed any of these changed would be a client the backend has
- * to accommodate, which is backwards.
+ * The backend's Compose stack owns these hosts (client-architecture.md §11):
+ * `gateway.yml` port 5000 and the CORS origin 5173, `infrastructure.yml`
+ * Keycloak's 8080, and `realm-export.json` the redirect URIs it admits.
  */
 export const environment: Environment = {
   production: false,

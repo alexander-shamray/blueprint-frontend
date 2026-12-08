@@ -2,13 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #99, `docs/client-architecture.md` §16: the service worker caches the shell
- * and nothing else, and these cases hold that boundary where a later edit
- * would move it. The subject is what the worker is *allowed to see*, not what
- * a build produced: `src/ngsw-config.json` is read as data, and every pattern
- * in it is run against the URLs that must never be cached.
- */
+// A cached price or stock figure is a stale one shown as current, so the worker
+// caches the shell and nothing else (client-architecture.md §16). Each pattern
+// of `ngsw-config.json` is run against the URLs that must never be cached, so
+// one widened later fails here.
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const json = <T>(path: string) => JSON.parse(read(path)) as T;
@@ -41,7 +38,7 @@ function matches(pattern: string, url: string): boolean {
   return new RegExp(`^${source}$`).test(url);
 }
 
-/** What the worker must never answer from cache: the platform, and the identity provider's round trip. */
+/** The platform's answers, and the identity provider's round trip. */
 const NEVER_CACHED = [
   '/api/v1/catalog/products',
   '/api/v1/orders',

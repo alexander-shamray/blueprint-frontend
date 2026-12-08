@@ -35,8 +35,7 @@ export class PagedList<T> {
   /**
    * Captured by each read and checked when its reply lands. One a later restart
    * overtook would otherwise append its rows to the new sequence and move its
-   * cursor (`docs/client-architecture.md` §12, *A response can outlive the state
-   * it was computed for*).
+   * cursor (`docs/client-architecture.md` §12).
    */
   private generation = 0;
 
@@ -76,24 +75,19 @@ export class PagedList<T> {
   );
   readonly reachedEnd = computed(() => !this.hasMoreState() && this.itemsState().length > 0);
 
-  /**
-   * Whether the infinite scroll may ask for another page on its own. Four
-   * reasons to stop, each its own fact:
-   *
-   * - the platform has no more pages;
-   * - the last read failed, and asking again into a 429 is how a limit becomes
-   *   a loop, so Try again is how the user says otherwise;
-   * - the window is open, which a request this list never made can do;
-   * - a first page is out. `loadMore()` bumps no generation, so it would ask for
-   *   that page again and both replies would be applied. A later page is not
-   *   stopped here: Ionic holds its own scroll until `complete()`, and disabling
-   *   it mid-load turns that call into a no-op.
-   */
+  /** Whether the infinite scroll may ask for another page on its own: four reasons to stop it. */
   readonly canLoadMore = computed(
     () =>
       this.hasMoreState() &&
+      // Asking again into a 429 is how a limit becomes a loop, so after a failure
+      // only Try again asks.
       this.errorState() === null &&
+      // A request this list never made can open the window.
       !this.source.rateLimit.blocked() &&
+      // A first page is out: `loadMore()` bumps no generation, so it would ask for
+      // that page again and both replies would be applied. A later page does not
+      // stop it: Ionic holds its own scroll until `complete()`, and disabling it
+      // mid-load turns that call into a no-op.
       !(this.loadingState() && (this.itemsState().length === 0 || this.restartingState())),
   );
 

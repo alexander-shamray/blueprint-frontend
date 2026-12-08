@@ -31,20 +31,16 @@ describe('RateLimitWindows', () => {
       expect(windows.authenticated.remaining()).toBe(3);
       expect(windows.authenticated.blocked()).toBe(true);
 
-      // The defect this class exists to fix: the banner used to render the
-      // mapped number once and never touch it again, so "Retry in 60s" still
-      // said 60 a minute later. A second of wall clock must move it.
       vi.advanceTimersByTime(1000);
       expect(windows.authenticated.remaining()).toBe(2);
 
       vi.advanceTimersByTime(2000);
       expect(windows.authenticated.remaining()).toBe(0);
-      // The other half of spec §6's 429 row: the action is disabled for the
-      // length of the window and released at the end of it, rather than
-      // staying dead until something else happens to re-render.
+      // Spec §6's 429 row disables the action for the length of the window, so
+      // it is released at the end of it with nothing else happening.
       expect(windows.authenticated.blocked()).toBe(false);
 
-      // And nothing keeps counting past zero into negative seconds.
+      // Nothing counts on past zero into negative seconds.
       vi.advanceTimersByTime(5000);
       expect(windows.authenticated.remaining()).toBe(0);
     });
@@ -52,10 +48,9 @@ describe('RateLimitWindows', () => {
     it('counts wall clock, not ticks, so a suspended app does not resume a dead window', () => {
       windows.forPartition('authenticated').open(rateLimited(30));
 
-      // The app goes to the background: a throttled browser tab fires its
-      // interval roughly once a minute, and a suspended Capacitor WebView
-      // does not fire it at all. Time passes without ticks — so the clock
-      // moves 30 seconds here and only ONE tick follows it.
+      // In the background a throttled browser tab fires its interval roughly
+      // once a minute, and a suspended Capacitor WebView not at all, so the
+      // clock moves 30 seconds here and only one tick follows it.
       vi.setSystemTime(Date.now() + 30_000);
       vi.advanceTimersByTime(1000);
 
@@ -69,9 +64,8 @@ describe('RateLimitWindows', () => {
       windows.forPartition('authenticated').open(rateLimited(0));
 
       expect(windows.authenticated.blocked()).toBe(false);
-      // No wait means no banner is owed: the page that made the request still
-      // renders its own mapped error, and a page that made no request has
-      // nothing to say about this one.
+      // The page that made the request still renders its own mapped error, and
+      // no other page has a wait to explain.
       expect(windows.authenticated.refusal()).toBeNull();
     });
 
@@ -90,8 +84,7 @@ describe('RateLimitWindows', () => {
       vi.advanceTimersByTime(4000);
       expect(windows.authenticated.remaining()).toBe(6);
 
-      // A different refusal with a different budget — the platform's latest
-      // word, not a remainder of the first one.
+      // The platform's latest word replaces the remainder of the first one.
       windows.forPartition('authenticated').open(rateLimited(20));
 
       expect(windows.authenticated.remaining()).toBe(20);
@@ -99,25 +92,21 @@ describe('RateLimitWindows', () => {
 
     it('ignores a close from before the refusal that is standing', () => {
       const window = windows.forPartition('authenticated');
-      // What a request holds when it goes out, before anything has been
-      // refused.
+      // What a request reads as it goes out, before anything is refused.
       const epoch = window.epoch;
 
       window.open(rateLimited(30));
-      // ...and now that earlier request's 200 finally lands. It was admitted,
-      // but it was admitted BEFORE the refusal that is standing, so it is not
-      // evidence about the bucket as it is now.
+      // That request's 200 lands. It was admitted before the refusal that is
+      // standing, so it is no evidence about the bucket since.
       window.close(epoch);
 
       expect(windows.authenticated.blocked()).toBe(true);
     });
 
     it('carries the refusal that opened it, and drops it when the window closes', () => {
-      // This is what lets a page with no error of its own explain the wait.
-      // Before the windows were shared, a 429 could only ever be shown by the
-      // page that provoked it; now the countdown can be running because of
-      // something the customer did on another tab, and a disabled button with
-      // no banner above it is the client knowing and not saying.
+      // The countdown can be running because of something the customer did on
+      // another tab. Without the refusal, a page with no error of its own would
+      // show a disabled button and no reason for it.
       const refusal = rateLimited(30);
       windows.forPartition('authenticated').open(refusal);
 
@@ -130,10 +119,8 @@ describe('RateLimitWindows', () => {
 
   describe('the two partitions', () => {
     it('keeps the catalogue window out of an authenticated refusal', () => {
-      // Two policies in `Gateway.Api/appsettings.json`, assigned per route:
-      // the public listing takes a fixed window of 100 a minute per IP, and
-      // everything else a token bucket of 300 a minute per subject. Different
-      // buckets, so emptying one says nothing about the other.
+      // The gateway keeps a bucket per policy (`client-architecture.md` §10), so
+      // emptying one says nothing about the other.
       windows.forPartition('authenticated').open(rateLimited(30));
 
       expect(windows.catalogue.blocked()).toBe(false);
@@ -148,12 +135,8 @@ describe('RateLimitWindows', () => {
   });
 
   it('stops its interval when the injector that owns it is destroyed', () => {
-    // The windows outlive every page, so nothing else will ever stop them.
-    // An interval that survives its injector goes on writing to a signal once
-    // a second for the length of the window — and this app is zoneless, so
-    // nothing would notice it happening.
-    // Provided in the child rather than inherited, so the instance under test
-    // takes its DestroyRef from the injector this test destroys.
+    // Provided in the child and not inherited, so the instance under test takes
+    // its `DestroyRef` from the injector this test destroys.
     const injector = createEnvironmentInjector(
       [RateLimitWindows],
       TestBed.inject(EnvironmentInjector),

@@ -3,17 +3,9 @@ import { Preferences } from '@capacitor/preferences';
 import type { CartLine } from './cart.store';
 
 /**
- * One check per `CartLine` field, typed so that the two definitions cannot
- * drift apart silently: adding, renaming or removing a field on `CartLine`
- * fails compilation here until this table says how to read it (issue #9).
- *
- * Each check is exactly what `CartLine` declares plus what `CartStore`
- * enforces, and no stricter: anything `write()` can be handed, `read()` must
- * give back, or a value the store accepted empties the cart on next launch.
- * So `quantity` is above zero — `setQuantity` removes a line at nought or
- * below — and not an integer, which the store never requires; and the strings
- * are not required to be non-empty, because nothing upstream refuses one.
- * Finite, because `JSON.stringify` writes `NaN` and `Infinity` as `null`.
+ * Keyed by `CartLine`, so a field added there does not compile until it is
+ * here. No check may be stricter than `CartStore`, which allows a fractional
+ * quantity and an empty string, or a cart it stored would read back as empty.
  */
 const FIELDS: { readonly [K in keyof CartLine]-?: (value: unknown) => boolean } = {
   productId: (value) => typeof value === 'string',
@@ -43,10 +35,9 @@ function toCartLine(element: unknown): CartLine | null {
 export const UNREAD_OWNER = Symbol('unread cart owner');
 
 /**
- * Capacitor Preferences on every platform, which on the web is localStorage
- * behind the same interface. The cart is not a secret and not a credential —
- * that distinction is why the refresh token goes to secure storage (spec §4.2)
- * and this does not.
+ * Capacitor Preferences on every platform, which on the web is localStorage.
+ * The cart is neither a secret nor a credential, so it does not need the secure
+ * storage that the refresh token goes to (spec §4.2).
  */
 @Injectable({ providedIn: 'root' })
 export class CartPersistence {
@@ -85,8 +76,7 @@ export class CartPersistence {
       const parsed: unknown = JSON.parse(value);
       if (!Array.isArray(parsed)) return [];
       // All or nothing. A cart with one unreadable line dropped is a different
-      // cart presented as the customer's; an empty one is visibly lost, which
-      // is what the corrupt-entry branch below already chooses.
+      // cart presented as the customer's, where an empty one is visibly lost.
       const lines = parsed.map(toCartLine);
       return lines.every((line) => line !== null) ? (lines as CartLine[]) : [];
     } catch {
@@ -102,9 +92,8 @@ export class CartPersistence {
 
   /**
    * The subject the stored cart belongs to, null for a basket nobody signed in
-   * has adopted, or `UNREAD_OWNER` when storage refuses the read: `CartOwnership`
-   * takes that as somebody else's, which costs at most a basket the refused
-   * cart read had already emptied.
+   * has adopted, or `UNREAD_OWNER` when storage refuses the read: no sign-in
+   * matches it, so none adopts a basket whose owner is unknown.
    */
   async readOwner(): Promise<string | null | typeof UNREAD_OWNER> {
     try {

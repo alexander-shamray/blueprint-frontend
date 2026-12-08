@@ -2,20 +2,9 @@ import { Injectable } from '@angular/core';
 import { ErrorKind } from '../errors/error-mapper';
 
 /**
- * What the client records about itself, and nothing else (#93). Each member
- * is a fact the client already holds at one of its seams, and none carries
- * a value somebody typed or a credential:
- *
- * - a `path` is a URL's path alone. A query string can carry the
- *   authorization `code` and `state` on the OAuth return, and a fragment can
- *   carry a token, so neither is ever kept;
- * - a request's body is read for its `commandId` and for nothing else, so an
- *   address, a name or a price never reaches a log;
- * - no header is read, so the bearer token cannot be.
- *
- * The correlation id is the point: it is the reference the error banner
- * shows, and with it a failure can be found in the backend's own logs after
- * the banner has gone.
+ * What the client records about itself. No member may carry a credential or a
+ * value somebody typed (client-architecture.md §10). The correlation id finds a
+ * failure in the backend's logs after the banner that showed it has gone.
  */
 export type ClientLogEvent =
   | { readonly kind: 'navigation'; readonly path: string }
@@ -39,31 +28,26 @@ export type ClientLogEvent =
     };
 
 /**
- * The seam where a vendor adapter or OpenTelemetry-web goes later. One
- * adapter today, the console, and no network: choosing a vendor is not this
- * port's decision.
- *
- * An abstract class rather than an InjectionToken, as `AuthService` is, so
- * the default adapter can be the class's own `useFactory`.
+ * The seam a vendor or OpenTelemetry-web adapter goes into
+ * (client-architecture.md §10). An abstract class and not an `InjectionToken`,
+ * so the default adapter can be its own `useFactory`.
  */
 @Injectable({ providedIn: 'root', useFactory: () => new ConsoleClientLog() })
 export abstract class ClientLog {
   abstract record(event: ClientLogEvent): void;
 }
 
-/**
- * Writes each event to the browser console at `info`, under one prefix a
- * reader can filter on. The unit suite never sees it: it is reached only
- * through the interceptor and the navigation recorder, which only
- * `app.config.ts` provides, and no spec but their own configures either.
- */
+/** The default adapter, which sends nothing anywhere; its prefix is there to filter on. */
 export class ConsoleClientLog extends ClientLog {
   record(event: ClientLogEvent): void {
     console.info('[client-log]', event);
   }
 }
 
-/** A URL's path, without its query or fragment, whether absolute or relative. */
+/**
+ * The path of an absolute or relative URL. The OAuth return carries its `code`
+ * in the query, and a fragment can carry a token, so neither is kept.
+ */
 export function pathOf(url: string): string {
   const cut = url.search(/[?#]/);
   const bare = cut === -1 ? url : url.slice(0, cut);

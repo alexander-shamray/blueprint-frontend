@@ -2,14 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 /**
- * Whether the browser believes it has a network (#99).
- *
- * `navigator.onLine` is a hint and only one way: `false` is reliable, `true`
- * means a network interface is up and nothing more, so a captive portal or a
- * dead gateway reads as online. That is the right strength for what this
- * drives, which is a banner saying that what is on screen was loaded earlier.
- * It never decides whether a request is sent: the request is sent and its
- * failure is the platform's answer, mapped by the error mapper as any other.
+ * Whether the browser believes it has a network. `true` means only that an
+ * interface is up, so a captive portal or a dead gateway reads as online. Never
+ * gate a request to the platform on this: send it, and map its failure.
  */
 @Injectable({ providedIn: 'root' })
 export class OnlineStatus {

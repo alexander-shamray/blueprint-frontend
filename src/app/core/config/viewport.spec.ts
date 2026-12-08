@@ -2,17 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #86, `docs/client-architecture.md` §15: the page draws under the notch, so
- * `env(safe-area-inset-*)` carries the real insets and Ionic's
- * `--ion-safe-area-*` variables pad the header and the tab bar by them.
- *
- * The subject is the one attribute that turns that on. Without
- * `viewport-fit=cover` the browser keeps the page inside the safe area and
- * every inset reads zero, so Ionic's handling is present and does nothing; no
- * other gate would notice, because the page still renders. What it does on a
- * device is not asserted here and has not been measured.
- */
+// Without `viewport-fit=cover` every `env(safe-area-inset-*)` reads zero, so
+// Ionic's `--ion-safe-area-*` variables pad nothing. The page still renders, so
+// no other gate would notice. What it looks like on a device is not covered
+// here (client-architecture.md §15).
 const html = readFileSync(join(process.cwd(), 'src', 'index.html'), 'utf8');
 
 /** The `content` of the live viewport meta tag, whatever order its attributes are in. */

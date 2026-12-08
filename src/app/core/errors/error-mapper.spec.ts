@@ -142,9 +142,8 @@ describe('mapError', () => {
   });
 
   it('409 command.id_reused is a fourth kind, not an already-committed one', () => {
-    // ADR-057: the id's first command completed, and THIS one, which differs
-    // from it, was refused without running. Read as alreadyCommitted, the
-    // checkout page would report the edited request as the order placed.
+    // The edited request was refused without running (backend ADR-057). Read as
+    // `alreadyCommitted`, checkout would report it as the order placed.
     const result = mapError(
       problem(409, {
         status: 409,
@@ -162,8 +161,7 @@ describe('mapError', () => {
   });
 
   it('409 with a code this client does not know falls back to the same kind', () => {
-    // A fifth producer added after this client shipped must still forbid the
-    // retry, exactly as an absent code does.
+    // The backend can add a producer that a shipped client has not heard of.
     expect(mapError(problem(409, { status: 409, code: 'request.something_new' })).kind).toBe(
       'alreadyCommitted',
     );

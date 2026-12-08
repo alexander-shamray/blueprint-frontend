@@ -11,14 +11,10 @@ import {
   StartTurn,
 } from './protocol';
 
-/**
- * The TypeScript mirror held to its owner (AI assistant design §14,
- * "Protocol"): each golden file the backend's C# records are tested against
- * equals a value typed here, so a field renamed, added or retyped on either
- * side fails one of the two. `golden/` is a copy; `e2e/assistant-drift.spec.ts`
- * holds the copy to the backend's own files, in the one CI job that checks the
- * backend out.
- */
+// Each golden file, which the backend's C# records are tested against too,
+// equals a value typed here, so a field renamed, added or retyped on either side
+// fails one of the two (AI assistant design §14). `golden/` is a copy, and
+// `e2e/assistant-drift.spec.ts` holds it to the backend's own files.
 const GOLDEN = join(process.cwd(), 'src', 'app', 'core', 'assistant', 'golden');
 
 function golden(name: string): unknown {

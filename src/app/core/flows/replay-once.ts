@@ -19,9 +19,8 @@ export interface Refused {
 
 /**
  * Spec §6's 401 row: sign in, then send what was refused again, once
- * (`docs/client-architecture.md` §22). On the web the replay is never reached,
- * because `signIn()` is a redirect the page does not survive (spec §4.1); the
- * native strategy returns with the page still standing (spec §4.2).
+ * (`docs/client-architecture.md` §22). Only native reaches the replay: on the web
+ * `signIn()` is a redirect the page does not survive (spec §4.1, §4.2).
  */
 export class ReplayOnce {
   /**
@@ -57,8 +56,8 @@ export class ReplayOnce {
         const blocked = this.rateLimit.blocked();
         if (!blocked && this.replay(key, send)) return;
 
-        // Signed in with nothing sent: the 401's banner is no longer true. An
-        // open window's own countdown takes its place.
+        // Somebody signed in must not be left reading the 401's "Sign in to
+        // continue.". An open window's own countdown takes its place.
         if (error()?.kind === 'signIn') error.set(blocked ? null : unsent());
       },
       // `unknown`: `signIn()` can reject with a bare string when discovery fails.

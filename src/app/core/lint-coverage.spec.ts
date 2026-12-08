@@ -5,23 +5,13 @@ import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-/**
- * #253: the lint gate is the list of files `ng lint` reads, and a gate that
- * silently stops covering the newest surface is the most-repeated failure in
- * these repositories. `e2e/` sat outside it for months, and `e2e/*.mts` was
- * ignored even when ESLint was pointed at it, because the TypeScript block of
- * `eslint.config.js` matched `*.ts` only.
- *
- * So this test's subject is what the gate looks at, not what it found: every
- * TypeScript file in the repository either falls under `angular.json`'s
- * `lintFilePatterns` or is named below with the reason it does not, every file
- * the patterns reach has an ESLint configuration (an unconfigured file is
- * "ignored", which reads as clean), and the e2e type-check covers everything
- * under `e2e/`.
- */
+// A file the lint gate does not read looks the same as a clean one, so these
+// cases judge what the gate looks at and not what it found: a new directory or
+// extension that `lintFilePatterns`, `eslint.config.js` or the e2e `tsconfig`
+// does not reach fails here.
 const root = process.cwd();
 
-/** Trees that hold no source this repository writes: dependencies, output, native projects, tooling. */
+/** Dependencies, build output, native projects and tooling, whose TypeScript is not judged. */
 const NOT_SOURCE = new Set([
   '.angular',
   '.claude',
@@ -36,13 +26,13 @@ const NOT_SOURCE = new Set([
   'test-results',
 ]);
 
-/** TypeScript the lint target deliberately does not read. Empty is the goal; a row needs a reason. */
+/** TypeScript the lint target leaves out on purpose, each file with its reason. */
 const UNLINTED = new Map<string, string>([]);
 
 /**
- * #330: the files a commit could carry, tracked or untracked, and nothing git ignores. A disk walk
- * also read the session state tools write into ignored trees such as `.remember/`, which CI never
- * sees, and failed every local run that held one; an untracked file nobody ignored still counts.
+ * The files a commit could carry, untracked ones included. A walk of the disk
+ * would also judge what tools write into ignored trees such as `.remember/`,
+ * which CI never sees.
  */
 function walk(): string[] {
   const listed = execFileSync(
@@ -124,8 +114,8 @@ describe('the lint target', () => {
     const bound = rules.find((rule) => !isOff(rule));
     expect(bound).toEqual([2, { max: 400, skipBlankLines: true, skipComments: true }]);
 
-    // An exempted file that has been split no longer breaks the rule, and its
-    // exemption would let it grow back, so each has to break it still.
+    // An exemption left on a file within the limit would let it grow back, so
+    // each exempt file has to break the rule.
     const exempt = read.filter((_, index) => isOff(rules[index]));
     const strict = new ESLint({
       cwd: root,

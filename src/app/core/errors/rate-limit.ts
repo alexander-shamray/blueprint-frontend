@@ -2,11 +2,8 @@ import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angul
 import { DisplayError } from './error-mapper';
 
 /**
- * What a page binds to. Three signals and no way to open or close anything:
- * a page renders a window, it does not decide one is open — the gateway does
- * that, and `rateLimitInterceptor` is what hears it. The two fields on
- * `RateLimitWindows` are typed as this for that reason, so the distinction is
- * enforced rather than merely stated.
+ * What a page binds to. It gives no way to open or close a window, because the
+ * gateway decides that and `rateLimitInterceptor` is what hears it.
  */
 export interface RateLimitView {
   /** Seconds left in the window; 0 when no window is open. */
@@ -26,26 +23,9 @@ export interface RateLimitView {
 }
 
 /**
- * Spec §6's 429 row: "`Retry-After` parsed, the action disabled for that long
- * with a countdown."
- *
- * `error-mapper.ts` does the parsing; this does the other two thirds. The
- * banner used to render `retryAfterSeconds` once and never touch it again, so
- * "Retry in 60s" still said 60 a minute later, and nothing stopped the user
- * from tapping straight back into the limiter in the meantime.
- *
- * One instance per gateway limiter policy, held by `RateLimitWindows` — NOT
- * one per page, which is what this replaced. The predecessor was a page field
- * (`new RetryCountdown(this.error)`) watching that page's error signal, and
- * the mismatch was structural: five pages meant five independent countdowns
- * over two shared buckets, so a 429 on Cart disabled Get quote and left
- * Publish, the catalogue and everything else drawing on a bucket that was
- * already empty.
- *
- * Driven imperatively rather than by an `effect` over an error signal, which
- * is also a simplification: the effect had to be wrapped in `untracked` so
- * that its own tick could not restart the window it was counting. There is no
- * such hazard when the only writer is an HTTP response.
+ * The countdown of spec §6's 429 row, and the action disabled while it runs;
+ * `mapError` parses the `Retry-After`. One per gateway limiter policy and not
+ * per page, since pages share a bucket (`client-architecture.md` §10).
  */
 export class RateLimitWindow implements RateLimitView {
   private readonly refusalState = signal<DisplayError | null>(null);
@@ -53,24 +33,13 @@ export class RateLimitWindow implements RateLimitView {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   /**
-   * When the window ends, in wall-clock terms. The countdown is computed from
-   * this on every tick rather than decremented by one, because a tick is not
-   * a second: a backgrounded browser tab throttles timers to roughly one a
-   * minute, and a suspended Capacitor WebView stops them altogether. Counting
-   * ticks there means a customer coming back to the app after a minute away
-   * sees 29 seconds left of a window that expired while they were gone, with
-   * the buttons still dead. That matters more now than it did for the
-   * per-page countdown this replaced, because these windows outlive the page
-   * and the app is a native shell where suspension is ordinary.
+   * When the window ends, by the clock. Each tick computes the countdown from
+   * it and does not subtract one: a background tab throttles its timers and a
+   * suspended WebView stops them, so counted ticks would outlast the window.
    */
   private deadline = 0;
 
-  /**
-   * Bumped by every refusal. `close(epoch)` carries the value its caller saw
-   * before its request went out, which is what stops a slow success from
-   * closing a window a newer refusal opened while it was in flight — see
-   * `close`.
-   */
+  /** Moved by every refusal, so that `close` can tell an older request's success. */
   private epochCounter = 0;
 
   readonly remaining: Signal<number> = this.remainingState.asReadonly();
@@ -82,10 +51,8 @@ export class RateLimitWindow implements RateLimitView {
   }
 
   constructor(destroyRef: DestroyRef) {
-    // These live for the life of the app rather than of a page, so the leak
-    // this guards against is larger than it was, not smaller: an interval
-    // writing to a signal after its injector is gone, in a zoneless app where
-    // nothing else would ever notice it.
+    // No page owns a window, so nothing else would stop its interval from
+    // writing to a signal after the injector is gone.
     destroyRef.onDestroy(() => this.close());
   }
 
@@ -102,11 +69,8 @@ export class RateLimitWindow implements RateLimitView {
     this.remainingState.set(seconds);
 
     if (seconds === 0) {
-      // `Retry-After: 0` means retry now, so there is no window and nothing
-      // to explain. The consequence worth naming: a page whose own `error()`
-      // is null shows no banner for this refusal at all, which is right —
-      // there is no wait to describe, and the page that made the request
-      // still has its own mapped error to render.
+      // `Retry-After: 0` means retry now, so no other page has a wait to
+      // explain. The page that made the request renders its own mapped error.
       this.deadline = 0;
       this.refusalState.set(null);
       return;
@@ -118,16 +82,9 @@ export class RateLimitWindow implements RateLimitView {
   }
 
   /**
-   * Ends the window now: something has got through the limiter.
-   *
-   * `epoch` is the value the caller read before its own request went out.
-   * Without it a request that was already in flight when a refusal arrived
-   * could land afterwards and cancel a window it knows nothing about — A is
-   * admitted, B is refused and opens the window, A's 200 arrives last and
-   * closes it. Self-correcting, since the next attempt is simply refused
-   * again, but it is the same shape as the interleaving bugs #8 catalogues,
-   * and one comparison removes it. Omitted, the close is unconditional, which
-   * is what a caller holding no epoch — the destroy hook, a test — means.
+   * Ends the window. `epoch` is what the caller read before its request went
+   * out: without it, a success already in flight when another request was
+   * refused would cancel the window that refusal opened.
    */
   close(epoch?: number): void {
     if (epoch !== undefined && epoch !== this.epochCounter) return;
@@ -154,25 +111,9 @@ export class RateLimitWindow implements RateLimitView {
 export type RateLimitPartition = 'catalogue' | 'authenticated';
 
 /**
- * One window per limiter policy the gateway actually has, and no more.
- *
- * `Gateway.Api/appsettings.json` assigns a `RateLimiterPolicy` per YARP
- * route, and `Program.cs` defines the two it names. The `anonymous` policy is
- * a fixed window of 100 a minute keyed on the remote IP, with no queue, and
- * exactly one route takes it: `catalog-public`, `GET /api/v1/catalog/**`. The
- * `authenticated` policy is a token bucket of 300 a minute with a queue of
- * ten, keyed on the subject claim and falling back to the IP when there is no
- * signed-in user, and it covers everything else this client calls — publish,
- * quote, order and cancel.
- *
- * So the split is by ROUTE, not by who is calling. `catalogue` is named for
- * what it governs rather than for the gateway's policy name, because
- * "anonymous" is misleading from this side: a signed-in customer's listing
- * takes that route too, and is limited by that bucket, keyed on their IP
- * rather than on them. Modelling the split by bearer instead — which this did
- * briefly — files a signed-in catalogue refusal against the ordering bucket,
- * which is both the tightest budget in the system reported as the loosest and
- * the two windows collapsing into one.
+ * One window per limiter policy the gateway has (`client-architecture.md` §10).
+ * The gateway picks by route and not by caller, so `catalogue` governs a
+ * signed-in customer's listing too, though its policy is named `anonymous`.
  */
 @Injectable({ providedIn: 'root' })
 export class RateLimitWindows {
@@ -183,16 +124,14 @@ export class RateLimitWindows {
     authenticated: new RateLimitWindow(this.destroyRef),
   };
 
-  /** The public catalogue listing: 100 a minute, per IP. Products binds this. */
+  /** The public catalogue reads: 100 a minute, per IP. */
   readonly catalogue: RateLimitView = this.windows.catalogue;
-  /** Quote, order, cancel and publish: 300 a minute, per subject. */
+  /** Every other gateway route: 300 a minute, per subject. */
   readonly authenticated: RateLimitView = this.windows.authenticated;
 
   /**
-   * The window to open or close for a request in this partition. Returns the
-   * mutable `RateLimitWindow`, which is why the two fields above do not: only
-   * `rateLimitInterceptor` reaches this, and a page holding a window it could
-   * open itself would make `RateLimitView`'s contract a comment.
+   * For `rateLimitInterceptor` alone: it returns the window that can be opened
+   * and closed, where the fields above give a page only the view.
    */
   forPartition(partition: RateLimitPartition): RateLimitWindow {
     return this.windows[partition];

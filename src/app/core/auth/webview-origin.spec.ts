@@ -4,58 +4,19 @@ import type { CapacitorConfig } from '@capacitor/cli';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Issue #6: the token exchange is a browser `fetch`, and the realm has to
- * grant the origin it comes from.
- *
- * `native-auth.strategy.ts` posts the authorization code to Keycloak's token
- * endpoint with `fetch`. On a device that is a cross-origin request from the
- * WebView's own loopback origin, so the `mobile-app` client's `webOrigins` is
- * what decides whether the WebView may READ the answer. It now grants two
- * (`deploy/compose/keycloak/realm-export.json`, backend repository):
- *
- *     "webOrigins": [ "https://localhost", "capacitor://localhost" ]
- *
- * and the backend's realm gate (`deploy/keycloak/realm_check.py`,
- * `check_web_origins`) asserts the OBLIGATION — granted, non-empty, no
- * wildcard, every entry a real browser origin — while deliberately declining
- * to assert the VALUES, because what a packaged app's origin actually is comes
- * out of `capacitor.config.ts` in THIS repository. Pinning literals there would
- * fail a realm that had been corrected rather than one that had drifted. So the
- * contract has two halves in two repositories and neither can see the other.
- * This file is this half.
- *
- * The failure it guards is silent on both sides, which is why it is worth a
- * test that runs on every push rather than a line in a document.
- * `application/x-www-form-urlencoded` is CORS-safelisted and a public client
- * sends no `Authorization` header, so there is no preflight to fail: the
- * request goes out, Keycloak mints a token, and the browser discards the
- * response for want of a matching `Access-Control-Allow-Origin`. The
- * authorization code is spent, `fetch` rejects with a `TypeError`, `post()`
- * reports `unreachable`, and CI stays green. Every one of the strategy's own
- * unit tests injects a `fetch` mock, which is precisely the layer that cannot
- * observe a browser refusing to hand over a real response.
+ * `capacitor.config.ts` decides the origin of the native token exchange, and the
+ * realm grants two by name. From any other, the WebView discards the response,
+ * which no mocked `fetch` can show (client-architecture.md §15).
  */
 
-/** The two entries the `mobile-app` client grants, in the order it lists them. */
+/** The `webOrigins` of the `mobile-app` client, in the backend's `realm-export.json`. */
 const ANDROID_ORIGIN = 'https://localhost';
 const IOS_ORIGIN = 'capacitor://localhost';
 
 /**
- * Reads one default out of the installed native platform's own source.
- *
- * Three of the four fields that decide the origin are usually absent from
- * `capacitor.config.ts` — the origin comes from a default held in Java and
- * Swift. Writing those defaults here as literals would make this suite agree
- * with itself: a Capacitor major that moved one would move this app's origin
- * off a grant that stayed exactly where it was, and nothing would say so. The
- * platform packages are in `node_modules`, so the real values are readable,
- * and `package.json` pins Capacitor to an exact version — an upgrade is a
- * commit, and this asserts against whatever that commit installed.
- *
- * Every way of not finding a value THROWS rather than falling back. A guard
- * that silently substituted its own assumption for a default it could no
- * longer locate would keep passing at exactly the moment it stopped meaning
- * anything.
+ * Reads one default from the installed platform's own source, because a literal
+ * would go on passing after a Capacitor major moved it. A value that cannot be
+ * found throws, since a fallback would be that literal (client-architecture.md §15).
  */
 function platformDefault(relativePath: string, pattern: RegExp, what: string): string {
   const file = join(process.cwd(), 'node_modules', relativePath);
@@ -84,14 +45,8 @@ const ANDROID = 'capacitor/src/main/java/com/getcapacitor';
 const IOS = 'Capacitor/Capacitor/CAPInstanceDescriptor.swift';
 
 /**
- * Android's default scheme, resolved through the constant `CapConfig` names
- * rather than read off it.
- *
- * `CapConfig` initialises `androidScheme` to `CAPACITOR_HTTPS_SCHEME` and
- * `Bridge` declares what that is. Both halves are checked, because reading
- * only the constant would miss a `CapConfig` that had been changed to
- * initialise from the `http` one beside it, and reading only the initialiser
- * would give a symbol rather than a scheme.
+ * `CapConfig` names a constant and `Bridge` holds its value. Reading `Bridge`
+ * alone would miss a `CapConfig` that initialised from the `http` constant.
  */
 function androidDefaultScheme(): string {
   const constant = platformDefault(
@@ -131,20 +86,8 @@ const PLATFORM_DEFAULTS = {
 } as const;
 
 /**
- * Puts one borrowed environment variable back exactly as it was found.
- *
- * Assigning the saved value straight back is wrong for a variable that was
- * never set: `process.env['X'] = undefined ?? ''` leaves `X` DEFINED and
- * empty, which is a different state from absent — `'X' in process.env` and
- * `process.env['X'] !== undefined` both flip. `BLUEPRINT_EMULATOR` is absent
- * in an ordinary `npm test` run, so the straightforward restore leaks exactly
- * that, and a Vitest worker runs other spec files afterwards.
- *
- * Nothing in this repository reads either variable by presence today — the
- * config compares both against a string — so this is hygiene rather than a
- * bug fixed. It is the kind that stops being hygiene the moment somebody
- * writes `if ('BLUEPRINT_EMULATOR' in process.env)` and spends an afternoon
- * on why it depends on which specs ran first.
+ * A variable that was absent has to be deleted: assigning it back leaves it
+ * defined, and the Vitest worker may run other spec files afterwards.
  */
 function restoreEnv(key: string, original: string | undefined): void {
   if (original === undefined) {
@@ -165,15 +108,9 @@ const RELEASE_BUNDLE = "gatewayBaseUrl: 'https://api.example.invalid'";
 let bundleReads: string[] = [];
 
 /**
- * Loads the real root `capacitor.config.ts` under a chosen sync environment.
- *
- * The module reads `process.env` at load time — that is the whole mechanism of
- * the emulator gate — so the environment has to be set before the import and
- * the module registry reset between loads. `npm_lifecycle_event` is `test`
- * when this suite runs under `npm test`, but a run through some other script
- * name would set something else, so both selectors are pinned explicitly
- * rather than assumed absent. A flagged sync reads `webDir` (#694, item 2),
- * so `node:fs` is stubbed with a one-script bundle, or with none for `null`.
+ * Loads the real `capacitor.config.ts`, which reads `process.env` as it loads, so
+ * both selectors are set first, whichever script runs the suite. A flagged sync
+ * also reads `webDir`, stubbed here as one script, or as missing for `null`.
  */
 async function loadConfig(
   env: Record<string, string>,
@@ -202,31 +139,9 @@ async function loadConfig(
 }
 
 /**
- * The origin a WebView loading this config asks to be served from.
- *
- * Four fields move it, and each is a way to revoke the realm's grant without
- * touching the realm: `server.url` replaces the local asset server outright
- * (live reload), while `hostname` and the two scheme keys each override one
- * half of the platform default above.
- *
- * THIS IS THE ORIGIN THE CONFIG ASKS FOR, WHICH IS NOT ALWAYS THE ONE THE
- * PLATFORM SERVES, and the gap is deliberate. Both platforms validate the
- * scheme and fall back to their default, by rules this cannot reproduce:
- * `CapConfig.validateScheme` refuses exactly eight schemes (`file`, `ftp`,
- * `ftps`, `ws`, `wss`, `about`, `blob`, `data`) and merely WARNS about any
- * other non-`http(s)` one before applying it, while iOS lowercases
- * `iosScheme` and falls back unless `WKWebView.handlesURLScheme(scheme)` is
- * false — a WebKit call with no source to read, so modelling iOS faithfully is
- * not available at any price, and modelling Android alone would be arbitrary.
- *
- * What matters is the DIRECTION of the divergence, and it only goes one way.
- * The model can name an origin the platform would have rescued — a config
- * asking for `data` fails this suite though the runtime would keep `https` —
- * and it cannot do the reverse, because an origin that matches the granted
- * pair is one both platforms apply verbatim. So the guard is over-strict and
- * never over-permissive, which for a guard is the correct side to be wrong on:
- * the cost is a failure on a config nobody should be writing, and the failure
- * it refuses to produce is a silent pass on one that moved the origin.
+ * The origin this config asks for. A platform may refuse a scheme and serve its
+ * default instead, which is not modelled: that can only make the suite stricter,
+ * because each platform applies the origin the realm grants it as written.
  */
 function webViewOrigin(config: CapacitorConfig, platform: 'android' | 'ios'): string {
   const server = config.server ?? {};
@@ -241,20 +156,9 @@ function webViewOrigin(config: CapacitorConfig, platform: 'android' | 'ios'): st
 }
 
 /**
- * `webViewOrigin` is the model, and the suite below is only as good as it.
- *
- * Every assertion further down runs against the real config, which overrides
- * none of the four fields — so those branches are never taken, and a
- * `webViewOrigin` that had quietly stopped reading one would keep this file
- * green while the guard it implements was dead. That is the failure this
- * describe block exists to make impossible: it drives each branch with a
- * synthetic config, so the model is pinned before it is trusted.
- *
- * The expected values are the ones Capacitor's own resolution produces, not
- * this function's: an `http` android scheme serves the page from
- * `http://localhost`, a `hostname` moves BOTH platforms because one field
- * feeds both, and `server.url` replaces the whole origin rather than a part
- * of it.
+ * The real config sets none of the fields that move the origin, so the cases over
+ * it never take these branches: a `webViewOrigin` that stopped reading a field
+ * would pass them all.
  */
 describe('the origin a config asks for', () => {
   it('honours an explicit Android scheme', () => {
@@ -285,12 +189,6 @@ describe('the origin a config asks for', () => {
     expect(webViewOrigin(config, 'ios')).toBe('http://10.0.2.2:5173');
   });
 
-  /**
-   * `server.url` is the WebView's whole origin when it is set, so the scheme
-   * and hostname keys beside it decide nothing. Asserting the precedence
-   * keeps a model that merely happened to read `url` first from passing as
-   * one that reads it instead.
-   */
   it('lets server.url override the scheme and hostname beside it', () => {
     const config: CapacitorConfig = {
       server: {
@@ -311,17 +209,9 @@ describe('the origin a config asks for', () => {
   });
 
   /**
-   * The one place the model and the runtime part company, pinned so that it
-   * stays a decision. `data` is on `CapConfig.validateScheme`'s refusal list,
-   * so a device would ignore it and serve `https://localhost` — the granted
-   * origin — while this reports what the config asked for and the suite below
-   * fails. That is the over-strict direction the function's comment argues
-   * for, and it is asserted here rather than described, because a divergence
-   * nobody wrote a test for is indistinguishable from one nobody noticed.
-   *
-   * A scheme Capacitor merely warns about is NOT in that group: `ionic` is
-   * applied verbatim on Android, so reporting it is the model agreeing with
-   * the runtime rather than diverging from it.
+   * Android refuses `data` and serves `https`, and applies `ionic` with a warning
+   * (`CapConfig.validateScheme`). iOS asks WebKit, which has no source here to
+   * read, so neither platform's check is modelled.
    */
   it('reports what the config asked for, even where the platform would refuse it', () => {
     expect(webViewOrigin({ server: { androidScheme: 'data' } }, 'android')).toBe('data://localhost');
@@ -331,13 +221,6 @@ describe('the origin a config asks for', () => {
   });
 });
 
-/**
- * The restore itself, pinned. This file borrows two process-wide variables and
- * the only evidence it gives them back correctly is the function that does it,
- * so the function is asserted rather than trusted — the same reason the model
- * above is. A key that was absent has to come back absent, which is the case
- * a straight assignment gets wrong and the one that actually arises here.
- */
 describe('restoring a borrowed environment variable', () => {
   const KEY = 'BLUEPRINT_WEBVIEW_ORIGIN_SPEC_SCRATCH';
 
@@ -391,11 +274,9 @@ describe('the WebView origin the realm grants', () => {
   });
 
   /**
-   * The emulator sync is where this is most likely to be lost, and to a change
-   * that reads like a simplification. `server.androidScheme: 'http'` looks like
-   * a one-key replacement for the cleartext pair those flags set (§15 says why
-   * it is not), and it would move the Android origin to `http://localhost` —
-   * which the realm does not grant and which nothing else here would notice.
+   * `server.androidScheme: 'http'` looks like a one-key replacement for the two
+   * relaxations. It is not, and it would move Android to an origin the realm does
+   * not grant (client-architecture.md §15).
    */
   it('the emulator relaxations move neither origin', async () => {
     const flagged = await loadConfig({ BLUEPRINT_EMULATOR: '1' });
@@ -417,12 +298,7 @@ describe('the WebView origin the realm grants', () => {
     expect(webViewOrigin(flagged, 'ios')).toBe(IOS_ORIGIN);
   });
 
-  /**
-   * Android and iOS differ by scheme and NOT by host: one `hostname` feeds
-   * both, so an edit there is the single change that revokes both grants at
-   * once. Asserting the pair stays distinct keeps the assertions above from
-   * being satisfiable by a config that had collapsed them onto one origin.
-   */
+  /** One `hostname` feeds both platforms, so only the scheme keeps them apart. */
   it('the two platforms are two origins, not one', async () => {
     const config = await loadConfig({});
 
@@ -431,9 +307,8 @@ describe('the WebView origin the realm grants', () => {
 });
 
 /**
- * A flagged sync over a bundle that is not the emulator one is what an
- * inherited `BLUEPRINT_EMULATOR=1` produces: a release build relaxed without
- * a word (#694, item 2). The config refuses it and says when it relaxes.
+ * An inherited `BLUEPRINT_EMULATOR=1` flags a sync over a release bundle, which
+ * would otherwise be relaxed without a word (client-architecture.md §15).
  */
 describe('an emulator sync and the bundle it copies', () => {
   const lifecycle = process.env['npm_lifecycle_event'];
