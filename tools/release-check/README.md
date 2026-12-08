@@ -18,6 +18,12 @@ py -3.12 tools/release-check/release_check.py csp dist/blueprint-frontend/browse
 cd tools/release-check && py -3.12 -m unittest                    # its suite
 ```
 
+A native release then runs `npx cap sync`, which copies that build into
+`android/` and `ios/`, before the native build. `npm run build` is not a step
+of it: its bundle carries the placeholders. An Android release build refuses
+such a bundle, and an emulator sync's, in `android/app/build.gradle`'s
+`refuseEmulatorSync`; nothing in the iOS project does.
+
 ## `environment`
 
 Writes `src/app/core/config/environment.release.ts`, which `.gitignore` holds
