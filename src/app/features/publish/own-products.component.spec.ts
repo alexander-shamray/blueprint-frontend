@@ -12,11 +12,9 @@ import { hydrated, within } from '@shared/testing/hydrated';
 import { OwnProductsComponent } from './own-products.component';
 
 /**
- * Longer than one `whenStable()` here takes, and shorter on its own than the
- * timeout Vitest gives a test, so one that hangs says so by name (#261). A test
- * that calls `settle()` several times can still pass the limit before any one
- * bound fires; the bound is per wait. The hydration wait has its own, in the
- * shared helper.
+ * Longer than one `whenStable()` here takes, and shorter than the timeout Vitest
+ * gives a test, so one that hangs is named. The bound is per wait: a test that
+ * settles several times can still reach Vitest's limit before any one fires.
  */
 const WAIT_MS = 3_000;
 
@@ -100,8 +98,8 @@ describe('OwnProductsComponent', () => {
 
     expect(page().isEmpty()).toBe(true);
     expect(fixture.nativeElement.querySelector('app-empty-state')).not.toBeNull();
-    // One `main.ts` registers: an unregistered name renders nothing (#668).
-    // The property Angular binds, not the attribute Stencil reflects later.
+    // A name `main.ts` registers, because an unregistered one renders nothing.
+    // Read from the property Angular binds: Stencil reflects the attribute later.
     const icon: { name?: string } | null =
       fixture.nativeElement.querySelector('app-empty-state ion-icon');
     expect(icon?.name).toBe('cloud-upload-outline');
@@ -195,7 +193,7 @@ describe('OwnProductsComponent', () => {
 
     // The Products tab hears this to drop the product; this list hears it too.
     expect(refresh.current()).toBe(before + 1);
-    // The rows stay until the fresh page replaces them (#202).
+    // The rows stay until the fresh page replaces them.
     expect(page().products()).toHaveLength(1);
     mine().flush({ items: [product('a', '2026-10-18T02:57:29Z')], nextCursor: null });
     await settle();
@@ -248,8 +246,8 @@ describe('OwnProductsComponent', () => {
     replay.flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
     await settle();
     controller.expectNone(withdrawalOf('a'));
-    // The second sign-in completed and sent nothing: no stale banner (#599),
-    // and the line says the withdrawal was not sent (#610).
+    // The second sign-in completed and sent nothing, so the banner says that and
+    // does not go on asking somebody signed in to sign in.
     expect(page().actionError()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
   });
 
@@ -586,7 +584,7 @@ describe('OwnProductsComponent', () => {
     page().reload();
     const fresh = mine((cursor) => cursor === null);
 
-    // The stale failure lands AFTER the fresh page: in the other order the fresh
+    // The stale failure lands after the fresh page: in the other order the fresh
     // page clears the error itself, and the guard goes untested.
     fresh.flush({ items: [product('a')], nextCursor: 'more' });
     await settle();
@@ -1196,7 +1194,7 @@ describe('OwnProductsComponent', () => {
       first.flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await settle();
 
-      // Nothing is replayed while the sign-in is out (#659).
+      // Nothing is replayed while the sign-in is out.
       controller.expectNone(priceOf('a'));
 
       // While the sign-in is out, the seller opens another row and types there.
@@ -1236,7 +1234,6 @@ describe('OwnProductsComponent', () => {
       await settle();
       fixture.detectChanges();
 
-      // B's editor is open and A's message is not under it.
       expect(page().pricing()).toBe('b');
       expect(page().priceMessages()).toEqual([]);
       expect(fixture.nativeElement.querySelector('[data-field="amount"]')).toBeNull();

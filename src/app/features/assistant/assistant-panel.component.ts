@@ -36,10 +36,9 @@ export const MAX_MESSAGE_LENGTH = 4_000;
 type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 
 /**
- * The assistant's chat (issue #326): the conversation, the box to write in,
- * and the one control a running turn needs, Stop. A refusal and every other
- * unusual end are said in words (AI assistant design §5.3), and the provider
- * the questions go to is named before the first one is sent (§10).
+ * The assistant's chat. A refusal and every other unusual end are said in words
+ * (AI assistant design §5.3), and the provider the questions go to is named
+ * before the first one is sent (§10 there).
  */
 @Component({
   selector: 'app-assistant-panel',
@@ -205,7 +204,7 @@ type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
 
     <!-- A toolbar and an ion-input rather than ion-footer and ion-textarea:
          every Ionic component this client uses lands in the initial bundle,
-         and those two were new to it (#326, client-architecture.md §19). -->
+         and no other screen uses those two (client-architecture.md §19). -->
     <ion-toolbar>
       <div class="composer">
         <ion-input
@@ -254,7 +253,7 @@ export class AssistantPanelComponent {
   protected readonly running = computed(() => this.store.state().running);
   protected readonly problem = computed(() => this.store.state().problem);
   protected readonly empty = computed(() => this.items().length === 0);
-  /** Spec §6's 429 row: a turn is a POST under `/bff/`, the gateway's authenticated bucket (#572). */
+  /** Spec §6's 429 row: a turn is a POST under `/bff/`, the gateway's authenticated bucket. */
   protected readonly rateLimit = inject(RateLimitWindows).authenticated;
   protected readonly canSend = computed(
     () =>

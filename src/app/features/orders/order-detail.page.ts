@@ -29,7 +29,7 @@ export interface TimelineStep {
   readonly label: string;
   /** The BFF's timestamp, displayed as sent; null for a step not reached yet. */
   readonly at: string | null;
-  /** An unhappy ending, drawn as the last step of a finished timeline rather than as an error. */
+  /** An unhappy ending or a refund, drawn as a step rather than as an error. */
   readonly ending: boolean;
 }
 
@@ -42,15 +42,9 @@ const FORWARD = [
 ] as const;
 
 /**
- * The timeline, from the facts the read carries and from nothing else (#95).
- *
- * Every timestamp is the BFF's, drawn where it is keyed; no step is derived
- * from another and no date is computed. Which shape is drawn is the status's
- * decision, because the status is the BFF's rank and the rank is what §10.7
- * says decides: an order that ended in a cancellation member shows the steps
- * it reached and then its ending, while one still moving shows every forward
- * step, the unreached ones as not reached yet. A refund is a fact beside the
- * status (§10.7's `refunded`), so it is appended after the ending it followed.
+ * The BFF's timestamps where it keys them, with no step or date derived
+ * (`client-architecture.md` §7). The status decides the shape: a cancelled order
+ * shows the steps it reached and its ending, any other every forward step.
  */
 export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
   const ended = (CANCELLATION_STATUSES as readonly string[]).includes(order.status);
@@ -75,19 +69,9 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
 }
 
 /**
- * The tracking detail, `GET /bff/v1/orders/{id}`, pushed on the History tab's
- * stack. Cancel lives here now (#95): it moved from Order placed with its
- * reason and its in-flight guard unchanged, and with its stale-response check
- * and its sign-in replay, both of which now also require the same signed-in
- * subject (spec §5.7). Each is argued where it stands below.
- *
- * What it offers is decided by the read's `cancellable`, which §10.7 calls a
- * hint and not an authority: it is computed from a projection that lags
- * `Order.Cancel`, so the button can be offered for an order the command will
- * refuse with 422 `order.already_shipped`, and that refusal is still handled —
- * the banner shows the platform's own title and detail. After despatch the
- * hint reads false, and the page says why rather than offering a button and
- * translating the refusal afterwards.
+ * Spec §5.7's tracking detail, pushed on the History tab's stack. The read's
+ * `cancellable` is a hint from a projection that lags the command, so Cancel can
+ * be offered for an order that answers 422, and the banner shows that as sent.
  */
 @Component({
   selector: 'app-order-detail',
@@ -247,26 +231,9 @@ export class OrderDetailPage {
   private readonly user = this.auth.user();
 
   /**
-   * The ONLY reason a cancellation from this screen can truthfully carry.
-   *
-   * `CANCEL_REASONS` mirrors the whole wire vocabulary
-   * (Common.Contracts/Ordering/V1/Commands.cs - `CancelReasons`) and that
-   * mirror is right, but four of the five are facts the PLATFORM discovers:
-   * out_of_stock and stock_timeout come from the fulfilment saga,
-   * payment_declined and payment_timeout from Payments. None of them is a
-   * choice a customer makes, and OrderEndpoints.cs stamps every cancellation
-   * from this route `CommandOrigin.User` regardless of the code sent.
-   *
-   * The backend's ADR-087 now enforces this: the route accepts
-   * `customer_request` alone and answers any other code with a 400 keyed
-   * `Reason`, so a customer cannot record "cancelled because payment was
-   * declined, origin user" - a statement about an incident that did not
-   * happen - even from a client that tried. Before it, only this screen's
-   * restraint stood in the way, and the backend's own comment notes that
-   * payment_declined and payment_timeout are one dimension value apart on the
-   * orders.cancelled metric and a different incident. The order read keys the
-   * status on the origin first (§10.7), so a user-origin `payment_declined`
-   * still reads `cancelled`.
+   * The only reason a customer can truthfully give. The other codes are facts
+   * the platform discovers, such as a declined payment, and the cancel route
+   * refuses them with a 400 (`client-architecture.md` §12, backend ADR-087).
    */
   private static readonly USER_REASON: CancelOrderReason = 'customer_request';
 
@@ -294,14 +261,13 @@ export class OrderDetailPage {
     return order === null ? [] : timelineOf(order);
   });
 
-  /**
-   * Why there is no button, said before anyone tries (#95). Only the two
-   * shipping members need a sentence: an order that ended has a last step in
-   * the timeline that already says so.
-   */
   /** The name a line shows when the read carries none. */
   protected readonly unnamedProduct = $localize`:@@orders.unnamed:Unnamed product`;
 
+  /**
+   * Why there is no Cancel button. Only the two shipping statuses need a
+   * sentence: for an order that was cancelled the timeline's ending says so.
+   */
   readonly cannotCancelReason = computed(() => {
     switch (this.orderState()?.status) {
       case 'dispatched':
@@ -318,37 +284,32 @@ export class OrderDetailPage {
 
   private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
 
-  /** True while a `cancel()` request is outstanding. See `cancel()` below. */
+  /** A cancel is out, and the page will still read its reply. */
   private readonly cancelling = signal(false);
 
   /**
-   * Which cancel session a reply belongs to. The id and subject effects
-   * release `cancelling` and bump it, so a reply from a cancel sent before a
-   * re-sign-in, or before the route went to another order and back, never
-   * releases the guard of a newer cancel that is still out (#596).
+   * Moved by every id and subject change, which also release `cancelling`. Once
+   * the page is back on the same order and subject, a reply from before the
+   * change would otherwise release the guard of a newer cancel.
    */
   private cancelEpoch = 0;
 
-  /** A first or subject-change read was asked for inside a blocked window, and is taken once it ends. */
+  /** A `loadOrHold()` fell inside a blocked window, and its read is sent once that closes. */
   private readonly readHeld = signal(false);
 
   /** Ionic reports the first entry too, and the id effect has already read the order for it. */
   private enteredBefore = false;
 
   /**
-   * Which read is the latest, as `OrdersPage` counts its own. An entry, a pull
-   * to refresh, Try again and the read after a cancel can all be out at once
-   * for the same order and subject, and only the last one issued may land: an
-   * older failure would otherwise raise Try again beside a newer success, and
-   * an older success overwrite a newer order.
+   * Which read is the latest. Several can be out for one order and subject, and
+   * an older failure would raise Try again beside a newer success, or an older
+   * success overwrite a newer order.
    */
   private readGeneration = 0;
 
   constructor() {
-    // Every id this instance is handed, the first included, is read once;
-    // a later id also drops what the previous one left, as
-    // `OrderPlacedPage`'s effect does, because a cancel note or a banner
-    // belonging to order A must never stand under order B.
+    // A cancel note or a banner belonging to order A must never stand under
+    // order B. The first run is what reads the first order.
     effect(() => {
       this.orderId();
       untracked(() => {
@@ -362,20 +323,16 @@ export class OrderDetailPage {
       });
     });
 
-    // A read held for the window is taken once it closes.
     effect(() => {
       if (!this.readHeld() || this.rateLimit.blocked()) return;
       untracked(() => this.loadOrHold());
     });
 
-    // A different subject drops everything the previous one left — the
-    // order, a cancel note, a banner, the in-flight guard, a spent replay —
-    // and reads again for the new one. This page stays on History's stack
-    // across a native sign-out and sign-in, and the tab button restores it,
+    // This page stays on History's stack across a native sign-out and sign-in,
     // so without this the next buyer on the device would be shown the last
-    // one's order with its Cancel button. Compared with the last subject
-    // seen rather than the one this page was built for, because a subject
-    // can come back; the first run is the construction's own and does nothing.
+    // one's order with its Cancel button. Compared with the last subject seen,
+    // not the one this page was built for, because a subject can come back
+    // (`client-architecture.md` §12).
     let lastSeen = untracked(() => this.subject());
     effect(() => {
       const subject = this.user()?.subject ?? null;
@@ -397,10 +354,10 @@ export class OrderDetailPage {
       });
     });
 
-    // A renewed token for the same buyer: on native `user()` stays set while
-    // the access token expires and renews on a timer, so a read sent in that
-    // gap is answered 401 and stays on its banner (#156, #601). Reads again when
-    // the renewal lands after that 401; one landing first leaves nothing to see.
+    // On native `user()` stays set while the access token expires and renews on
+    // a timer, so a read sent in that gap is answered 401. The renewal moves
+    // `expiresAt` under the same subject, which is when to read again. One that
+    // lands before the 401 finds no banner here, and Try again is left.
     let lastExpiry = untracked(() => this.user()?.expiresAt ?? null);
     effect(() => {
       const expiry = this.user()?.expiresAt ?? null;
@@ -413,12 +370,9 @@ export class OrderDetailPage {
   }
 
   /**
-   * Ionic's entry hook. A detail left on History's stack is shown again from
-   * its cache when the tab is revisited, and the order may have moved since —
-   * a despatch, a cancellation — so every entry after the first reads it
-   * again. The first is skipped because the id effect has just read it, and
-   * so is any entry while the `authenticated` window is open, for the reason
-   * `OrdersPage.ionViewWillEnter` gives.
+   * A detail left on History's stack is shown again from Ionic's cache, and the
+   * order may have moved since. An entry inside an open window reads nothing,
+   * for the reason `OrdersPage.ionViewWillEnter` gives.
    */
   ionViewWillEnter(): void {
     if (!this.enteredBefore) {
@@ -430,10 +384,9 @@ export class OrderDetailPage {
   }
 
   /**
-   * The id and subject effects' read. One sent inside the `authenticated`
-   * window is one the client already expects to be refused, which restarts
-   * the window (#568, as `ProductPage` for #161), so it waits for the window
-   * to close, and the banner says why meanwhile.
+   * A read nobody pressed for. Inside the `authenticated` window the client
+   * already expects it to be refused, which would start the window again, so it
+   * waits for the close, and the banner says why meanwhile.
    */
   private loadOrHold(): void {
     if (this.rateLimit.blocked()) {
@@ -445,11 +398,6 @@ export class OrderDetailPage {
     this.load();
   }
 
-  /**
-   * Reads the order again. A reply for an id this page has since left, one
-   * issued under a subject that has since signed out, or one a later read
-   * has overtaken, is dropped.
-   */
   load(done?: () => void): void {
     this.readHeld.set(false);
     const generation = ++this.readGeneration;
@@ -483,19 +431,15 @@ export class OrderDetailPage {
 
   /** Whether a cancellation was sent; a sign-in's one replay is spent only on true. */
   cancel(): boolean {
-    // Guarded outright, as it was on Order placed: `CancelOrderRequest`
-    // carries no command id, so a second tap is a second, uncorrelated
-    // command rather than a replay, and two concurrent writes to one order
-    // can still surface EF's `request.concurrency_conflict` on the second.
+    // `CancelOrderRequest` carries no command id, so a second tap is a second,
+    // uncorrelated command rather than a replay, and can surface EF's
+    // `request.concurrency_conflict` (`client-architecture.md` §4).
     if (this.cancelling()) return false;
     this.cancelling.set(true);
 
-    // The id this request is FOR, captured at issue time, so a 204 for order
-    // A landing after the route handed this instance order B is dropped rather
-    // than put under B — and dropped BEFORE `cancelling` is released, so a
-    // cancel the user has since started for B keeps its guard.
-    // The subject is captured beside it for the same reason: a reply for the
-    // buyer who has since signed out never lands under the one who followed.
+    // Captured as the request is sent: a reply for an order or a buyer the page
+    // has since left never lands under the next one. It is dropped before
+    // `cancelling` is released, so a cancel started since keeps its guard.
     const issuedForId = this.orderId();
     const issuedForSubject = this.subject();
     const issuedInEpoch = this.cancelEpoch;
@@ -510,7 +454,7 @@ export class OrderDetailPage {
         this.cancelErrorState.set(null);
         this.cancelledState.set(true);
         // The projection lags the command, so this read may still say
-        // `placed`; the note above says the progress follows.
+        // `placed`; the note on screen says the progress follows.
         this.load();
       },
       error: (failure: HttpErrorResponse) => {
@@ -518,18 +462,15 @@ export class OrderDetailPage {
           return;
         }
         this.cancelling.set(false);
-        // The permission comes from the route's own knowledge of what it
-        // needs, not from the response — the 403 deliberately names none.
+        // The 403 names no permission, so the banner's comes from here.
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersCancel });
         this.cancelErrorState.set(displayed);
 
         // Spec §6's 401 row. A 401 is a refusal at the edge, before the
-        // handler ever runs, so no cancellation was recorded and sending the
-        // same one again after re-authenticating is the first one, arriving
-        // with a token this time. Replayed for `issuedForId` alone, and only
-        // while the same subject is signed in: it is the same request only
-        // for the same principal, and a sign-in that hands the device to
-        // somebody else must not send a cancellation they never pressed.
+        // handler runs, so nothing was recorded and the replay is the first
+        // cancellation. It goes out for this order and the same subject alone:
+        // a sign-in that hands the device to somebody else must not send a
+        // cancellation they never pressed.
         if (displayed.kind === 'signIn') this.signInAndReplay(issuedForId);
       },
     });
@@ -537,10 +478,8 @@ export class OrderDetailPage {
   }
 
   /**
-   * Re-authenticate, then send the same cancellation again, for the same order
-   * and only while it has not been cancelled meanwhile. With nothing sent, a
-   * cancel still out whose reply the page will read speaks for itself, and that
-   * is what `cancelling` holds: the effects release it as they start dropping one.
+   * While `cancelling` holds, the reply to that cancel will say what became of
+   * the order, so the not-sent line stays unsaid (`client-architecture.md` §12).
    */
   private signInAndReplay(issuedForId: string): void {
     this.replay.signInAndReplay({

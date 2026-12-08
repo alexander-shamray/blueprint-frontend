@@ -19,24 +19,9 @@ import { OrderStatusComponent } from '@shared/order-status.component';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
 
 /**
- * Spec §5.7. The History tab: the signed-in buyer's own orders, newest first
- * as the BFF pages them, over `GET /bff/v1/orders`. A tab rather than a
- * section of Account (decided 2026-09-20, #94): History is the screen a buyer
- * returns to, and Account the one they visit once.
- *
- * It is a tab root, so Ionic constructs it once per session and never tears
- * it down (`client-architecture.md` §12). Two things follow, and each has its
- * own mechanism here rather than leaning on navigation:
- *
- * - **It reloads on every entry**, from `ionViewWillEnter`. An order placed
- *   on the Cart tab, or cancelled on a detail page pushed from here, would
- *   otherwise not appear until a restart. Products answers the same fact with
- *   `CatalogRefresh`, because only a publish changes the catalogue; here a
- *   placement, a cancellation and the platform's own progress all do, and
- *   the last has no caller to ask for a refresh. So arriving is the trigger,
- *   except into an open rate-limit window, which `ionViewWillEnter` says.
- * - **It forgets on a change of subject.** A cached page that signed-out A
- *   left would otherwise show A's history to B until B pulled to refresh.
+ * Spec §5.7's History tab. Ionic builds a tab root once per session, so this one
+ * reloads as it is entered: the platform's own progress changes the list too,
+ * and has no caller to ask for a refresh (`client-architecture.md` §12).
  */
 @Component({
   selector: 'app-orders',
@@ -149,13 +134,10 @@ export class OrdersPage {
   );
 
   constructor() {
-    // A different subject — a sign-out, or a sign-out and somebody else's
-    // sign-in — empties the list before anything else can render it. The
-    // comparison is with the last subject seen, not with the one this page
-    // was built for: a subject can come back — A, then B, then A again, which
-    // on native need not pass through a sign-out — and the return has to
-    // clear B's list too. The first run sees this construction's own subject,
-    // and nothing has loaded yet, so it does nothing.
+    // The cached page would otherwise show one buyer's history to the next.
+    // Compared with the last subject seen, not the one this page was built for:
+    // a subject can come back, on native without a sign-out between, and the
+    // return has to clear the other's list too (`client-architecture.md` §12).
     const user = this.auth.user();
     let lastSeen = untracked(() => user()?.subject ?? null);
     effect(() => {
@@ -165,10 +147,10 @@ export class OrdersPage {
       untracked(() => this.list.clear());
     });
 
-    // A renewed token for the same buyer: on native `user()` stays set while
-    // the access token expires and renews on a timer, so a read sent in that
-    // gap is answered 401 and stays on its banner (#156, #601). Reads again when
-    // the renewal lands after that 401; one landing first leaves nothing to see.
+    // On native `user()` stays set while the access token expires and renews on
+    // a timer, so a read sent in that gap is answered 401. The renewal moves
+    // `expiresAt` under the same subject, which is when to read again. One that
+    // lands before the 401 finds no banner here, and Try again is left.
     let lastExpiry = untracked(() => user()?.expiresAt ?? null);
     effect(() => {
       const expiry = user()?.expiresAt ?? null;
@@ -181,11 +163,9 @@ export class OrdersPage {
   }
 
   /**
-   * Ionic's own entry hook: every arrival at the tab, including the first.
-   * Not while the `authenticated` window is open: the read would go into a
-   * limiter the gateway has said is refusing, and clearing first would take
-   * away the list the buyer could still see. The banner says why; pull to
-   * refresh and Try again come back when the window ends.
+   * Reads nothing while the `authenticated` window is open: the gateway has said
+   * it is refusing, and clearing first would take away the list the buyer can
+   * still see. The banner says why.
    */
   ionViewWillEnter(): void {
     if (this.rateLimit.blocked()) {
@@ -214,9 +194,8 @@ export class OrdersPage {
   }
 
   /**
-   * What a row is called. The product names the BFF resolved, joined; a line
-   * whose name never resolved (§10.7's nullable `productName`) is named as
-   * that rather than dropped, and an order with no priced lines yet says so.
+   * What a row is called. A null `productName` is ordinary (backend §10.7), so
+   * its line is named as unnamed rather than dropped.
    */
   headline(order: OrderSummary): string {
     if (order.lines.length === 0) {

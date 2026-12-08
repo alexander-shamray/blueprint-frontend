@@ -240,9 +240,8 @@ describe('OrderDetailPage', () => {
 
     cancelButton(mounted.fixture)?.click();
 
-    // The other four codes are the platform's own findings — the saga's stock
-    // outcomes and Payments' results. A customer cannot truthfully assert any
-    // of them, and the endpoint stamps origin User whatever arrives.
+    // The other codes are the platform's own findings, which a customer cannot
+    // truthfully assert (`client-architecture.md` §12).
     const request = controller.expectOne((r) => r.url.endsWith('/cancel'));
     expect(request.request.url).toBe(`http://localhost:5000/api/v1/orders/${GUID_A}/cancel`);
     expect(request.request.body).toEqual({ reason: 'customer_request' });
@@ -368,7 +367,7 @@ describe('OrderDetailPage', () => {
   it('replays the cancellation only after sign-in has completed, not merely been started', async () => {
     // The stub resolves at once, so a page that only started the sign-in
     // would pass the case above. Here the sign-in stays pending until the
-    // case settles it, and nothing may be on the wire before then (#659).
+    // case settles it, and nothing may be on the wire before then.
     const mounted = await mountWith(order());
     controller = mounted.controller;
     let finishSignIn: () => void = () => undefined;
@@ -514,8 +513,8 @@ describe('OrderDetailPage', () => {
     controller = mounted.controller;
     const page = mounted.fixture.componentInstance;
 
-    // Two reads of one order, for one subject, out at once: a pull to refresh
-    // and Try again, say. Only the id and the subject told them apart before.
+    // Two reads out at once, for one order and one subject, so neither the id
+    // nor the subject tells them apart.
     page.refresh();
     page.refresh();
     const [older, newer] = controller.match(`${READ}${GUID_A}`);
@@ -557,7 +556,7 @@ describe('OrderDetailPage', () => {
     mounted.fixture.detectChanges();
     expect(mounted.fixture.componentInstance.order()).toBeNull();
 
-    // Somebody else's order answers 404 (§10.7), and nothing of the first buyer's is left.
+    // Somebody else's order answers 404 (backend §10.7).
     controller
       .expectOne(`${READ}${GUID_A}`)
       .flush({ title: 'Not Found', status: 404 }, { status: 404, statusText: 'Not Found' });

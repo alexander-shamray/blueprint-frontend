@@ -47,9 +47,8 @@ function mount(id: string, signedIn: CurrentUser | null = demo): {
 } {
   TestBed.resetTestingModule();
 
-  // A BehaviorSubject-backed paramMap, so a test can drive a second id
-  // through the SAME ActivatedRoute, the way Angular's advanceActivatedRoute
-  // does on a reused route.
+  // Lets a test drive a second id through the same ActivatedRoute, the way
+  // Angular's advanceActivatedRoute does on a reused route.
   const paramMap = new BehaviorSubject(id);
   // One writable signal for the mount, so a test can sign somebody else in.
   const user: WritableSignal<CurrentUser | null> = signal(signedIn);
@@ -143,9 +142,9 @@ describe('OrderPlacedPage', () => {
 
     expect(mounted.fixture.nativeElement.textContent).toContain('Placed');
     expect(mounted.fixture.nativeElement.textContent).toContain('Track this order');
-    // Cancel moved to the tracking detail (#95): there is one cancel button, and it is not here.
+    // There is one cancel button, and it is on the tracking detail (spec §5.4).
     expect(mounted.fixture.nativeElement.textContent).not.toContain('Cancel order');
-    // The sentence this page used to carry stopped being true when the read landed.
+    // The platform serves an order read, so the page must not say it has none.
     expect(mounted.fixture.nativeElement.textContent).not.toContain('exposes no endpoint');
     mounted.fixture.destroy();
   });
@@ -380,7 +379,7 @@ describe('OrderPlacedPage', () => {
   it('waits out only what is left of a window, not another reconnect interval on top', () => {
     const mounted = mount(GUID_A);
     controller = mounted.controller;
-    // Delivered, so the 3-second reopening is due, and the one after is 6.
+    // An event arrived, so the 3-second reopening is due, and the one after is 6.
     end(openWith(controller, detail(GUID_A, 'placed')));
 
     vi.advanceTimersByTime(500);

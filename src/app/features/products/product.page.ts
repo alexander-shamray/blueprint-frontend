@@ -22,31 +22,16 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { stockLabel, stockOf } from './stock';
 
 /**
- * The form Catalog writes a product id in. `GetProduct` is mapped on
- * `{id:guid}`, so anything else is a route miss there; refusing it here sends
- * no request for an id that cannot name a product, and keeps a hand-typed
- * `..` out of the path the gateway resolves.
+ * `GetProduct` is mapped on `{id:guid}`, so no other id can name a product.
+ * Refusing one here sends no request for it, and keeps a hand-typed `..` out of
+ * the path the gateway resolves.
  */
 const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Product detail, `GET /api/v1/catalog/products/{id}`, pushed on the Products
- * tab's stack — the route #105 asked for, so a product has an address that
- * can be bookmarked, shared and opened from outside the app. It replaced the
- * sheet #83 drew over the listing's row (`docs/client-architecture.md` §12,
- * "Product detail is a route, because Catalog serves a product by id"): one
- * rendering of a product, reached from the row or from a link.
- *
- * Anonymous, as the listing is (§1), and on the same `catalogue` limiter
- * bucket. A 404 is the platform saying there is no such product — never
- * published, or withdrawn, which `GetProductHandler.cs` deliberately does not
- * distinguish — so it is a stated page with the way back, not a banner over
- * an empty screen. Any other failure is a banner and Try again.
- *
- * The stepper floors at one and has no ceiling, and a request above a
- * positive listed level is warned about rather than refused: the level is
- * Catalog's projection and the reservation is Inventory's (§12, "The listing
- * carries stock, and null is not none").
+ * A product at its own address, anonymous as the listing is
+ * (`client-architecture.md` §12, "Product detail is a route"). A 404 is a withdrawn
+ * product or an unknown one, so it is a stated page with the way back, not a banner.
  */
 @Component({
   selector: 'app-product',
@@ -136,7 +121,7 @@ export class ProductPage {
   private readonly availability = inject(CatalogAvailability);
   private readonly route = inject(ActivatedRoute);
 
-  /** Reactive for the reason `OrderPlacedPage.orderId` gives: a reused route keeps emitting. */
+  /** Not the snapshot alone: a reused route hands the same instance its next id. */
   readonly productId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
@@ -155,12 +140,16 @@ export class ProductPage {
   /** The platform has no such product to show: a 404, or an id that cannot name one. */
   readonly notAvailable = this.notAvailableState.asReadonly();
   readonly quantity = this.quantityState.asReadonly();
-  /** The quantity the last Add to cart put in the cart, said once in a status line. */
+  /** The quantity the last Add to cart put in the cart, for the status line. */
   readonly added = this.addedState.asReadonly();
 
   protected readonly stock = computed(() => stockOf(this.productState()?.quantityAvailable ?? null));
   protected readonly label = computed(() => stockLabel(this.stock()));
 
+  /**
+   * A warning only, and the stepper has no ceiling: the level is Catalog's
+   * projection, and the reservation is Inventory's (`client-architecture.md` §12).
+   */
   protected readonly exceeds = computed(() => {
     const available = this.productState()?.quantityAvailable ?? null;
     return available !== null && available > 0 && this.quantityState() > available;
@@ -169,18 +158,16 @@ export class ProductPage {
   /** Spec §6's 429 row: the anonymous bucket the listing draws on (`ProductsPage.rateLimit`). */
   readonly rateLimit = inject(RateLimitWindows).catalogue;
 
-  /** Which read is the latest; a reply to any other is dropped, as `OrderDetailPage` drops its own. */
+  /** The latest read. A late reply to another would show its product under this address. */
   private generation = 0;
 
   /** The id the last automatic read was issued for, so a window closing does not read it again. */
   private readFor: string | null = null;
 
   constructor() {
-    // A link can arrive while the catalogue window is open — the listing may
-    // have just been refused — and a read sent then is one the client
-    // already expects to be refused, which reopens the window (#161). So
-    // the first read for an id waits for the window to close, and the banner
-    // says why meanwhile; a read that fails is retried by Try again, never
+    // The first read for an id waits for an open catalogue window to close: the
+    // client already expects a read sent inside it to be refused, which would
+    // start the window again. A read that fails is retried by Try again, never
     // by this effect.
     effect(() => {
       const id = this.productId();
