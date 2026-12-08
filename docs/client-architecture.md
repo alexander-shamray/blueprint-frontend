@@ -507,7 +507,7 @@ fallback for whatever cannot read the header … and the header is the fallback
 for every response the body does not exist on."
 
 This client reads the body. `core/errors/problem-details.ts` documents
-`correlationId` as `ProblemDetailsExtensions`' own extension member, and
+`correlationId` as one of `Common.Web`'s extension members, and
 `mapError()` takes it from `body.correlationId` — never from `X-Correlation-Id`.
 Every response this client shows an id for is a problem response by definition,
 so the body is always there, and reading it depends on nothing but the response
