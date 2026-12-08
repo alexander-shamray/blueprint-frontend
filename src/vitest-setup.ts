@@ -32,9 +32,10 @@ import { beforeEach } from 'vitest';
 // it, and would come back the next time a runner was slow.
 import '@ionic/core';
 
-// A window that already holds Ionic's elements is another spec file's. Its tags load their
-// components against this file's copy of the Stencil runtime, the render throws, Stencil only
-// logs it, and the host stays empty under a passing test. `isolate` prevents it.
+// A window that already holds Ionic's elements is another spec file's. Once a file in the worker
+// has called `vi.resetModules()`, a later one evaluates a second Stencil runtime, and the old
+// tags load their components against it: the render throws, Stencil only logs it, and the host
+// stays empty under a passing test. `isolate` prevents it.
 if (customElements.get('ion-app')) {
   throw new Error(
     'spec files share a window: "isolate" is off in angular.json, or --debug turned it off, ' +
