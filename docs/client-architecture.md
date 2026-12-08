@@ -472,12 +472,12 @@ would otherwise surface only as a wrong total.
 
 The client's side of that bargain is smaller and has the same shape. The
 currency an order is placed in is carried from the quote rather than picked
-again: `CheckoutPage.currency` is `computed(() => this.handoff.quote()!.currency)`
-with no fallback, because a `?? 'EUR'` would be a guess about money — and it
-would be read on exactly the path where the guess is certainly wrong, since no
-quote means nothing priced this basket in any currency. The non-null assertion
-is safe because `quoteGuard` refuses the route without a quote, which is the
-reason that guard exists.
+again: `CheckoutPage.placeOrder()` sends the currency of the quote the handoff
+holds, with no fallback, because a `?? 'EUR'` would be a guess about money — and
+it would be read on exactly the path where the guess is certainly wrong, since
+no quote means nothing priced this basket in any currency. `quoteGuard` refuses
+the route without a quote, which is the reason that guard exists, and a press
+after the quote is spent sends nothing.
 
 The rule now buys the screen a basket total rather than costing it one.
 `QuoteResponse.Total` is the sum of the line totals, `QuoteLine.LineTotal` is
