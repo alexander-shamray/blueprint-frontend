@@ -40,8 +40,8 @@ export interface DisplayError {
 
 /**
  * For a 429 with no readable `Retry-After`. The gateway's limiters always send
- * one, but an intermediary can strip it and CORS can hide it. A minute, because
- * that is what their budgets are counted over (`client-architecture.md` §10).
+ * one, and `client-architecture.md` §10 lists what can still keep it from here.
+ * A minute, because that is what their budgets are counted over.
  */
 export const RATE_LIMIT_FALLBACK_SECONDS = 60;
 
