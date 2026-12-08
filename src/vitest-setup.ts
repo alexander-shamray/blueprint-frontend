@@ -34,9 +34,12 @@ import '@ionic/core';
 
 // A window that already holds Ionic's elements is another spec file's. Its tags load their
 // components against this file's copy of the Stencil runtime, the render throws, Stencil only
-// logs it, and the host stays empty under a passing test. `isolate` in angular.json prevents it.
+// logs it, and the host stays empty under a passing test. `isolate` prevents it.
 if (customElements.get('ion-app')) {
-  throw new Error('spec files share a window: "isolate" is off in angular.json');
+  throw new Error(
+    'spec files share a window: "isolate" is off in angular.json, or --debug turned it off, ' +
+      'which runs one file at a time with --include',
+  );
 }
 
 // Awaited, which it was not before: `defineCustomElements` returns a promise
