@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { TestBed } from '@angular/core/testing';
 import { Preferences } from '@capacitor/preferences';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPEARANCE_KEY, AppearanceStore, DARK_CLASS } from './appearance.store';
+import { APPEARANCE_KEY, AppearanceStore, DARK_CLASS, THEME_COLOURS } from './appearance.store';
 
 /** A stand-in for the device's colour-scheme media query that a test can flip. */
 function fakeMediaQuery(initiallyDark: boolean) {
@@ -27,15 +27,38 @@ function fakeMediaQuery(initiallyDark: boolean) {
 
 const onRoot = () => document.documentElement.classList.contains(DARK_CLASS);
 
+const html = readFileSync('src/index.html', 'utf8');
+const themeTags = html.match(/<meta name="theme-color"[^>]*>/g) ?? [];
+
+/** Puts the page's own `theme-color` tags in the head, as a fresh load has them. */
+function loadThemeTags(): void {
+  removeThemeTags();
+  document.head.insertAdjacentHTML('beforeend', themeTags.join(''));
+}
+
+function removeThemeTags(): void {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((tag) => tag.remove());
+}
+
+/** What each tag says, the light device's first: a browser takes the one its device matches. */
+const themeColours = () =>
+  [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(
+    (tag) => tag.content,
+  );
+
+const { light, dark } = THEME_COLOURS;
+
 describe('AppearanceStore', () => {
   beforeEach(async () => {
     document.documentElement.classList.remove(DARK_CLASS);
+    loadThemeTags();
     await Preferences.clear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     document.documentElement.classList.remove(DARK_CLASS);
+    removeThemeTags();
   });
 
   function start(initiallyDark = false) {
@@ -92,6 +115,27 @@ describe('AppearanceStore', () => {
     await store.choose('system');
     TestBed.tick();
     expect(onRoot()).toBe(true);
+  });
+
+  it('gives the browser the colour of the sheet chosen, whichever tag the device matches', async () => {
+    const { store } = start(false);
+
+    await store.choose('dark');
+    TestBed.tick();
+    expect(themeColours()).toEqual([dark, dark]);
+
+    await store.choose('light');
+    TestBed.tick();
+    expect(themeColours()).toEqual([light, light]);
+  });
+
+  it('gives the browser the colour of the device’s sheet while the choice is system', () => {
+    const { media } = start(true);
+    expect(themeColours()).toEqual([dark, dark]);
+
+    media.flip(false);
+    TestBed.tick();
+    expect(themeColours()).toEqual([light, light]);
   });
 
   it('keeps the choice in Preferences under its key', async () => {
@@ -151,11 +195,12 @@ describe('AppearanceStore', () => {
 
 describe('the first-paint script in index.html', () => {
   const script = (() => {
-    const html = readFileSync('src/index.html', 'utf8');
     const match = /<script>([\s\S]*?)<\/script>/.exec(html);
     if (!match) throw new Error('index.html carries no inline script');
     return match[1];
   })();
+
+  beforeEach(loadThemeTags);
 
   function runWith(stored: string | null, deviceDark: boolean): boolean {
     document.documentElement.classList.remove(DARK_CLASS);
@@ -170,6 +215,7 @@ describe('the first-paint script in index.html', () => {
     vi.unstubAllGlobals();
     localStorage.clear();
     document.documentElement.classList.remove(DARK_CLASS);
+    removeThemeTags();
   });
 
   it('reads the key Preferences writes, so the two agree', async () => {
@@ -192,6 +238,8 @@ describe('the first-paint script in index.html', () => {
     ['purple', false, false],
   ])('stored %j on a device that is dark: %j gives dark sheet %j', (stored, deviceDark, expected) => {
     expect(runWith(stored, deviceDark)).toBe(expected);
+    const colour = expected ? dark : light;
+    expect(themeColours()).toEqual([colour, colour]);
   });
 
   it('leaves the light sheet and does not throw when storage is unavailable', () => {
@@ -203,5 +251,23 @@ describe('the first-paint script in index.html', () => {
     expect(() => new Function(script)()).not.toThrow();
     expect(onRoot()).toBe(false);
     getItem.mockRestore();
+  });
+});
+
+describe('the theme colours', () => {
+  const css = readFileSync('src/theme/variables.css', 'utf8');
+  const first = (property: string, from: number) =>
+    new RegExp(`${property}: (#[0-9a-f]{6})`, 'i').exec(css.slice(from))?.[1];
+
+  it('are the light sheet’s primary and the dark sheet’s background', () => {
+    expect(light).toBe(first('--ion-color-primary', 0));
+    expect(dark).toBe(first('--ion-background-color', css.indexOf(`:root.${DARK_CLASS},`)));
+  });
+
+  it('are what the page’s own tags say, each for its device', () => {
+    expect(themeTags).toEqual([
+      `<meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)" />`,
+      `<meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)" />`,
+    ]);
   });
 });
