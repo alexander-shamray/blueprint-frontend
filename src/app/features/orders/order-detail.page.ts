@@ -307,6 +307,9 @@ export class OrderDetailPage {
    */
   private readGeneration = 0;
 
+  /** The expiry of the token the latest read went out with. */
+  private sentWithExpiry = 0;
+
   constructor() {
     // A cancel note or a banner belonging to order A must never stand under
     // order B. The first run is what reads the first order.
@@ -356,16 +359,12 @@ export class OrderDetailPage {
 
     // On native `user()` stays set while the access token expires and renews on
     // a timer, so a read sent in that gap is answered 401. The renewal moves
-    // `expiresAt` under the same subject, which is when to read again. One that
-    // lands before the 401 finds no banner here, and Try again is left.
-    let lastExpiry = untracked(() => this.user()?.expiresAt ?? null);
+    // `expiresAt` and may land on either side of that 401, so it is compared
+    // with the expiry the read was sent with.
     effect(() => {
-      const expiry = this.user()?.expiresAt ?? null;
-      if (expiry === lastExpiry) return;
-      lastExpiry = expiry;
-      untracked(() => {
-        if (this.loadErrorState()?.kind === 'signIn') this.loadOrHold();
-      });
+      const renewed = (this.user()?.expiresAt ?? 0) > this.sentWithExpiry;
+      if (this.loadErrorState()?.kind !== 'signIn' || !renewed) return;
+      untracked(() => this.loadOrHold());
     });
   }
 
@@ -404,6 +403,7 @@ export class OrderDetailPage {
     const issuedForId = this.orderId();
     if (issuedForId === '') return;
     const issuedForSubject = this.subject();
+    this.sentWithExpiry = this.user()?.expiresAt ?? 0;
 
     this.loadingState.set(true);
     this.loadErrorState.set(null);
