@@ -1,0 +1,25 @@
+{
+  "slices": {
+    "production": {
+      "files": [
+        "src/**/*.ts"
+      ],
+      "except": [
+        "**/*.spec.ts"
+      ],
+      "duplicated_lines": 15
+    },
+    "tests": {
+      "files": [
+        "src/**/*.spec.ts",
+        "e2e/**/*.ts",
+        "e2e/**/*.mts"
+      ],
+      "duplicated_lines": 500
+    }
+  },
+  "outside": [
+    "*.config.ts",
+    "tools/**/*.ts"
+  ]
+}
