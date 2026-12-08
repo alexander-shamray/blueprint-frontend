@@ -144,8 +144,8 @@ written down rather than left to be rediscovered.
 - **A pull request adds no more TypeScript comment than code**, unless its
   title is of the `docs` type or it carries the gate's `SWEEP_LABEL`.
 - **The gate judges added lines, and a block one of them touches counts
-  whole.** A longer block already in `src/`, such as those in `cart.store.ts`,
-  is not a model: a change that edits a line of one cuts the block to the limit.
+  whole.** A longer block already in the tree is not a model: a change that
+  edits a line of one cuts the block to the limit.
 - **Never comment what the line says.** `// increment i` is noise; `// the
   effect is SCHEDULED at construction, not run there` says what the code cannot.
 
