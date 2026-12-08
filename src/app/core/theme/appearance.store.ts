@@ -16,14 +16,21 @@ export const APPEARANCE_KEY = 'appearance';
 /** The class on the root that Ionic's class-based dark palette is keyed on. */
 export const DARK_CLASS = 'ion-palette-dark';
 
+/**
+ * What a browser colours its own chrome with on each sheet: the light one's
+ * primary and the dark one's background, which are `src/theme/variables.css`'s.
+ * `index.html`'s `theme-color` tags start with the same two; a spec holds them.
+ */
+export const THEME_COLOURS = { light: '#1c4587', dark: '#0a1a35' } as const;
+
 function isAppearance(value: unknown): value is Appearance {
   return typeof value === 'string' && (APPEARANCES as readonly string[]).includes(value);
 }
 
 /**
- * The user's appearance, put on the root as Ionic's dark class. The device is
- * followed here and not by the stylesheet, whose media query would win over a
- * choice of light. `index.html` repeats the rule (client-architecture.md §12).
+ * The user's appearance, as Ionic's dark class and the `theme-color` tags. The
+ * device is followed here, not by a media query, which would win over a choice
+ * of light. `index.html` repeats the rule (client-architecture.md §12).
  */
 @Injectable({ providedIn: 'root' })
 export class AppearanceStore {
@@ -47,7 +54,12 @@ export class AppearanceStore {
     }
 
     effect(() => {
-      this.document.documentElement.classList.toggle(DARK_CLASS, this.isDark());
+      const dark = this.isDark();
+      this.document.documentElement.classList.toggle(DARK_CLASS, dark);
+      // Every tag, since the one the browser reads is the device's and not the choice's.
+      this.document
+        .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+        .forEach((tag) => (tag.content = dark ? THEME_COLOURS.dark : THEME_COLOURS.light));
     });
   }
 

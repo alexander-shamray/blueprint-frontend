@@ -1346,6 +1346,14 @@ is not in `localStorage`, so the script follows the device there and the app
 corrects it at start-up, under the splash screen; the status bar following the
 choice is #86's.
 
+The browser's own chrome follows the choice too (#835). `index.html` has a
+`theme-color` tag for each device scheme, and the browser reads the one its
+device matches whatever was chosen, so the inline script and then the store
+give both tags the colour of the sheet that is on.
+`THEME_COLOURS` repeats the two colours because the script has overwritten one
+of the tags by the time the store runs; a spec holds it to the tags and to
+`src/theme/variables.css`.
+
 *What is not done.* The contrast of both sheets was computed when the values
 were chosen and is held by the axe walk in `e2e/a11y.spec.ts`, which runs in
 CI and not in the unit suite. Visual baselines for the two sheets are #102's.

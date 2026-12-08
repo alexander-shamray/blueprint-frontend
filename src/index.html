@@ -9,7 +9,7 @@
          (client-architecture.md §16). -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="script-src 'self' 'sha256-f+lB7VD7uopMF5o253ZEJIL5MGfOwYbpitK5KJwch/A=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
+      content="script-src 'self' 'sha256-wNJcDuv/emt5hpPhwyfFb2uAR1d900Y01q6pDFDCET4=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
     />
     <title>BlueprintFrontend</title>
     <base href="/" />
@@ -19,8 +19,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <!-- The theme colours are `src/theme/variables.css`'s: the light sheet's
-         primary and the dark sheet's background. They follow the device, and not
-         an appearance chosen in the app. -->
+         primary and the dark sheet's background. They follow the device until the
+         script below, and then `AppearanceStore`, give both tags the colour of
+         the sheet that is on. -->
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <meta name="theme-color" content="#1c4587" media="(prefers-color-scheme: light)" />
@@ -38,6 +39,11 @@
             stored === 'dark' ||
             (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('ion-palette-dark');
+          var tags = document.querySelectorAll('meta[name="theme-color"]');
+          var colour = tags[dark ? 1 : 0].content;
+          tags.forEach(function (tag) {
+            tag.content = colour;
+          });
         } catch (failure) {
           // Left on the light sheet; the app sets the class when it starts.
         }
