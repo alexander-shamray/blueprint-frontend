@@ -32,6 +32,13 @@ import { beforeEach } from 'vitest';
 // it, and would come back the next time a runner was slow.
 import '@ionic/core';
 
+// A window that already holds Ionic's elements is another spec file's. Its tags load their
+// components against this file's copy of the Stencil runtime, the render throws, Stencil only
+// logs it, and the host stays empty under a passing test. `isolate` in angular.json prevents it.
+if (customElements.get('ion-app')) {
+  throw new Error('spec files share a window: "isolate" is off in angular.json');
+}
+
 // Awaited, which it was not before: `defineCustomElements` returns a promise
 // and Stencil's bootstrap runs inside it, so an un-awaited call left bootstrap
 // in flight while the first test was already running.
@@ -66,9 +73,8 @@ await new Promise<void>((resolve) => {
   setTimeout(resolve, 500);
 });
 
-// The configuration `app.config.ts` provides. A hook here and not the builder's `providersFile`:
-// files share a worker, whose TestBed keeps the first file's providers while each later file
-// evaluates its own `ENVIRONMENT`, so the token the file injects is one nobody provided.
+// The configuration `app.config.ts` provides. The builder's `providersFile` would serve as well,
+// since each isolated file has a TestBed of its own; a hook keeps the setup in one file.
 beforeEach(() => {
   TestBed.configureTestingModule({ providers: [{ provide: ENVIRONMENT, useValue: environment }] });
 });
