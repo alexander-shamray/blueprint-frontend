@@ -19,7 +19,7 @@ const LABELS: Readonly<Record<BuyerStatus, string>> = {
 
 /**
  * An unhappy ending is how the order finished and not a fault on the screen, so
- * none takes the danger colour, which is the error banner's
+ * none takes the danger colour, which would read as an error
  * (`client-architecture.md` §7).
  */
 const COLOURS: Readonly<Record<BuyerStatus, string>> = {
