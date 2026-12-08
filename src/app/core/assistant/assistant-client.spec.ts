@@ -70,6 +70,30 @@ function setup(ids = memoryIds()) {
   return { host, conversation, states, opened, ids, tools };
 }
 
+/** A first message whose conversation the host opens only once `release` is called. */
+function openingSlowly() {
+  const host = new FakeHost()
+    .on('POST', /\/conversations$/, () => json({ id: 'c1' }))
+    .on('POST', /\/turns$/, () => new Response(null, { status: 202 }))
+    .on('DELETE', /\/conversations\/c1$/, () => new Response(null, { status: 204 }));
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const slowOpen = async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/conversations')) await gate;
+    return host.fetch(input, init);
+  };
+  const ids = memoryIds();
+  const conversation = new AssistantConversation(
+    new AssistantClient(BASE, slowOpen, host.openStream),
+    new ClientToolRegistry(),
+    () => OPENING,
+    ids,
+    () => undefined,
+  );
+  const forgotten = () => host.requests.filter((r) => r.method === 'DELETE').map((r) => r.url);
+  return { host, conversation, ids, forgotten, release: () => release() };
+}
+
 /** Two tools, one that waits to be released and one that does not, recording the order. */
 function slowAndQuick(tools: ClientToolRegistry) {
   const order: string[] = [];
@@ -555,21 +579,104 @@ describe('AssistantConversation', () => {
     expect(host.streams).toEqual([]);
   });
 
-  it('keeps the id when the resume read fails, and resumes on the next try', async () => {
+  it('keeps the id and says so when a reload cannot read the conversation', async () => {
     const ids = memoryIds('c1');
     const { host, conversation } = setup(ids);
-    host.on('GET', /\/conversations\/c1$/, () => json({ title: 'Bad Gateway' }, 502));
+    host.on('GET', /\/conversations\/c1$/, () =>
+      json({ title: 'Bad Gateway', detail: 'the host is restarting' }, 502),
+    );
 
     await conversation.resume();
 
     expect(ids.id).toBe('c1');
-    expect(conversation.current).toEqual(EMPTY_CONVERSATION);
+    expect(conversation.current).toEqual({
+      ...EMPTY_CONVERSATION,
+      problem: { code: 'unreachable', detail: 'the host is restarting' },
+    });
+  });
 
-    host.on('GET', /\/conversations\/c1$/, () =>
-      json({ id: 'c1', items: [], running: false, lastEventId: 2, pendingCalls: [] }),
-    );
+  it('redraws the conversation a reload could not read once it is shown and the host answers', async () => {
+    const ids = memoryIds('c1');
+    const { host, conversation } = setup(ids);
+    host.on('GET', /\/conversations\/c1$/, () => json({ title: 'Bad Gateway' }, 502));
     await conversation.resume();
+
+    conversation.setVisible(true);
+    await settle();
+    expect(ids.id).toBe('c1');
+    expect(conversation.current.problem?.code).toBe('unreachable');
+
+    const items = [{ kind: 'reply', text: 'Two items.' }] as const;
+    host.on('GET', /\/conversations\/c1$/, () =>
+      json({ id: 'c1', items, running: false, lastEventId: 2, pendingCalls: [] }),
+    );
+    conversation.setVisible(false);
+    conversation.setVisible(true);
+    await settle();
+
+    expect(conversation.current).toEqual({
+      id: 'c1',
+      items,
+      running: false,
+      lastEventId: 2,
+      problem: null,
+    });
+    expect(host.stream.url).toBe(`${BASE}/conversations/c1/events?after=2`);
+  });
+
+  it('drops the problem of a failed reload once the host says it forgot the conversation', async () => {
+    const ids = memoryIds('c1');
+    const { host, conversation } = setup(ids);
+    host.on('GET', /\/conversations\/c1$/, () => json({ title: 'Bad Gateway' }, 502));
+    await conversation.resume();
+    host.on('GET', /\/conversations\/c1$/, () => new Response(null, { status: 404 }));
+
+    conversation.setVisible(true);
+    await settle();
+
+    expect(ids.id).toBeNull();
+    expect(conversation.current).toEqual(EMPTY_CONVERSATION);
+  });
+
+  it('a reload read that fails after a newer one answered writes nothing back', async () => {
+    const answers: ((answer: Response) => void)[] = [];
+    const host = new FakeHost();
+    const conversation = new AssistantConversation(
+      new AssistantClient(
+        BASE,
+        () => new Promise<Response>((resolve) => answers.push(resolve)),
+        host.openStream,
+      ),
+      new ClientToolRegistry(),
+      () => OPENING,
+      memoryIds('c1'),
+      () => undefined,
+    );
+    void conversation.resume();
+    answers[0](json({ title: 'Bad Gateway' }, 502));
+    await settle();
+
+    conversation.setVisible(true);
+    conversation.setVisible(false);
+    conversation.setVisible(true);
+    answers[2](json({ id: 'c1', items: [], running: false, lastEventId: 4, pendingCalls: [] }));
+    await settle();
+    answers[1](json({ title: 'Bad Gateway' }, 502));
+    await settle();
+
     expect(conversation.current.id).toBe('c1');
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('says nothing of a failed reload once the conversation was abandoned', async () => {
+    const { host, conversation } = setup(memoryIds('c1'));
+    host.on('GET', /\/conversations\/c1$/, () => json({ title: 'Unauthorized' }, 401));
+
+    const resumed = conversation.resume();
+    conversation.abandon();
+    await resumed;
+
+    expect(conversation.current).toEqual(EMPTY_CONVERSATION);
   });
 
   it('holds no stream while idle and hidden, and opens one while visible', async () => {
@@ -685,9 +792,13 @@ describe('AssistantConversation', () => {
     throw new TypeError('The request reached no host.');
   };
 
-  for (const [failure, answer, code] of [
-    ['reaches no host', unreached, 'unreachable'],
-    ['is refused', () => new Response(null, { status: 502 }), 'stop-failed'],
+  for (const [failure, answer, detail] of [
+    ['reaches no host', unreached, 'The request reached no host.'],
+    [
+      'is refused',
+      () => json({ title: 'Broken', detail: 'the host broke' }, 500),
+      'the host broke',
+    ],
   ] as const) {
     it(`says so, and keeps the turn running, when the cancel ${failure}`, async () => {
       const { host, conversation } = setup();
@@ -696,10 +807,22 @@ describe('AssistantConversation', () => {
 
       await expect(conversation.cancel()).resolves.toBeUndefined();
 
-      expect(conversation.current.problem?.code).toBe(code);
+      expect(conversation.current.problem).toEqual({ code: 'stop-failed', detail });
       expect(conversation.current.running).toBe(true);
     });
   }
+
+  it('drops the last failed cancel before it tries again, so the same failure is shown anew', async () => {
+    const { host, conversation, states } = setup();
+    await conversation.send('cart?', null, 'en-US');
+    host.on('POST', /\/cancel$/, unreached);
+    await conversation.cancel();
+    const shown = states.length;
+
+    await conversation.cancel();
+
+    expect(states.slice(shown).map((s) => s.problem?.code ?? null)).toEqual([null, 'stop-failed']);
+  });
 
   it('takes a cancel the host no longer knows as nothing left to stop', async () => {
     const { host, conversation } = setup();
@@ -762,23 +885,21 @@ describe('AssistantConversation', () => {
     expect(conversation.current).toEqual(EMPTY_CONVERSATION);
   });
 
-  it('reads again when reopened after a cancel that reached no host', async () => {
+  it('follows the same stream when reopened after a cancel that reached no host', async () => {
     const { host, conversation } = setup();
     conversation.setVisible(true);
     await conversation.send('cart?', null, 'en-US');
-    host
-      .on('POST', /\/cancel$/, unreached)
-      .on('GET', /\/conversations\/c1$/, () =>
-        json({ id: 'c1', items: [], running: true, lastEventId: 0, pendingCalls: [] }),
-      );
+    host.on('POST', /\/cancel$/, unreached);
     await conversation.cancel();
+    const { stream } = host;
 
     conversation.setVisible(false);
     conversation.setVisible(true);
     await settle();
 
-    expect(conversation.current.problem).toBeNull();
-    expect(host.stream.url).toBe(`${BASE}/conversations/c1/events?after=0`);
+    expect(host.stream).toBe(stream);
+    expect(conversation.current.running).toBe(true);
+    expect(conversation.current.problem?.code).toBe('stop-failed');
   });
 
   it('skips an event whose data is not JSON and reads the one after it', async () => {
@@ -843,36 +964,41 @@ describe('AssistantConversation', () => {
     expect(host.streams.every((s) => s.closed)).toBe(true);
   });
 
-  it('a send whose open lands after an abandon writes nothing back and sends no turn', async () => {
-    const host = new FakeHost()
-      .on('POST', /\/conversations$/, () => json({ id: 'c1' }))
-      .on('POST', /\/turns$/, () => new Response(null, { status: 202 }));
-    let release = (): void => undefined;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    const slowOpen = async (input: string, init?: RequestInit) => {
-      if (input.endsWith('/conversations')) await gate;
-      return host.fetch(input, init);
-    };
-    const ids = memoryIds();
-    const conversation = new AssistantConversation(
-      new AssistantClient(BASE, slowOpen, host.openStream),
-      new ClientToolRegistry(),
-      () => OPENING,
-      ids,
-      () => undefined,
-    );
+  it('a start over while the first message opens its conversation sends nothing and forgets it', async () => {
+    const { host, conversation, ids, forgotten, release } = openingSlowly();
 
     const sending = conversation.send('one', null, 'en-US');
-    conversation.abandon();
+    await conversation.startOver();
     release();
     await sending;
-    await settle();
 
+    expect(forgotten()).toEqual([`${BASE}/conversations/c1`]);
     expect(ids.id).toBeNull();
     expect(conversation.current).toEqual(EMPTY_CONVERSATION);
     expect(host.requests.some((r) => r.url.endsWith('/turns'))).toBe(false);
-    expect(host.streams).toEqual([]);
   });
+
+  for (const [when, before] of [
+    ['an abandon', () => undefined],
+    ['a start over and then an abandon', (c: AssistantConversation) => void c.startOver()],
+  ] as const) {
+    it(`a send whose open lands after ${when} writes nothing back and asks the host nothing`, async () => {
+      const { host, conversation, ids, forgotten, release } = openingSlowly();
+
+      const sending = conversation.send('one', null, 'en-US');
+      before(conversation);
+      conversation.abandon();
+      release();
+      await sending;
+      await settle();
+
+      expect(ids.id).toBeNull();
+      expect(conversation.current).toEqual(EMPTY_CONVERSATION);
+      expect(host.requests.some((r) => r.url.endsWith('/turns'))).toBe(false);
+      expect(forgotten()).toEqual([]);
+      expect(host.streams).toEqual([]);
+    });
+  }
 });
 
 describe('AssistantClient', () => {

@@ -2693,6 +2693,17 @@ moving it would have been a refactor of the order stream riding on a feature.
 > the reader hands on, and `order-events.spec.ts` did not change. The
 > paragraph above is the claim as it stood.
 
+*Amended (#837).* Three failures are now told as the console's copy tells
+them, so the console can install the package (§21) in its place. A reload
+whose read fails keeps the stored id and sets `unreachable`, where it said
+nothing; opening the sheet then reads that id again, as it does after a lost
+stream. A start over while a message is still opening its conversation forgets
+that conversation on the host once its id arrives; `abandon()` does not,
+because the host no longer admits the caller it was opened for. A Stop that
+failed is `stop-failed` whether or not it reached the host, so `unreachable`
+means a failed read and nothing else, and the sheet's advice to close it and
+open it again is given only where that reads again.
+
 **Off is the BFF's to say, and only a signed-in customer can ask.** The
 design's off switch (§9.1) is a status read that answers `enabled: false`,
 and with it off the UI shows no trace of the assistant. On the BFF even the
