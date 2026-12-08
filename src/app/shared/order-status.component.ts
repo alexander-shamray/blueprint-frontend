@@ -3,10 +3,9 @@ import { IonChip, IonLabel } from '@ionic/angular';
 import { BuyerStatus } from '@core/api/types';
 
 /**
- * The words for §10.7's buyer statuses. The BFF computes the status and this
- * only names it: there is no saga state here and no client-side derivation,
- * and a status the BFF's vocabulary lacks is an ask of the backend rather
- * than a row to add.
+ * The words for the buyer statuses of backend §10.7. The BFF computes the status
+ * and this only names it (`client-architecture.md` §7), so a status missing from
+ * its vocabulary is an ask of the backend and not a row to add.
  */
 const LABELS: Readonly<Record<BuyerStatus, string>> = {
   placed: $localize`:@@status.placed:Placed`,
@@ -19,9 +18,9 @@ const LABELS: Readonly<Record<BuyerStatus, string>> = {
 };
 
 /**
- * The unhappy endings are endings, not errors (#95): an order that ended in
- * "payment declined" finished, so none of them is drawn in the danger colour
- * the error banner owns.
+ * An unhappy ending is how the order finished and not a fault on the screen, so
+ * none takes the danger colour, which is the error banner's
+ * (`client-architecture.md` §7).
  */
 const COLOURS: Readonly<Record<BuyerStatus, string>> = {
   placed: 'medium',
@@ -34,10 +33,9 @@ const COLOURS: Readonly<Record<BuyerStatus, string>> = {
 };
 
 /**
- * Own keys only, for the reason `mapError()` gives for its 409 table: a plain
- * index answers `constructor` with what an object literal inherits. A member
- * outside the closed set is rendered as sent — the contract says it cannot
- * happen, and the screen says what arrived rather than guessing what it meant.
+ * A status outside the closed set is rendered as sent rather than guessed at.
+ * Own keys only, because a plain index answers `constructor` with what the
+ * object literal inherits.
  */
 export function statusLabel(status: string): string {
   return Object.hasOwn(LABELS, status) ? LABELS[status as BuyerStatus] : status;
@@ -47,7 +45,7 @@ function statusColour(status: string): string {
   return Object.hasOwn(COLOURS, status) ? COLOURS[status as BuyerStatus] : 'medium';
 }
 
-/** One buyer status as a chip, shared by the History list, the tracking detail and Order placed. */
+/** One buyer status as a chip, so that every screen words and colours it alike. */
 @Component({
   selector: 'app-order-status',
   standalone: true,

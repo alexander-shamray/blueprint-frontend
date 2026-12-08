@@ -3,11 +3,9 @@ import { IonIcon } from '@ionic/angular';
 import { OnlineStatus } from '@core/network/online-status';
 
 /**
- * Says the device is offline (#99). It is a statement about the network, not
- * about any one screen: what is on screen was loaded earlier, and a price or a
- * stock figure on it may have moved since (spec §9, the client never computes
- * or assumes money). It blocks nothing, because whether a request can be sent
- * is the request's own answer.
+ * About the network and not any one screen: whatever is shown was loaded earlier,
+ * and a price on it may have moved since (`client-architecture.md` §16). It blocks
+ * nothing, because whether a request can be sent is the request's own answer.
  */
 @Component({
   selector: 'app-offline-banner',

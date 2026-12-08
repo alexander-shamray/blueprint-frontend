@@ -8,32 +8,11 @@ import { AssistantStore } from '@features/assistant/assistant.store';
 import { hydrated, ionicHosts } from '@shared/testing/hydrated';
 import { TabsPage } from './tabs.page';
 
-// Mounting is not finished when `detectChanges` returns, and treating it as
-// finished is what caused #31.
-//
-// Every `ion-*` element here is a lazy Stencil component: connecting it
-// starts a dynamic `import()` of its entry chunk, and the component is built
-// and rendered when that resolves — about 110ms after mount under jsdom,
-// measured locally, where the whole file takes about 30ms. So the file used to
-// end with hydration still in flight. The fixture is destroyed, the worker
-// begins closing its RPC channel, and the chunk then lands on the detached
-// hosts; on CI Ionic's `consoleError` logs a `DOMException` for each, that log
-// is still pending when the channel closes, and Vitest reports
-// `EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was pending`
-// as an unhandled error — exit 1, with every test passing.
-//
-// Awaiting `componentOnReady()` on every host moves hydration inside the test,
-// against a live fixture, so nothing Stencil started outlives the file. It
-// waits on the component's own readiness rather than on a guessed delay — the
-// same distinction `src/vitest-setup.ts` draws for `appload`. The wait is the
-// shared `hydrated()`, which bounds each host (#261): this file used to have
-// none, on the argument that a host that never hydrates should fail on the
-// test's timeout, the loud outcome. A host whose component failed to load
-// never hydrates, though, and one such failure then took every later test in
-// the file to the limit with no word of which host it was. The bound names it,
-// and every mount still fails loudly on it, by asserting that every host
-// carries the `hydrated` class: a host given up on cannot slip into a later
-// mount (the signed-in tabs, say) with only a warning.
+// Each `ion-*` host is a lazy Stencil component, still loading its chunk when
+// `detectChanges` returns. A chunk that lands after a short file has ended makes
+// Vitest exit 1 on a teardown error with every test passing, so `mount` waits.
+// `hydrated()` only warns of a host it gives up on, and asserting the class is
+// what fails the test.
 async function mount(
   permissions: readonly string[],
   signedIn = false,
@@ -54,15 +33,13 @@ async function mount(
           user: () => user,
         },
       },
-      // Stubbed like every other page spec. TabsPage injects the root
-      // CartStore for its badge count, and CartStore's constructor hydrates
-      // itself from CartPersistence — which is Capacitor Preferences, i.e.
-      // real localStorage under jsdom. It happens to work, because nothing
-      // here writes, but a spec that reads the machine's storage is one
-      // leftover key away from depending on the order the suite ran in.
+      // `TabsPage` injects `CartStore` for its badge. The store's own persistence
+      // is Capacitor Preferences, which here is a localStorage every case shares.
+      // Nothing in this file calls `restore()`, and the stub keeps a case that
+      // does from reading what another one left.
       { provide: CartPersistence, useValue: { read: async () => [], write: async () => undefined } },
-      // The store reads the BFF; the shell's question is only whether the
-      // entry point renders, which is the store's `available`.
+      // The real store reads the BFF. What the shell asks of it is only whether
+      // the entry point renders, which is `available`.
       {
         provide: AssistantStore,
         useValue: {
@@ -84,9 +61,8 @@ async function mount(
 }
 
 describe('TabsPage', () => {
-  // The subject of this test is `mount` itself, not the page: without it, a
-  // later edit that drops the await passes both tests below and reopens #31 in
-  // CI only, where nobody runs it on purpose.
+  // The subject is `mount`. Its own check passes over a page where `ionicHosts`
+  // finds nothing to wait for, so this case asks that there are hosts.
   it('finishes hydrating every Ionic host before a test asserts', async () => {
     const hosts = ionicHosts((await mount([])).nativeElement);
 
@@ -131,9 +107,9 @@ describe('TabsPage', () => {
   });
 
   describe('focus on entering a page (#240)', () => {
-    // Dispatched the way Ionic does it: `bubbles: false`, on the page element.
-    // The first version of this listened on the document in the bubble phase,
-    // passed a spec that called the function directly, and never ran in a browser.
+    // Dispatched as Ionic does it, on the page element with `bubbles: false`. A
+    // bubbling event, or a direct call of the function, would pass over a
+    // listener that never hears the event in a browser.
     function enter(page: HTMLElement) {
       page.dispatchEvent(new CustomEvent('ionViewDidEnter', { bubbles: false }));
     }

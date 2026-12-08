@@ -3,13 +3,9 @@ import { A11Y_ROUTES } from '../../e2e/a11y-routes';
 import { routes } from './app.routes';
 
 /**
- * The accessibility gate walks `A11Y_ROUTES` (e2e/a11y.spec.ts). This is the
- * half that keeps that list honest: a route added to the router and not to the
- * walk would otherwise be the one page no scan has ever seen, and the gate
- * would stay green over it.
- *
- * It reads the router's own table rather than a copy of it, and takes every
- * `tabs` child that renders a page — a pure redirect has nothing to scan.
+ * What `e2e/a11y.spec.ts` has to walk. It reads only `A11Y_ROUTES`, so a route
+ * added to the router and not to that list would be a page no scan sees, under
+ * a green gate. A redirect renders no page to scan.
  */
 function renderedTabPaths(): string[] {
   const tabs = routes.find((route) => route.path === 'tabs');
@@ -24,8 +20,7 @@ describe('the accessibility walk', () => {
   });
 
   it('is reading a router that has pages to scan', () => {
-    // The subject check: an empty or renamed `tabs` route would make the
-    // equality above compare two empty lists and pass.
+    // The equality above holds between two empty lists too.
     expect(renderedTabPaths().length).toBeGreaterThan(0);
   });
 });

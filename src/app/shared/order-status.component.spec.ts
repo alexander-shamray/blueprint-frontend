@@ -6,10 +6,8 @@ import { OrderStatusComponent, statusLabel } from './order-status.component';
 import { hydrated } from './testing/hydrated';
 
 /**
- * Mounts and waits for every Ionic host to hydrate, for the reason
- * `tabs.page.spec.ts` gives at length (#31): a file this short otherwise ends
- * with the chip's chunk still loading, and Vitest reports the teardown race
- * as an unhandled error with every test passing.
+ * Waits for the chip to hydrate, because a file this short can otherwise end
+ * with its chunk still loading, the teardown race `hydrated()` describes.
  */
 async function mount(status: string): Promise<ComponentFixture<OrderStatusComponent>> {
   const fixture = TestBed.createComponent(OrderStatusComponent);

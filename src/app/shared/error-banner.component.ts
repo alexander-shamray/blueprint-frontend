@@ -16,9 +16,9 @@ const GENERIC: Readonly<Record<ErrorKind, string | null>> = {
   alreadyCommitted: $localize`:@@error.alreadyCommitted:This request was already applied. It has not been sent again.`,
   inProgress: $localize`:@@error.inProgress:An identical request is still in flight. Try again in a moment.`,
   concurrencyConflict: $localize`:@@error.concurrencyConflict:Someone else changed this while you were working. Reload and try again.`,
-  // ADR-057 stores only a successful command's result, so the earlier
-  // submission is known to have been applied — and this one, which differs
-  // from it, is known not to have been.
+  // The backend stores only a successful command's result (backend ADR-057), so
+  // the earlier submission is known to have been applied, and this one, which
+  // differs from it, is known not to have been.
   idReused: $localize`:@@error.idReused:An earlier submission from this form already went through, so this changed one was not applied.`,
   rateLimited: $localize`:@@error.rateLimited:Too many requests.`,
   unavailable: $localize`:@@error.unavailable:The service is temporarily unavailable.`,
@@ -57,20 +57,9 @@ const GENERIC: Readonly<Record<ErrorKind, string | null>> = {
           @if (e.kind === 'rateLimited') {
             <p>
               {{ retryLabel() }}
-              <!--
-                What the client can actually observe: it read no usable
-                Retry-After off this response. WHY it read none — absent,
-                empty, an HTTP-date, stripped in transit, an older gateway —
-                is not in the response, and naming one of those causes would
-                be the banner asserting a diagnosis it cannot make. Naming the
-                wrong one is worse than being vague: an earlier wording here
-                blamed CORS ("the gateway did not expose Retry-After to this
-                origin"), and the gateway's policy names the header explicitly
-                (Gateway.Api/Program.cs calls WithExposedHeaders("Retry-After",
-                ...)), so the single cause that text picked is the one cause
-                that has been ruled out. error-mapper.ts's constant lists what
-                remains.
-              -->
+              <!-- The note names no cause, because the response does not say why
+                   its Retry-After could not be read: client-architecture.md §10
+                   lists what can keep it from this client. -->
               @if (e.retryAfterIsFallback) {
                 <ion-note i18n="@@error.retryEstimate">
                   The platform sent no readable Retry-After, so that is this app's own estimate.
@@ -97,25 +86,13 @@ export class ErrorBannerComponent {
   readonly error = input.required<DisplayError | null>();
 
   /**
-   * Seconds left in a 429's window, counted by the shared `RateLimitWindow`
-   * the page binds (see `core/errors/rate-limit.ts`), because the number on
-   * screen and the disabled button must come from the same clock — two
-   * intervals started from one refusal would drift apart, and this banner
-   * could say "you can try again now" while the button was still dead. This
-   * component renders; it does not own a timer.
-   *
-   * Optional, with the mapped `retryAfterSeconds` as the fallback: a caller
-   * that passes nothing gets the platform's figure stated once, which is what
-   * this banner did before anything counted at all — wrong to present as a
-   * countdown, but not wrong as a fact.
+   * Seconds left in the `RateLimitWindow` that also disables the page's button.
+   * A timer of the banner's own could drift from it and say "You can try again
+   * now." beside a dead button. Null shows the response's number, uncounted.
    */
   readonly retryInSeconds = input<number | null>(null);
 
-  /**
-   * "Retry in 12s." while the window is open, and a plain statement that it
-   * has closed once it reaches zero — "Retry in 0s." is a countdown that has
-   * finished still pretending to be a countdown.
-   */
+  /** Zero has its own words, since "Retry in 0s." reads as a wait still running. */
   protected readonly retryLabel = computed(() => {
     const seconds = this.retryInSeconds() ?? this.error()?.retryAfterSeconds ?? 0;
     return seconds > 0
@@ -124,10 +101,8 @@ export class ErrorBannerComponent {
   });
 
   /**
-   * The backend's title wins whenever it sent one; the generic is the
-   * fallback. `error` is a required input typed `DisplayError | null`, so
-   * `null` is a legal value here — not just a template guard upstream — and
-   * must not be assumed away with a non-null assertion.
+   * For an error with no title whose kind has no generic sentence, and for a
+   * null `error`, which the input allows whatever the template guards.
    */
   private readonly fallback = $localize`:@@error.fallback:Something went wrong.`;
   protected readonly heading = computed(() => {

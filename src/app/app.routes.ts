@@ -5,9 +5,9 @@ import { signedInGuard } from '@core/auth/signed-in.guard';
 import { quoteGuard } from '@core/cart/quote.guard';
 
 /**
- * Checkout and Order placed are pushed onto the Cart tab's stack (spec §5), so
- * they are children of the cart route rather than tabs of their own — the back
- * button then returns to the cart, which is where the user came from.
+ * Ionic stacks pages by the first segment under `tabs`. Checkout and Order
+ * placed are under `cart/` so that they are pushed onto the Cart tab's stack and
+ * back returns to the cart (spec §5).
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tabs/products' },
@@ -21,7 +21,7 @@ export const routes: Routes = [
       },
       {
         // Pushed on the Products tab's stack, and anonymous as the listing is,
-        // so a link to one product opens signed out (#105).
+        // so a link to one product opens signed out.
         path: 'products/:id',
         loadComponent: () => import('@features/products/product.page').then((m) => m.ProductPage),
       },

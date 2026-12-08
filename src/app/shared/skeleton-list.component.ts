@@ -2,13 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { IonItem, IonLabel, IonList, IonSkeletonText, IonThumbnail } from '@ionic/angular';
 
 /**
- * Placeholder rows for any paged list whose first page has not arrived; the
- * product listing is the one that has such a page today. The cart does not
- * use it, since its lines are local and never wait on the network.
- *
- * `aria-busy` on the list and nothing for a screen reader to read inside it:
- * a row of grey bars announced one by one is noise, and the busy state is the
- * fact worth stating.
+ * Placeholder rows for a read that has not arrived. The list is `aria-busy` and
+ * its rows are hidden from a screen reader: being busy is the fact worth stating,
+ * and grey bars announced one by one are noise.
  */
 @Component({
   selector: 'app-skeleton-list',
