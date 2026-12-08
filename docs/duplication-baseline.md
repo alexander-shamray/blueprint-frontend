@@ -10,13 +10,14 @@ the gate arrived.
 
 ## The slices
 
-- **`production`** is `src/` without the specs. The test helpers there that are
-  not specs, `src/vitest-setup.ts` and the `testing/` directories, count with
-  it: moving them to `tests` changed neither count on the day the baseline was
-  recorded, 2026-12-08.
-- **`tests`** is the specs and `e2e/`. It names `.mts` beside `.ts` because the
-  gate warns of an unread file only where some slice reads its extension, so the
-  `.mts` scripts under `e2e/` would have gone uncounted with no warning.
+- **`production`** is the TypeScript under `src/` without the specs. The test
+  helpers there that are not specs, `src/vitest-setup.ts` and the `testing/`
+  directories, count with it: moving them to `tests` changed neither count on
+  the day the baseline was recorded, 2026-12-08.
+- **`tests`** is the specs and the TypeScript under `e2e/`. It names `.mts`
+  beside `.ts` because the gate warns of an unread file only where some slice
+  reads its extension, so the `.mts` scripts there would have gone uncounted
+  with no warning.
 - **Outside both** are the root's `*.config.ts` files and the TypeScript under
   `tools/`, which is the packages' consumer check. Neither is the application
   nor a test of it.
