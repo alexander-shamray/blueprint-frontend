@@ -1,8 +1,7 @@
 import {
-  ChangeDetectionStrategy, Component, Signal, computed, effect, inject, signal, untracked,
+  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
   IonButton, IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem,
@@ -11,8 +10,8 @@ import {
 import { OrdersApi } from '@core/api/orders.api';
 import { OrderSummary } from '@core/api/types';
 import { AuthService } from '@core/auth/auth.service';
-import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { PagedList, ScrollEvent } from '@core/flows/paged-list';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
@@ -112,34 +111,28 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
 export class OrdersPage {
   private readonly ordersApi = inject(OrdersApi);
   private readonly auth = inject(AuthService);
-  private cursor: string | null = null;
 
-  /** `ProductsPage.generation`'s guard, for the same three call sites and the same late reply. */
-  private generation = 0;
+  /** The gateway's `authenticated` bucket: `/bff/**` draws on it, as quote and checkout do. */
+  readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  private readonly ordersSignal = signal<readonly OrderSummary[]>([]);
-  private readonly errorSignal = signal<DisplayError | null>(null);
-  /** The platform's "no more pages", kept apart from "this attempt failed" as `ProductsPage` keeps it. */
-  private readonly hasMoreSignal = signal(true);
-  private readonly loadingSignal = signal(false);
-  /** An entry fell inside a blocked window and read nothing; the next load clears it. */
+  /** An entry fell inside a blocked window and read nothing; the next read clears it. */
   private readonly skippedSignal = signal(false);
 
-  readonly orders: Signal<readonly OrderSummary[]> = this.ordersSignal.asReadonly();
-  readonly error: Signal<DisplayError | null> = this.errorSignal.asReadonly();
-  readonly loading: Signal<boolean> = this.loadingSignal.asReadonly();
+  private readonly list = new PagedList<OrderSummary>({
+    fetch: (cursor) => {
+      this.skippedSignal.set(false);
+      return this.ordersApi.list(cursor);
+    },
+    rateLimit: this.rateLimit,
+  });
 
-  readonly showSkeleton = computed(
-    () => this.loadingSignal() && this.ordersSignal().length === 0 && this.errorSignal() === null,
-  );
-  readonly isEmpty = computed(
-    () =>
-      !this.loadingSignal() &&
-      this.errorSignal() === null &&
-      this.ordersSignal().length === 0 &&
-      !this.hasMoreSignal(),
-  );
-  readonly reachedEnd = computed(() => !this.hasMoreSignal() && this.ordersSignal().length > 0);
+  readonly orders = this.list.items;
+  readonly error = this.list.error;
+  readonly loading = this.list.loading;
+  readonly showSkeleton = this.list.showSkeleton;
+  readonly isEmpty = this.list.isEmpty;
+  readonly reachedEnd = this.list.reachedEnd;
+  readonly canLoadMore = this.list.canLoadMore;
 
   /**
    * Nothing has been read, because an entry was skipped into a blocked window:
@@ -149,22 +142,10 @@ export class OrdersPage {
   readonly unread = computed(
     () =>
       this.skippedSignal() &&
-      this.ordersSignal().length === 0 &&
-      !this.loadingSignal() &&
-      this.errorSignal() === null &&
-      this.hasMoreSignal(),
-  );
-
-  /** The gateway's `authenticated` bucket: `/bff/**` draws on it, as quote and checkout do. */
-  readonly rateLimit = inject(RateLimitWindows).authenticated;
-
-  /** `ProductsPage.canLoadMore`, whose comment argues each of the four conditions. */
-  readonly canLoadMore = computed(
-    () =>
-      this.hasMoreSignal() &&
-      this.errorSignal() === null &&
-      !this.rateLimit.blocked() &&
-      !(this.loadingSignal() && this.ordersSignal().length === 0),
+      this.orders().length === 0 &&
+      !this.loading() &&
+      this.error() === null &&
+      this.list.hasMore(),
   );
 
   constructor() {
@@ -181,7 +162,7 @@ export class OrdersPage {
       const subject = user()?.subject ?? null;
       if (subject === lastSeen) return;
       lastSeen = subject;
-      untracked(() => this.clear());
+      untracked(() => this.list.clear());
     });
 
     // A renewed token for the same buyer: on native `user()` stays set while
@@ -194,7 +175,7 @@ export class OrdersPage {
       if (expiry === lastExpiry) return;
       lastExpiry = expiry;
       untracked(() => {
-        if (this.errorSignal()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
+        if (this.error()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
       });
     });
   }
@@ -214,23 +195,22 @@ export class OrdersPage {
     this.reload();
   }
 
-  reload(done?: () => void): void {
-    this.clear();
-    this.load(done);
+  reload(): void {
+    this.list.clear();
+    this.list.restart();
   }
 
-  refresh(event?: { target: { complete: () => void } }): void {
-    this.reload(() => event?.target.complete());
+  refresh(event?: ScrollEvent): void {
+    this.list.clear();
+    this.list.refresh(event);
   }
 
-  loadMore(event?: { target: { complete: () => void } }): void {
-    this.load(() => event?.target.complete());
+  loadMore(event?: ScrollEvent): void {
+    this.list.loadMore(event);
   }
 
-  /** Resumes at the page that failed, as `ProductsPage.retryLoad()` does. */
   retryLoad(): void {
-    this.generation++;
-    this.load();
+    this.list.retry();
   }
 
   /**
@@ -245,40 +225,5 @@ export class OrdersPage {
     return order.lines
       .map((line) => line.productName ?? $localize`:@@orders.unnamed:Unnamed product`)
       .join(', ');
-  }
-
-  private clear(): void {
-    this.generation++;
-    this.cursor = null;
-    this.ordersSignal.set([]);
-    this.errorSignal.set(null);
-    this.hasMoreSignal.set(true);
-    this.loadingSignal.set(false);
-  }
-
-  private load(done?: () => void): void {
-    const generation = this.generation;
-    this.skippedSignal.set(false);
-    this.loadingSignal.set(true);
-
-    this.ordersApi.list(this.cursor).subscribe({
-      next: (page) => {
-        done?.();
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
-        this.ordersSignal.update((existing) => [...existing, ...page.items]);
-        this.cursor = page.nextCursor;
-        this.hasMoreSignal.set(page.nextCursor !== null);
-      },
-      error: (failure: HttpErrorResponse) => {
-        done?.();
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-        this.errorSignal.set(mapError(failure));
-      },
-    });
   }
 }
