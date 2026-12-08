@@ -1,5 +1,5 @@
 /**
- * The whole palette, in two sheets whose contrast the axe walk in
+ * The app's palette, in two sheets whose contrast the axe walk in
  * `e2e/a11y.spec.ts` holds. The dark one is Ionic's class and not its media query,
  * so that a choice of Light wins on a dark device (client-architecture.md §12).
  */
