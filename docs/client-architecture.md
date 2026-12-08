@@ -1812,6 +1812,12 @@ and runs nothing.
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
+> **Superseded on 2026-12-08 as to when a repointed entry's code runs** (#823).
+> It does not run on install, since no install script runs: every install puts
+> the foreign code in place, and it runs when the build, the tests or the
+> application load the package. The paragraph above is the claim as it stood,
+> kept for why `npm audit` cannot stand in for the check, which has not changed.
+
 The `commits` job runs on pull requests only and lints and builds every commit
 before the head (one `npm ci`, repeated when a commit's `package-lock.json`
 differs from the one last installed), because a pull request lands by rebase

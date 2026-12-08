@@ -20,8 +20,8 @@ SEMVER = re.compile(
     rf"(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?(?:\+{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
 )
 
-# The packages whose install script `npm ci` may run, by name. README.md says why a name
-# and not a version, and what adding one asks of the reviewer.
+# The packages known to ship an install script, by name; `.npmrc` stops `npm ci` running any.
+# README.md says why a name and not a version, and what adding one asks of the reviewer.
 INSTALL_SCRIPTS = frozenset({"@parcel/watcher", "esbuild", "fsevents", "lmdb", "msgpackr-extract"})
 
 
