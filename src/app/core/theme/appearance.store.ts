@@ -29,8 +29,8 @@ function isAppearance(value: unknown): value is Appearance {
 
 /**
  * The user's appearance, as Ionic's dark class and the `theme-color` tags. The
- * device is followed here, not by a media query, which would win over a choice
- * of light. `index.html` repeats the rule (client-architecture.md §12).
+ * device is followed here: a stylesheet's or a tag's own media query would win
+ * over the choice. `index.html` repeats the rule (client-architecture.md §12).
  */
 @Injectable({ providedIn: 'root' })
 export class AppearanceStore {
