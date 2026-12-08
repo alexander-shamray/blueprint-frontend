@@ -1376,6 +1376,34 @@ describe('OwnProductsComponent', () => {
     expect(page().products().map((p) => p.productId)).toEqual(['a']);
   });
 
+  it('reads again when the renewal lands before the 401 of the read sent without it (#832)', async () => {
+    const refused = mine();
+    user.set({ ...user()!, expiresAt: 1_800_000_000 });
+    await settle();
+    refused.flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+
+    // A refusal of the renewed token itself is not asked about again.
+    mine().flush(UNAUTH, UNAUTH_INIT);
+    await settle();
+    controller.expectNone((r) => r.url === MINE);
+    expect(page().error()).toMatchObject({ kind: 'signIn' });
+  });
+
+  it('holds the read a renewal asks for until the open window closes (#832)', async () => {
+    const window = TestBed.inject(RateLimitWindows).forPartition('authenticated');
+    mine().flush(UNAUTH, UNAUTH_INIT);
+    window.open({ kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30 });
+    user.set({ ...user()!, expiresAt: 1_800_000_000 });
+    await settle();
+    controller.expectNone((r) => r.url === MINE);
+
+    window.close();
+    await settle();
+    mine().flush({ items: [product('a')], nextCursor: null });
+    expect(page().error()).toBeNull();
+  });
+
   it('does not read again on a renewed token when the list did not fail with a 401 (#600)', async () => {
     mine().flush({ items: [product('a')], nextCursor: null });
     await settle();
