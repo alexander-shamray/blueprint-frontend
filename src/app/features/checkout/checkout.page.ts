@@ -28,10 +28,9 @@ import { ADDRESS_FIELDS, AddressField, splitAddressErrors } from '@shared/addres
 import { countryOptions } from '@shared/address/countries';
 
 /**
- * Spec §5.3. The address form mirrors AddressDto's five fields with the same
- * required set — line2 optional — and the currency is carried from the quote
- * rather than picked again: pricing in one currency and ordering in another is
- * two different numbers with one label.
+ * Spec §5.3. The address form mirrors `AddressDto`. The currency is the quote's
+ * and is not picked again, because pricing in one currency and ordering in
+ * another is two different numbers with one label.
  */
 @Component({
   selector: 'app-checkout',
@@ -52,12 +51,9 @@ import { countryOptions } from '@shared/address/countries';
 
     <ion-content>
       @if (signedOut()) {
-        <!--
-          Nobody is signed in, so the previous buyer's address is not rendered:
-          on native a sign-out leaves this pushed page mounted, and whoever
-          opens the Cart tab next would read it (#159). The form is still held
-          below, with its values and command id, for the owner's return.
-        -->
+        <!-- On native a sign-out leaves this pushed page mounted, and whoever opens
+             the Cart tab next would read the previous buyer's address. The form
+             is held, with its values and command id, for the owner's return. -->
         <ion-item data-testid="signed-out">
           <ion-note i18n="@@checkout.signedOut">Sign in to continue with this order.</ion-note>
         </ion-item>
@@ -65,12 +61,9 @@ import { countryOptions } from '@shared/address/countries';
         <app-error-banner [error]="bannerError() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
         <form [formGroup]="form" (ngSubmit)="placeOrder()">
-          <!--
-            A 400's messages sit under the control they name (fieldErrors), and
-            leave the banner, which keeps only the keys no control here owns.
-            Each goes when its control is edited: the message was about the
-            value that was sent, and that value is no longer the one on screen.
-          -->
+          <!-- A 400's messages sit under the control they name, and the banner keeps
+               only the keys no control here owns. Each goes when its control is
+               edited, since it was about the value that was sent. -->
           <ion-item><ion-input label="Line 1" i18n-label="@@address.line1" formControlName="line1" required></ion-input></ion-item>
           @for (message of fieldErrors().line1 ?? []; track $index) {
             <ion-note class="field-error" color="danger" data-field="line1">{{ message }}</ion-note>
@@ -105,13 +98,10 @@ import { countryOptions } from '@shared/address/countries';
             <ion-note class="field-error" color="danger" data-field="country">{{ message }}</ion-note>
           }
 
-          <!--
-            Asked here, and not assumed: the address is personal data, so it is
-            kept only when the buyer says so, and only once the order has been
-            placed with it. A native checkbox for the reason the country is a
-            native select. The control sits outside the form group, so it is
-            neither part of what is sent nor reset with the address.
-          -->
+          <!-- The address is personal data, so it is kept only when the buyer asks,
+               and only once an order has been placed with it. The control is
+               outside the form group, so it is neither sent nor reset with the
+               address. Native, for the reason the country is a native select. -->
           <ion-item>
             <input id="checkout-save-address" type="checkbox" [formControl]="saveAddress" />
             <label class="save-address" for="checkout-save-address" i18n="@@address.save">
@@ -119,27 +109,11 @@ import { countryOptions } from '@shared/address/countries';
             </label>
           </ion-item>
 
-          <!--
-            Reads the handoff directly, with optional chaining, rather than
-            currency()'s non-null assertion. currency() is a template dependency
-            of this view; on success and on already_committed this component
-            calls handoff.clear() before router.navigate() resolves, which nulls
-            the signal currency() reads. That alone is enough to mark it dirty —
-            no other signal needs to change on the same tick, because a computed
-            re-evaluates whenever ITS OWN dependency changes, not because
-            something else in the template did. Zoneless CD then re-renders the
-            still-mounted view on the next tick and currency() would throw on
-            the now-null quote unconditionally. currency() itself stays
-            asserted: placeOrder() reads the handoff directly too (see below)
-            and returns before ever calling currency() with a null quote.
-          -->
+          <!-- A spent quote is cleared before the navigation away resolves, and this
+               view renders once more with none, so it is read under a guard. -->
           @if (handoff.quote(); as quote) {
-            <!--
-              The summary is the quote the cart handed over, line for line and
-              number for number: what this order will be placed against, read
-              off the reply and formatted, never added up here
-              (client-architecture.md §9).
-            -->
+            <!-- Every number is read off the quote and formatted, never added up here
+                 (client-architecture.md §9). -->
             <ion-list data-testid="order-summary">
               <ion-list-header><ion-label i18n="@@checkout.summary">Order summary</ion-label></ion-list-header>
               @for (line of quote.lines; track line.productId) {
@@ -162,15 +136,10 @@ import { countryOptions } from '@shared/address/countries';
             </ion-item>
           }
 
-          <!--
-            rateLimit.blocked() joins the other refusals: a 429 says the platform
-            will not take this order yet, and the banner above is counting the
-            window down (spec §6). submitting() is the busy state — what the
-            customer sees between the tap and the answer — and it changes the
-            label only: the button stays live while the request is out, so a
-            double-click still reaches the platform, as client-architecture.md
-            §4 decides and placeOrder() below explains.
-          -->
+          <!-- rateLimit.blocked(): the banner above is counting the window down (spec
+               §6). submitting() changes the label only. The button stays live
+               while the request is out, so that a double-click still reaches the
+               platform (client-architecture.md §4). -->
           <ion-button expand="block" type="submit"
             [disabled]="form.invalid || identity.isSpent() || !handoff.quote() || rateLimit.blocked()">
             @if (submitting()) {
@@ -182,13 +151,9 @@ import { countryOptions } from '@shared/address/countries';
           </ion-button>
         </form>
 
-        <!--
-          command.id_reused: the form stays on screen with the user's changes in
-          it, because those changes are what was NOT applied, and this note is
-          the page saying so in its own words — the banner above carries the
-          platform's title and detail, which are addressed to a client rather
-          than to a customer.
-        -->
+        <!-- The form stays on screen because the buyer's changes are what was not
+             applied. The banner's title and detail are written for a client, so
+             this note says it to the customer. -->
         @if (error()?.kind === 'idReused') {
           <ion-item>
             <ion-note i18n="@@checkout.idReused">
@@ -218,28 +183,24 @@ export class CheckoutPage {
   private readonly auth = inject(AuthService);
 
   /**
-   * Nobody is signed in. The template shows a placeholder instead of the form
-   * then, while the form itself, its values and `identity` stay here: a sign-out
-   * alone changes nothing the owner would need back (see the subject effect).
+   * Hides the form and does not drop it: the template shows a placeholder, while
+   * what the buyer typed and `identity` stay here for their return (see the
+   * subject effect).
    */
   protected readonly signedOut = computed(() => this.auth.user()() === null);
   private readonly cart = inject(CartStore);
-  // Protected, not private: the template reads it directly (see the @if
-  // guard below), the same convention CartPage.store uses.
   protected readonly handoff = inject(CheckoutHandoff);
   private readonly router = inject(Router);
 
   /**
-   * Minted when the page is entered and held with the form. Every submission
-   * uses it; only a success, an edit after a validation failure, or a
-   * different buyer signing in mints a new one. This is the one place the client
-   * holds state across requests on purpose (spec §5.3).
+   * One per form and not per press, so that pressing again after a failure is a
+   * replay and not a second order (spec §5.3, `client-architecture.md` §4).
    */
   readonly identity = new CommandIdentity();
 
   readonly form = new FormGroup({
     line1: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    // Optional, exactly as AddressDto has it nullable.
+    // Optional, as `AddressDto` has it.
     line2: new FormControl('', { nonNullable: true }),
     city: new FormControl('', { nonNullable: true, validators: Validators.required }),
     postalCode: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -247,16 +208,11 @@ export class CheckoutPage {
   });
 
   /**
-   * Whether to keep this address for next time. Off by default, and apart from
-   * `form` so it is not part of the order and not reset with the address.
+   * Off until the buyer asks, since the address is personal data. Apart from
+   * `form`, so that it is not part of the order and not reset with the address.
    */
   readonly saveAddress = new FormControl(false, { nonNullable: true });
 
-  // Private-writable, public `asReadonly()` — the convention `CartStore.lines`,
-  // `CommandIdentity.current`, `CatalogRefresh.current` and `CheckoutHandoff.quote`
-  // all state: `readonly` on the field stops reassignment, not `.set()` from
-  // outside. What this banner says about an order is decided by the response
-  // this page read, and by nothing else.
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly fieldErrorsState = signal<Partial<Record<AddressField, readonly string[]>>>({});
   // A count, not a flag: placeOrder() lets a double-click send two requests,
@@ -267,14 +223,12 @@ export class CheckoutPage {
   readonly error = this.errorState.asReadonly();
   /** A 400's messages for the controls on this form, by control. */
   readonly fieldErrors = this.fieldErrorsState.asReadonly();
-  /** A request is out and its answer has not landed. */
   readonly submitting = computed(() => this.inFlightState() > 0);
 
   /**
-   * What the banner shows: the mapped error, less the field messages a
-   * control on this form already shows. A validation error whose every key
-   * landed on a control keeps its title, so the banner still says the order
-   * was refused and the controls say why.
+   * The error less the field messages a control already shows. A validation
+   * error whose every key landed on a control keeps its title, so the banner
+   * still says that the order was refused.
    */
   readonly bannerError = computed<DisplayError | null>(() => {
     const error = this.errorState();
@@ -287,12 +241,9 @@ export class CheckoutPage {
   protected readonly countries = countryOptions(inject(LOCALE_ID));
 
   /**
-   * Spec §6's 429 row — the gateway's authenticated bucket, shared with Get
-   * quote, Cancel order and Publish. Checkout is a PUSHED route rather than a
-   * tab root, so the previous per-page countdown died with the page: leaving
-   * and coming back mid-window built a fresh one at zero and the wait
-   * silently vanished. This one outlives the navigation because the window
-   * belongs to the session, not to the screen.
+   * Spec §6's 429 row, shared with every screen on the gateway's authenticated
+   * bucket. A countdown of this page's own would also start again at zero when
+   * the buyer left and came back (`client-architecture.md` §10).
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
@@ -302,10 +253,9 @@ export class CheckoutPage {
   private readonly sends = new FormSends(this.auth, this.identity);
 
   /**
-   * Carried from the quote, with no fallback — quoteGuard guarantees a quote
-   * exists before this page is reachable. A `?? 'EUR'` here would be a guess
-   * about money, and it would only ever be read on the path where the guess is
-   * certainly wrong: no quote means nothing priced this basket in any currency.
+   * No fallback, which would be a guess about money: `quoteGuard` opens this page
+   * only with a quote (`client-architecture.md` §9). Once the quote is gone this
+   * throws, so the template and `placeOrder()` read the handoff instead.
    */
   readonly currency = computed(() => this.handoff.quote()!.currency);
 
@@ -323,24 +273,11 @@ export class CheckoutPage {
       });
     }
 
-    // The form and its id belong to an owner: whoever was signed in when the
-    // page was built, or the first to sign in after it if nobody was. A
-    // different buyer signing in starts the form again, as the order pages
-    // forget an order. Checkout is pushed on the Cart tab and survives a
-    // native sign-out, so without this the next buyer on the device would
-    // find the last one's address filled in under a live Place order, and
-    // one tap would send it as an order on their own account. The banner, the
-    // field messages and the id go with the address: each was about a request
-    // the previous buyer made. The owner signing back in changes nothing here:
-    // after a 5xx or a network failure the id is held because the order may
-    // have been placed, and a fresh one for the same buyer is the second order
-    // the id exists to prevent. A sign-out from Account, though, empties the
-    // basket and so the quote (`CartOwnership.endSession()`, #691), which
-    // disables Place order: the held id is given up with the basket, and
-    // History is where that buyer finds whether the order landed
-    // (`docs/client-architecture.md` §12, *The cart belongs to the customer
-    // who adopted it*). The first run is the construction's own and does
-    // nothing.
+    // The form and its id belong to whoever was signed in when the page was
+    // built, or the first to sign in after it. The page outlives a native
+    // sign-out, so without this a different buyer would find the last one's
+    // address filled in. An owner who returns keeps both, because a held id may
+    // be that of an order already placed (spec §5.3).
     const user = this.auth.user();
     let owner = untracked(() => user()?.subject ?? null);
     effect(() => {
@@ -364,11 +301,10 @@ export class CheckoutPage {
       });
     });
 
-    // Offers the signed-in buyer their saved address. Declared after the
-    // effect above, so that for a different buyer the form has been started
-    // again by the time this asks.
-    // Through a computed, so a token renewal that hands over a new user object
-    // for the same buyer does not ask again.
+    // Offers the signed-in buyer their saved address. Declared after the effect
+    // above, so that a different buyer's form has been started again by the time
+    // this asks. Through a computed, so that a token renewal, which hands over a
+    // new user object for the same buyer, does not ask again.
     const signedInSubject = computed(() => user()?.subject ?? null);
     effect(() => {
       const subject = signedInSubject();
@@ -380,7 +316,7 @@ export class CheckoutPage {
       });
     });
 
-    // A prefill held for the window is taken once it closes.
+    // A read held back by an open window is sent once the window closes.
     effect(() => {
       const held = this.prefillHeld();
       if (held === null || this.rateLimit.blocked()) return;
@@ -388,22 +324,19 @@ export class CheckoutPage {
     });
   }
 
-  /** The subject whose saved-address read was asked for inside a blocked window (#572). */
+  /** The subject whose saved-address read waits for an open rate-limit window to close. */
   private readonly prefillHeld = signal<string | null>(null);
 
   /**
-   * Whether the form holds an address this page filled in from the saved one
-   * and the buyer has not touched since.
+   * This page filled the form from the saved address. An edit does not clear it:
+   * `form.dirty` says whether the buyer has touched the address since.
    */
   private prefilled = false;
 
   /**
-   * Nobody is signed in any more, so an address that came from the server and
-   * that the buyer never typed goes with the session: the form is not
-   * rendered signed out, but on native this page outlives the sign-out, and
-   * the saved address is not kept after it. An address the buyer typed or
-   * edited stays, as the form's values do for the owner's return; coming back
-   * signed in asks for the saved one again.
+   * On native this page outlives a sign-out, and a saved address the buyer never
+   * touched must not be kept after it: their return asks for it again. One they
+   * typed or edited stays, since nothing else holds it.
    */
   private dropPrefill(): void {
     if (!this.prefilled) return;
@@ -415,24 +348,13 @@ export class CheckoutPage {
   }
 
   /**
-   * Fills the empty form from the buyer's saved address, once it arrives. It
-   * is a convenience and never a gate: a buyer with none saved (the first
-   * state), a failed read and a slow one all leave the form empty and the page
-   * usable, and nothing is shown about it.
-   *
-   * The values go in without announcing an edit, so they do not touch the
-   * command id: the id's rules are about what the buyer changed after a
-   * refusal, and this is not that. They go in only while the form is
-   * pristine, so an address the buyer is already typing is never replaced, and
-   * only for the buyer who asked: a read that lands after the session moved to
-   * somebody else is dropped, as `placeOrder()` drops a reply. Nothing is
-   * kept: the address lives in the form, as a typed one does.
+   * A convenience and never a gate: a buyer with none saved, a failed read and a
+   * slow one all leave the form usable, with nothing shown. What the buyer is
+   * typing is never replaced, and only the buyer who asked gets the address.
    */
   private prefillFromSaved(subject: string): void {
-    // A read sent inside the `authenticated` window is one the client already
-    // expects to be refused, which restarts it for every screen on the bucket
-    // (#572, as `ProductPage` for #161): it waits, and the form stays empty
-    // meanwhile, as it does when there is nothing saved.
+    // A read sent inside the window is one the client already expects to be
+    // refused, and a refusal restarts the window for every screen on the bucket.
     if (this.rateLimit.blocked()) {
       this.prefillHeld.set(subject);
       return;
@@ -443,6 +365,8 @@ export class CheckoutPage {
         if (saved === null || this.form.dirty) return;
         if ((this.auth.user()()?.subject ?? null) !== subject) return;
         this.prefilled = true;
+        // Without an event, because `identity.onEdit()` would take the prefill
+        // for the buyer's own edit, and after a validation refusal mint a new id.
         this.form.patchValue(
           {
             line1: saved.line1,
@@ -453,7 +377,7 @@ export class CheckoutPage {
           },
           { emitEvent: false },
         );
-        // Without the event nothing tells this OnPush view the form changed.
+        // With no event nothing else tells this OnPush view the form changed.
         this.changeDetector.markForCheck();
       },
       error: () => undefined,
@@ -462,23 +386,11 @@ export class CheckoutPage {
 
   /** Whether an order was sent; a sign-in's one replay is spent only on true. */
   placeOrder(): boolean {
-    // Guards the same window the button's [disabled] binding guards, and for
-    // the same reason: after a success or an already_committed,
-    // handoff.clear() has run but router.navigate() has not resolved yet,
-    // identity.isSpent() may already be false again (onSuccess() clears it),
-    // and the form is still valid — so a click landing in that gap would
-    // otherwise reach currency()'s assertion with a null quote. After an
-    // id_reused there is no gap: the page stays, the quote stays null for the
-    // rest of its life, and since this method never reads isSpent(), this
-    // return is what refuses a resubmit. This is deliberately not an
-    // in-flight guard: a double-click before any response lands still sends
-    // two requests under the same commandId, and the platform answering the
-    // second with request.in_progress is the idempotency mechanism working
-    // as designed, not a bug this method should suppress. The button's busy
-    // state is shown and the button stays enabled, so that double-click still
-    // reaches the platform (client-architecture.md §4): the busy state tells
-    // the customer the order is on its way, and this method still sends
-    // whatever it is asked to.
+    // An order that exists has spent the quote while this page is still up with a
+    // valid form: until the navigation lands, and after `command.id_reused` for
+    // good. A press then must send nothing. A request still out is no reason to
+    // refuse: a second press goes under the same id, and the platform answers it
+    // `request.in_progress` (`client-architecture.md` §4).
     const quote = this.handoff.quote();
     if (quote === null) return false;
 
@@ -492,9 +404,8 @@ export class CheckoutPage {
       })),
       shippingAddress: {
         line1: address.line1,
-        // Empty means absent. AddressDto's Line2 is nullable and the backend
-        // reads null as "no second line"; an empty string is a second line
-        // that happens to be blank, which is a different claim.
+        // The backend reads null as no second line. An empty string would be a
+        // second line that happens to be blank.
         line2: address.line2.trim() === '' ? null : address.line2,
         city: address.city,
         postalCode: address.postalCode,
@@ -527,67 +438,44 @@ export class CheckoutPage {
         if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
         this.errorState.set(displayed);
-        // Replaced, not merged: every response is the whole of what the
-        // platform said about the order just sent, and a field it no longer
-        // names has no message to keep.
+        // Replaced, not merged: each response is the whole of what the platform
+        // says about the order just sent.
         this.fieldErrorsState.set(
           displayed.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {},
         );
         this.identity.onFailure(displayed);
 
-        // command.already_committed: the earlier submission won. Treat it as
-        // success pending confirmation and move to the placed page with a note
-        // — there is no order id to show, because the platform no longer holds
-        // the result. The placed page points at History, which lists it.
+        // The order exists, and the platform has let its result go, so there is
+        // no id to show and the placed page is given a sentinel
+        // (`client-architecture.md` §7).
         if (displayed.kind === 'alreadyCommitted') {
           this.spendQuote();
           void this.router.navigate(['/tabs/cart/placed', ALREADY_COMMITTED]);
         }
 
-        // command.id_reused: the earlier submission under this id was placed
-        // — ADR-057 stores only a success's result, and refuses a different
-        // command against it without running the handler — and THIS one,
-        // which differs from it (the address, edited since), was not. So the
-        // order exists and the basket is spent, as on a 200. The page does
-        // not move: the placed page would tell the customer that the order
-        // they just sent was placed, which is the one thing this response
-        // rules out. Nor does it offer the edited order again under a new
-        // id: that order is certainly a second one, and the first can be
-        // checked on History before a deliberate second is made. onFailure() has
-        // spent the identity, so Place order stays disabled; leaving and
-        // coming back through the cart is how a deliberate second order is
-        // made.
+        // An earlier order under this id was placed, and this changed one was
+        // not (backend ADR-057). The basket is spent, but the page stays: the
+        // placed page would say that this one was placed. Nor does it mint a new
+        // id, under which the changed order would be a second one
+        // (`client-architecture.md` §5).
         if (displayed.kind === 'idReused') this.spendQuote();
 
-        // Spec §6's 401 row: the caller invokes AuthService.signIn() and
-        // replays after. What this page replays is THIS order, under the
-        // commandId it already holds — `identity.onFailure()` above mints
-        // nothing for a signIn kind, and no edit happens in between — so
-        // the replay is a replay in the platform's sense too:
-        // IdempotencyBehavior keys on subject, operation and commandId, and
-        // a second POST under the same id is either the same order coming
-        // back or a 409 that says so. That is exactly why auto-replaying
-        // here is safe when auto-resubmitting a form generally is not.
-        //
-        // A 401 is also a refusal at the edge, before the handler: the order
-        // it names was never placed. So the replay cannot duplicate one even
-        // if the id had been fresh.
+        // Spec §6's 401 row. Sending an order again unasked is safe here: a 401
+        // is the edge's refusal, before the handler, and the replay goes under the
+        // id this page still holds.
         if (displayed.kind === 'signIn') this.signInAndReplay();
 
-        // request.in_progress and every other failure stay on this page. The
-        // id is unchanged, so the user's next click is a replay rather than a
-        // second order.
+        // Every other failure leaves the page and the id as they are, so the
+        // next press is a replay and not a second order.
       },
     });
     return true;
   }
 
   /**
-   * Re-authenticate, then send the same order again. The same commandId is the
-   * same command only for the same principal, since idempotency keys on the
-   * subject too, so a sign-in somebody else completes sends nothing. Nor does one
-   * that finds the form started again: that is no longer the order refused.
-   * Pressing Place order again is safe, because the command id is held.
+   * A sign-in somebody else completes sends nothing, since idempotency keys on the
+   * subject too (`client-architecture.md` §4), nor does one that finds the form
+   * started again. Pressing Place order again is safe: the command id is held.
    */
   private signInAndReplay(): void {
     this.replay.signInAndReplay({
@@ -604,12 +492,9 @@ export class CheckoutPage {
   }
 
   /**
-   * Saves the address an order was just placed with, when the buyer asked. The
-   * order is already placed, so a refusal here costs the buyer only the
-   * convenience and is not shown: the next checkout starts empty, as it did
-   * before the feature. Only a 200 reaches here, not an already_committed or
-   * an id_reused, where the address on screen may not be the one that was
-   * placed.
+   * Only after a 200: on `command.already_committed` and `command.id_reused` the
+   * address on screen may not be the one the order has. A refusal is not shown,
+   * since the order is placed and only the convenience is lost.
    */
   private keepAddressIfAsked(address: Address): void {
     if (!this.saveAddress.value) return;
@@ -618,17 +503,9 @@ export class CheckoutPage {
   }
 
   /**
-   * The three paths that end the checkout flow — a 200,
-   * command.already_committed and command.id_reused — need the same two
-   * writes, and for the same reason: the order exists (or, for
-   * already_committed, might as well), so the basket that produced it is
-   * spent. Clearing only the cart is half of that: quoteGuard reads the
-   * handoff to decide whether this route is reachable at all, so a quote left
-   * behind lets the user navigate back into checkout with an emptied cart and
-   * be waved straight through. CartPage clears the handoff whenever the
-   * basket or currency changes (invalidateQuote()); this is the other half of
-   * that same contract, for the path where the basket empties because the
-   * order was placed rather than edited.
+   * For each answer that says an order exists: a 200, `command.already_committed`
+   * and `command.id_reused`. The quote goes with the basket, since `quoteGuard`
+   * opens this page on any quote the handoff holds.
    */
   private spendQuote(): void {
     this.cart.clear();

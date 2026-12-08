@@ -15,12 +15,9 @@ import { ImagePickError, ImageSource } from './image-source';
 import { PublishPage } from './publish.page';
 
 /**
- * The own list under the form reads `/mine` on construction and on every
- * refresh, and `own-products.component.spec.ts` is where those reads are
- * tested. Here each is answered empty, so the requests the tests below count
- * are only the page's own. Not swapped for a stub: overriding the page's
- * imports recompiles it from metadata, and its template's coverage goes with
- * the compiled code.
+ * The reads of the own list under the form, which are answered empty here. The
+ * list is not swapped for a stub, because overriding the page's imports recompiles
+ * it from metadata and its template's coverage goes with the compiled code.
  */
 const isOwnList = (r: HttpRequest<unknown>) =>
   r.url === 'http://localhost:5000/api/v1/catalog/products/mine';
@@ -33,18 +30,6 @@ const GRANT = {
   key: 'uploads/s/k.png',
   expiresAt: '2026-10-18T03:02:25Z',
 };
-
-// Every `ion-*` element this page renders is a lazy Stencil component:
-// connecting it starts a dynamic `import()` of its entry chunk, and nothing
-// else in this file waits for it. The last test used to end with those imports
-// in flight, so the chunk landed on a detached host after the file finished,
-// Ionic's `consoleError` logged `Constructor for "ion-item#undefined" was not
-// found`, and that log was still pending when Vitest closed the worker's RPC
-// channel: `EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was
-// pending`, exit 1 with every test passing (#71). Same mechanism and same cure
-// as tabs.page.spec.ts (#31): wait on each host's own `componentOnReady()`
-// while the fixture is live, rather than on a guessed delay. The wait is the
-// shared `hydrated()`, which also bounds each host (#261).
 
 describe('PublishPage', () => {
   let fixture: ComponentFixture<PublishPage>;
@@ -70,12 +55,8 @@ describe('PublishPage', () => {
       imports: [PublishPage],
       providers: [
         provideRouter([]),
-        // The real interceptor. The 429 window is no longer driven by this
-        // page's error signal — `rateLimitInterceptor` opens it from the
-        // response — so a spec without it would be testing a page whose
-        // rate-limit binding nothing can ever set. `authInterceptor` is not
-        // here because nothing in that window depends on it any more: the
-        // bucket is picked from the route, not from the bearer.
+        // The real interceptor, because it and not the page opens the 429 window.
+        // Without it no response would ever disable Publish.
         provideHttpClient(withInterceptors([rateLimitInterceptor])),
         provideHttpClientTesting(),
         {
@@ -108,14 +89,15 @@ describe('PublishPage', () => {
   });
 
   afterEach(async () => {
-    // Defensive: `OwnProductsComponent.load()` ties no read to its teardown, so
-    // none is cancelled today, and a cancelled one could not be flushed.
+    // Nothing cancels a list read when the list is destroyed. The check is there
+    // because a cancelled request cannot be flushed.
     for (const read of controller.match(isOwnList)) {
       if (!read.cancelled) read.flush({ items: [], nextCursor: null });
     }
     controller.verify();
-    // Hosts a test rendered late (the result and error notes) are not in the
-    // set beforeEach waited on.
+    // Hosts a test rendered late (the result and error notes) are not in the set
+    // beforeEach waited on, and a component chunk that lands after the file has
+    // finished can fail a run whose tests all passed.
     fixture.detectChanges();
     await hydrated(fixture.nativeElement);
   });
@@ -126,17 +108,13 @@ describe('PublishPage', () => {
     const request = controller.expectOne('http://localhost:5000/api/v1/catalog/products');
     const body = request.request.body;
 
-    // The keys, not just the values: a member the backend does not bind is
-    // dropped without a word (#175), so an extra key here is a lost input.
+    // The keys and not just the values: the backend ignores a member it does not
+    // bind, so an extra key is a lost input (`client-architecture.md` §12).
     expect(Object.keys(body).sort()).toEqual(['amount', 'commandId', 'currency', 'name']);
     expect(body).toMatchObject({ name: 'A widget', amount: 12.5, currency: 'EUR' });
     expect(fixture.nativeElement.querySelector('[formcontrolname="thumbnailUrl"]')).toBeNull();
     expect(body.commandId).toMatch(/^[0-9a-f-]{36}$/);
 
-    // Not left dangling — see "reuses the commandId across a retried 503"
-    // below for what an unflushed request would hide: expectOne() removes it
-    // from the testing backend's open list, so afterEach's verify() cannot
-    // catch a request this test itself forgot to answer.
     request.flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
   });
@@ -166,11 +144,8 @@ describe('PublishPage', () => {
     expect(fixture.componentInstance.identity.current()).not.toBe(firstId);
     expect(fixture.componentInstance.publishedId()).toBe('55555555-5555-5555-5555-555555555555');
 
-    // The line the page's "no null-quote-style window" reasoning rests on:
-    // identity.isSpent() alone is false again after onSuccess(), so without
-    // form.reset() making form.invalid true in the same synchronous
-    // callback, the submit button would re-enable over a form still holding
-    // the product just published — one click from a duplicate.
+    // The fresh id is not spent, so only the emptied form disables the button.
+    // Without it the product just published is one click from a duplicate.
     expect(fixture.componentInstance.form.invalid).toBe(true);
   });
 
@@ -206,15 +181,13 @@ describe('PublishPage', () => {
     );
     await fixture.whenStable();
 
-    // The product exists — the platform just no longer holds the result to
-    // hand an id back for — so this is the "success" note, not an error.
+    // The product exists and only its id is lost, so this is a note, not an error.
     expect(fixture.componentInstance.publishedId()).toBe(ALREADY_COMMITTED);
     expect(fixture.componentInstance.error()).toBeNull();
     expect(refresh.current()).toBe(before + 1);
 
-    // Unlike checkout — which escapes a spent identity by navigating away
-    // and being rebuilt — this page never navigates, so if the id stayed
-    // spent here the Publish tab would be dead for the rest of the session.
+    // Nothing rebuilds this page, so an id left spent would keep Publish disabled
+    // for the rest of the session.
     expect(fixture.componentInstance.identity.isSpent()).toBe(false);
     expect(fixture.componentInstance.form.invalid).toBe(true);
 
@@ -259,9 +232,8 @@ describe('PublishPage', () => {
     expect(refresh.current()).toBe(before + 1);
     expect(fixture.nativeElement.textContent).toContain('Check Products before publishing again');
 
-    // This page never navigates, so a spent identity would leave the tab dead
-    // for the session; a new entry starts instead, and the next publish is a
-    // new product under a new id.
+    // As after `command.already_committed`, an id left spent would keep Publish
+    // disabled for the session.
     expect(fixture.componentInstance.identity.isSpent()).toBe(false);
     fixture.componentInstance.publish();
     const third = controller.expectOne('http://localhost:5000/api/v1/catalog/products');
@@ -293,13 +265,11 @@ describe('PublishPage', () => {
       .flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
 
-    // ProductsPage is constructed once per app session, so it cannot learn
-    // of this publish by being visited. If this assertion fails, a
-    // published product is invisible until the app restarts.
+    // ProductsPage is constructed once per app session, so it cannot learn of
+    // this publish by being visited.
     expect(refresh.current()).toBe(before + 1);
 
-    // The other half of the test's own name: a page that both navigated AND
-    // refreshed would still pass the assertion above.
+    // A page that navigated as well would pass the assertion above.
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -308,10 +278,8 @@ describe('PublishPage', () => {
       name: 'A free widget', amount: 0, currency: 'EUR',
     });
 
-    // Validators.required treats 0 as present (isEmptyInputValue checks
-    // null and length, not falsiness), and PublishProductValidator.cs uses
-    // GreaterThanOrEqualTo(0). A client that refused 0 would refuse
-    // something the platform accepts.
+    // `Validators.required` checks for null and length and not for a falsy value,
+    // so 0 counts as present (`client-architecture.md` §12).
     expect(fixture.componentInstance.form.valid).toBe(true);
 
     fixture.componentInstance.publish();
@@ -333,19 +301,14 @@ describe('PublishPage', () => {
 
     expect(signIn).toHaveBeenCalledOnce();
 
-    // "…and replays after" (spec §6). The same commandId is what makes the
-    // automatic resubmission a replay rather than a second product:
-    // IdempotencyBehavior keys on it. (The 401 was refused at the edge, so
-    // nothing was published to duplicate either way.)
+    // The platform keys idempotency on the id, so the same one makes this a replay
+    // and not a second product (spec §6, `client-architecture.md` §4).
     const replay = controller.expectOne('http://localhost:5000/api/v1/catalog/products');
     expect(replay.request.body.commandId).toBe(firstId);
 
     replay.flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
 
-    // The form's values were still in front of the user throughout — this
-    // page never navigates — so the publish they asked for is the publish
-    // that happened.
     expect(fixture.componentInstance.publishedId()).toBe('55555555-5555-5555-5555-555555555555');
   });
 
@@ -381,10 +344,9 @@ describe('PublishPage', () => {
     await fixture.whenStable();
     expect(signIn).toHaveBeenCalledOnce();
 
-    // Demo -> other -> demo inside the one pending sign-in. The subject at
-    // settling is the refused one, so the subject test alone passes; but the
-    // effect has started the form again twice, and what is in it now is not the
-    // publish that was refused.
+    // Demo, then other, then demo again inside the one pending sign-in. The
+    // subject when it settles is the refused one, so a check of the subject alone
+    // would replay a form that has been started again since.
     user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -594,9 +556,8 @@ describe('PublishPage', () => {
       .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
-    // Sign-in is offered every time a 401 arrives — that is what the row
-    // says — but the automatic replay is spent after one, so this is two
-    // requests and not an unbounded chain of them.
+    // Every 401 starts a sign-in (spec §6), and only the first is followed by a
+    // replay.
     expect(signIn).toHaveBeenCalledTimes(2);
     controller.expectNone('http://localhost:5000/api/v1/catalog/products');
   });
@@ -669,9 +630,8 @@ describe('PublishPage', () => {
     });
     fixture.componentInstance.publish();
 
-    // Cleared the moment the new attempt starts, not only once its response
-    // lands — an error banner for THIS attempt must never sit under a
-    // "Published as ..." note left over from the LAST one.
+    // Asserted before the reply lands: if the attempt then fails, its error must
+    // not stand beside the "Published as …" note of the one before.
     expect(fixture.componentInstance.publishedId()).toBeNull();
 
     controller
@@ -958,14 +918,14 @@ describe('PublishPage', () => {
       await fixture.whenStable();
       controller.expectNone(ISSUE);
       expect(fixture.componentInstance.image()?.status).toBe('failed');
-      // The seller has signed in, so the second 401's banner goes too (#653).
+      // The seller has signed in, so the second 401's banner goes too.
       expect(signIn).toHaveBeenCalledTimes(2);
       expect(fixture.componentInstance.imageError()).toBeNull();
     });
 
     it('asks again only once the sign-in has completed, not merely been started', async () => {
-      // The stub settles at once, so a page that only started the sign-in
-      // would pass the case above; here it stays pending until settled (#659).
+      // The shared stub settles at once, so a page that did not wait for the
+      // sign-in would pass the case above. This one stays pending until settled.
       let finishSignIn: () => void = () => undefined;
       signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
       picked = png();
@@ -1168,8 +1128,8 @@ describe('PublishPage', () => {
 
     const replays = controller.match(url);
     expect(replays).toHaveLength(1);
-    // The second sign-in sends nothing, but the first's replay is still out:
-    // its own reply says what became of the publish (#653).
+    // The second sign-in sends nothing, but the first's replay is still out, and
+    // its own reply says what became of the publish.
     expect(fixture.componentInstance.error()).toBeNull();
     replays[0].flush('55555555-5555-5555-5555-555555555555', { status: 200, statusText: 'OK' });
     await fixture.whenStable();

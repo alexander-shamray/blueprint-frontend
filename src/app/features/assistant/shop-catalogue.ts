@@ -1,17 +1,9 @@
 import { CatalogueEntry } from '@core/assistant/protocol';
 
 /**
- * The shop's pages, as the assistant is told about them (AI assistant design
- * §6.1): each one's id, its label as the page's own title shows it, where it
- * lives and its `help`. The label reuses the title's message id, so the two
- * cannot say different things, and `help` is a message of its own, sent in the
- * build's locale like every other string (§5.4, `docs/client-architecture.md`
- * §17). The routes are `app.routes.ts`'s, and the spec holds every `where` to
- * a route there.
- *
- * Publish is listed only for a customer who may publish, because the route
- * refuses everyone else and a page the assistant may not open is one it should
- * not offer.
+ * The shop's pages, as the assistant is told about them (client-architecture.md
+ * §19). A label reuses its page title's message id, so the two cannot differ.
+ * Publish is listed only for a customer whom its route would not refuse.
  */
 export function shopCatalogue(canPublish: boolean): CatalogueEntry[] {
   const entries: CatalogueEntry[] = [

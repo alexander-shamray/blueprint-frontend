@@ -46,15 +46,10 @@ import { MoneyPipe } from '@shared/money.pipe';
       } @else {
         <ion-list>
           @for (line of lines(); track line.productId) {
-            <!--
-              Swipe to remove where the screen is touched, and a Remove button
-              where a pointer hovers and has no swipe to discover. Both are
-              always rendered; the stylesheet's pointer query decides which
-              shows, so the page asks what input the customer has rather than
-              which platform it runs on: a screen never asks that (spec §1,
-              property 3). A touch screen in a browser
-              gets the swipe, and a mouse on a device gets the button.
-            -->
+            <!-- Both are always rendered, and the stylesheet's pointer query shows
+                 one: the swipe for touch, the Remove button for a pointer that
+                 hovers. It asks what input there is, because a screen never
+                 asks which platform it runs on (spec §1, property 3). -->
             <ion-item-sliding>
               <ion-item>
                 <ion-label>
@@ -76,38 +71,11 @@ import { MoneyPipe } from '@shared/money.pipe';
                   }
                 </ion-label>
 
-                <!--
-                  No client-side ceiling on the + button, and that is a
-                  decision rather than an omission. OrderLimits.MaxQuantity
-                  (999) and OrderLimits.MaxLines (100) are enforced twice on
-                  the platform — by QuoteRequestValidator before the quote and
-                  by PlaceOrderValidator before the order — from ONE constant
-                  in Common.Contracts, which exists precisely because "two
-                  literals are how daylight appears". A 999 typed into
-                  TypeScript would be a third copy, in the one place that
-                  cannot be kept honest: raise the bound on the platform and
-                  this stepper would go on refusing baskets the platform
-                  accepts, with no error anywhere — just a button that stops.
-                  A refusal the customer can see beats a limit the client
-                  invented.
-
-                  So the stepper reaches whatever the customer asks for, and
-                  the quote answers. The platform's refusal is a field-keyed
-                  400 and mapError renders the keys and messages as sent, on
-                  this screen, with the quantity still in front of them —
-                  which is where OrderLimits itself says the refusal belongs.
-
-                  Same shape as CheckoutEndpoints' own refusal to copy
-                  Catalog's product-count ceiling: "a second copy of THAT
-                  limit in this host would drift from the one actually
-                  enforced."
-
-                  The floor is the client's, and it is not a copy of anything:
-                  OrderLimits.MinQuantity is one, but what stops − at one here
-                  is that removing a line is its own act, with its own
-                  control, and a stepper that deletes on its last tap is a
-                  removal nobody asked for.
-                -->
+                <!-- No ceiling on +: OrderLimits is the platform's, and a copy here
+                     would go on refusing baskets after that limit is raised. The
+                     quote answers with a 400, shown with the quantity still on
+                     screen. The floor is this page's own: a stepper that deletes
+                     on its last tap removes a line nobody asked to remove. -->
                 <ion-button slot="end" fill="clear" [disabled]="line.quantity <= 1"
                   (click)="setQuantity(line.productId, line.quantity - 1)">−</ion-button>
                 <ion-note slot="end">{{ line.quantity }}</ion-note>
@@ -134,12 +102,8 @@ import { MoneyPipe } from '@shared/money.pipe';
           </ion-select>
         </ion-item>
 
-        <!--
-          Disabled while a 429 window is open (spec §6): the gateway has
-          already said how long to wait, and the banner above is counting it
-          down. An empty basket never reaches here; the empty state stands in
-          for this whole branch.
-        -->
+        <!-- Disabled while a 429 window is open (spec §6): the banner above is
+             counting down the wait the gateway asked for. -->
         <ion-button expand="block" [disabled]="rateLimit.blocked()"
           (click)="getQuote()" i18n="@@cart.getQuote">Get quote</ion-button>
 
@@ -171,31 +135,16 @@ export class CartPage {
 
   protected readonly store = inject(CartStore);
   /**
-   * A convenience selection, NOT a platform vocabulary — which is why it is
-   * three codes and not a mirrored constant. The backend constrains currency
-   * only as `^[A-Za-z]{3}\z` (Catalog PublishProductValidator.cs, Ordering
-   * PlaceOrderValidator.cs): any three letters are legal. Listing three without
-   * saying so would read as "the platform supports three currencies", which is
-   * false, and the citation rule exists to keep those two apart.
-   *
-   * The one owner of every code this page offers: the default below is this
-   * list's first entry rather than a second literal beside it.
+   * A convenience list, not a platform vocabulary: the backend takes any three
+   * letters (`PublishProductValidator.cs`, `PlaceOrderValidator.cs`). The first
+   * entry is the default.
    */
   protected readonly currencies = ['EUR', 'GBP', 'USD'] as const;
 
   /**
-   * Bumped by `invalidateQuote()` and by each `getQuote()`. `getQuote()`
-   * captures the generation it started and checks it again in both the
-   * success and error branches when the response lands; a response whose
-   * generation no longer matches was superseded by a quantity or currency
-   * change that invalidated it, or by a newer `getQuote()`, and is dropped
-   * rather than applied — the same shape, deliberately,
-   * as `PagedList.generation` guards a `loadMore()` in flight against a
-   * `reload()` that started a fresh sequence underneath it. Without this, a
-   * `getQuote()` in flight when the user taps `+` or switches currency lands
-   * AFTER `invalidateQuote()` has nulled the now-stale quote, and silently
-   * restores a quote priced for a basket or currency that no longer exists —
-   * exactly what `canCheckout()` exists to keep off screen.
+   * Moved by an edit on this page, a newer request and a change of buyer, so
+   * that a reply still out is dropped. Applied, it could put back a quote in a
+   * currency the customer has since left (`client-architecture.md` §12).
    */
   private generation = 0;
 
@@ -218,20 +167,9 @@ export class CartPage {
     });
   }
 
-  // Writable privately, readonly to everyone else — the shape CartStore.lines
-  // and CommandIdentity.current already use. `readonly` alone guards the field
-  // binding, not `.set()`. Nothing outside this class holds a reference to
-  // this page (a feature never imports another feature, spec §3), so the point
-  // is not to fend off a caller that exists: `quote` is what the PLATFORM
-  // priced, and the only code entitled to say what the platform priced is the
-  // code that read the response.
   private readonly currencyState = signal<string>(this.currencies[0]);
-  // The quote AND the cart version it was priced at, stored together for the
-  // reason CheckoutHandoff stores them together: a quote is a statement about
-  // one specific basket, and the two drifting apart is the whole defect. The
-  // version is the one the REQUEST was issued under, not the one in force
-  // when the reply landed — a reply stamped on arrival would call itself
-  // fresh for a basket that changed while it was in flight.
+  // Stored with the cart version it was priced at, because a quote is a
+  // statement about one basket.
   private readonly quoteState = signal<{
     readonly quote: QuoteResponse;
     readonly cartVersion: number;
@@ -242,28 +180,16 @@ export class CartPage {
   readonly error = this.errorState.asReadonly();
 
   /**
-   * Spec §6's 429 row — the gateway's authenticated bucket, not a countdown
-   * of this page's own. Get quote draws on the same 300-a-minute token bucket
-   * as Place order, Cancel order and Publish, keyed on the subject claim, so
-   * a refusal of any of them is a refusal of this one and the button must
-   * know it. It no longer reads `error`: the window is opened by
-   * `rateLimitInterceptor` from the response itself.
+   * Spec §6's 429 row. Get quote draws on the same gateway bucket as Place
+   * order, Cancel order and Publish, so a refusal of any of them disables it
+   * too (`client-architecture.md` §10).
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
   /**
-   * The quote, or null once the basket has moved underneath it — the same
-   * answer, from the same counter, that `CheckoutHandoff.quote` gives
-   * `quoteGuard`. Both must agree: this signal decides whether Checkout is
-   * enabled, the guard decides whether the route opens, and a screen whose
-   * button and whose guard disagreed about a price would be a screen that
-   * could offer a stale total and then honour it.
-   *
-   * Not delegated to the handoff to avoid the duplication: the handoff holds
-   * a quote only from the moment Checkout is PRESSED, and only for quotes
-   * with no unpriced lines (`canCheckout`). Writing every reply into it
-   * instead would make `/tabs/cart/checkout` reachable by deep link with an
-   * unpriced basket, which is the one thing `canCheckout` exists to refuse.
+   * Null once the basket has changed, by the counter `CheckoutHandoff` compares
+   * too. Not kept in the handoff alone: `quoteGuard` opens checkout on any quote
+   * it finds there, and this page also shows one with unpriced lines.
    */
   readonly quote = computed<QuoteResponse | null>(() => {
     const held = this.quoteState();
@@ -273,10 +199,9 @@ export class CartPage {
   });
 
   /**
-   * Enabled only when a quote exists and prices every line. The BFF names the
-   * gap in `unpriced` rather than failing, so the client must read it — an
-   * order placed for a line nothing could price is an order for a product the
-   * platform has no price for.
+   * The BFF names in `unpriced` what it could not price, and does not fail, so
+   * it is this check that keeps such a line out of an order
+   * (`client-architecture.md` §8).
    */
   readonly canCheckout = computed(() => {
     const q = this.quote();
@@ -288,26 +213,9 @@ export class CartPage {
   }
 
   /**
-   * The quoted lines by product id, so a cart line can find its own. Empty
-   * before a quote exists.
-   *
-   * Every number in "2 × 12.50 = 25.00" is read off the reply and none of them
-   * is computed here: `amount` is the unit price, `quantity` is what this
-   * request asked for, and `lineTotal` is their product as the BFF worked it
-   * out. The rule that the client never computes money has not moved — spec
-   * §5.2, and QuoteResponse.cs's own reason for totalling server-side, that
-   * "two clients computing a total is two places to get rounding wrong". What
-   * has moved is that the platform now supplies the numbers the screen needs:
-   * the request carries quantities, so `lineTotal` and `total` are the
-   * basket's, and multiplying here would be the client doing arithmetic the
-   * reply already contains.
-   *
-   * A record of LINES rather than of amounts, and that is what makes the
-   * template's `@if (…; as quoted)` safe. A price of zero is legal
-   * (PublishProductValidator.cs allows `GreaterThanOrEqualTo(0)`), so a record
-   * of numbers had to be tested with `!== undefined` — truthiness would hide a
-   * free product as though it had never been quoted. A line object is never
-   * falsy, so the lookup missing is the only thing the guard can mean.
+   * By product id. The template reads every figure off the reply and computes
+   * none (`client-architecture.md` §9). Whole lines and not amounts, because its
+   * `@if` would hide a price of zero, which is legal (§12).
    */
   readonly quotedLines = computed<Readonly<Record<string, QuoteLine>>>(() => {
     const lines = this.quote()?.lines ?? [];
@@ -315,8 +223,8 @@ export class CartPage {
   });
 
   /**
-   * Floored at one: the store still reads zero as removal, and `remove()` is
-   * the one path on this page that asks for it.
+   * Floored at one: the store takes zero for a removal, and `remove()` is the
+   * one path on this page that asks for that.
    */
   setQuantity(productId: string, quantity: number): void {
     if (quantity < 1) return;
@@ -330,11 +238,9 @@ export class CartPage {
   }
 
   /**
-   * A line asking for more than the listing last showed, said in words, or
-   * null. Never a block: the level is Catalog's projection and the
-   * reservation is Inventory's verdict, which the order already has a path to
-   * refuse with. A product the listing has not shown this session, or whose
-   * level was never reported, gets no warning — there is nothing to compare.
+   * A warning and never a block: the level is Catalog's projection, and the
+   * reservation is Inventory's verdict (`client-architecture.md` §12). With no
+   * level reported, or none shown this session, there is nothing to compare.
    */
   availabilityWarning(line: CartLine): string | null {
     const available = this.availability.of(line.productId);
@@ -351,33 +257,21 @@ export class CartPage {
   }
 
   getQuote(): void {
-    // Each request starts its own generation, so a reply to an older request
-    // that lands after a newer one was sent is dropped as `invalidateQuote()`
-    // drops a superseded one: otherwise two taps share a generation and the
-    // older reply overwrites, or on failure nulls, the newer quote.
+    // Each request starts its own generation: if two taps shared one, the older
+    // reply could overwrite the newer quote or, on failure, clear it.
     const generation = ++this.generation;
-    // Captured with the request, not read when the reply lands: this is the
-    // basket the platform is being asked to price, and it is what the reply
-    // is a statement about.
+    // Read when the request goes out. Stamped when the reply lands, a quote for
+    // a basket that another screen changed meanwhile would pass for fresh.
     const cartVersion = this.store.version();
 
-    // The cart's lines, quantities and all — the endpoint prices a basket
-    // now, not a set of products. Mapped down to the two members the request
-    // has rather than passed whole: a CartLine also carries the LISTING price
-    // and the currency it was listed in, and the pricing endpoint has no
-    // business being told what this client thought a product cost. The same
-    // narrowing CheckoutPage does when it builds PlaceOrderItem.
+    // Not passed whole: a `CartLine` also carries the listing price, which the
+    // pricing endpoint has no business being told.
     const lines = this.store
       .lines()
       .map((line) => ({ productId: line.productId, quantity: line.quantity }));
 
     this.checkoutApi.quote(lines, this.currency()).subscribe({
       next: (quote) => {
-        // Superseded by an invalidateQuote() (a quantity or currency change)
-        // or a newer getQuote() that started a new generation while this
-        // request was in flight. After an invalidateQuote(), applying it
-        // would restore a quote for a basket or currency that no longer
-        // exists; after a newer getQuote(), it would overwrite the newer quote.
         if (generation !== this.generation) return;
 
         this.errorState.set(null);
@@ -390,21 +284,11 @@ export class CartPage {
         this.errorState.set(displayed);
         this.quoteState.set(null);
 
-        // The quote requires sign-in; the button prompts for it (spec §5.2).
-        //
-        // A rejection handler, not a bare `void`. signIn() rejects when the identity
-        // provider is unreachable: WebAuthStrategy retries the discovery
-        // document there, because initCodeFlow() with no loginUrl silently
-        // does nothing rather than navigating. Under `void` that rejection
-        // becomes an unhandled promise rejection and the user gets a sign-in
-        // button that appears to do nothing — the same class of bug as the
-        // blank app the initializer fix removed, one layer up.
-        //
-        // mapError() takes the rejection as `unknown`, not `HttpErrorResponse`:
-        // angular-oauth2-oidc's loadDiscoveryDocument(), which signIn() awaits,
-        // can reject with a bare string rather than an HTTP error — there is no
-        // response to type it as. See error-mapper.ts's non-HttpErrorResponse
-        // branch, added for exactly this call.
+        // A quote needs a session, and the button prompts for it (spec §5.2).
+        // `signIn()` can reject, as when the identity provider is unreachable, and
+        // unhandled that would leave the banner asking for a sign-in with no word
+        // that one failed. The rejection is `unknown` because it can be a bare
+        // string (`client-architecture.md` §12).
         if (displayed.kind === 'signIn') {
           this.auth.signIn().then(
             () => {
@@ -422,18 +306,10 @@ export class CartPage {
   }
 
   checkout(): void {
-    // Read once and checked, rather than asserted non-null behind the
-    // template's [disabled] binding. `quote()` can now become null without
-    // any method on this page being called — a mutation from ANOTHER feature
-    // (ProductsPage.addToCart) moves the cart version and the computed above
-    // reports nothing — so the button's disabled state and this method's
-    // precondition are no longer established by the same code path. The
-    // check is what makes CheckoutHandoff.set()'s non-nullable parameter
-    // honest: quoteGuard treats "a quote was set" as the route-reachability
-    // fact, and a `!` here could assert that fact falsely.
-    // canCheckout() is checked here too, for the same reason: the handoff is
-    // meant to hold only a quote with no unpriced lines, and quoteGuard admits
-    // the route on any quote it finds there.
+    // Checked here as well as by the button's `[disabled]`: another screen can
+    // change the basket with no call to this page, and `quoteGuard` opens the
+    // route on any quote the handoff holds, so a stale or unpriced one must not
+    // get there.
     const quote = this.quote();
     if (quote === null || !this.canCheckout()) return;
 
@@ -445,26 +321,9 @@ export class CartPage {
   }
 
   /**
-   * A quote describes a specific set of lines in a specific currency; change
-   * either and it is stale.
-   *
-   * The LINES half is no longer this method's job, and deliberately so: it
-   * hangs off `CartStore.version` now, so a mutation from any screen — this
-   * page's steppers, `ProductsPage.addToCart()`, a cleared basket after a
-   * placed order — invalidates the quote here and in the handoff the guard
-   * reads, without either of them being told. Tying invalidation to the UI
-   * that triggered the mutation is precisely what let a product added from
-   * the Products tab leave a stale quote standing.
-   *
-   * What remains is the CURRENCY half, which the store cannot see: the
-   * basket is unchanged, so the version does not move, and only this page
-   * knows the number on screen is now priced in the wrong unit. Nulling
-   * `quoteState` alone does not finish that job — a `getQuote()` issued
-   * before the change may still be in flight, and the handoff may still hold
-   * what the stale quote produced. Bumping `generation` drops that in-flight
-   * response when it lands, the same way `ProductsPage.reload()` drops a
-   * superseded `loadMore()`; clearing the handoff keeps the checkout route
-   * guard from trusting a quote priced in a currency nobody asked for.
+   * A change of lines moves `CartStore.version`, which retires a quote by
+   * itself. A change of currency moves nothing there, so this has to drop the
+   * quote, a reply still out and what the handoff holds for `quoteGuard`.
    */
   private invalidateQuote(): void {
     this.generation++;

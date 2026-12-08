@@ -5,16 +5,9 @@ import { Capacitor } from '@capacitor/core';
 import { ActionSheetController } from '@ionic/angular';
 
 /**
- * Where Publish gets an image from: one interface, in the way `AuthService`
- * has two strategies behind one. The page asks for a file and does not know
- * whether a file input, a camera or a photo library answered.
- *
- * `WebImageSource` serves the web build and `NativeImageSource` both native
- * shells, chosen by the same `isNativePlatform()` that chooses the auth
- * strategy. A file input would also answer on Android, where the WebView
- * offers the system picker; the native one is used there too so that both
- * shells take a photo the same way, and so that a refused permission reaches
- * the seller as a sentence rather than as a chooser that does nothing.
+ * Where Publish gets an image from. A file input would answer on Android too. The
+ * native source serves it so that both shells take a photo the same way, and a
+ * refused permission is a sentence rather than a chooser that does nothing.
  */
 @Injectable({
   providedIn: 'root',
@@ -23,10 +16,9 @@ import { ActionSheetController } from '@ionic/angular';
 })
 export abstract class ImageSource {
   /**
-   * The file the user chose, or null when they dismissed the chooser. Rejects
-   * with an `ImagePickError` when the device refused or failed to give an
-   * image, which a strategy says as a sentence; any other rejection is a
-   * defect in the strategy, which the page lets through rather than showing.
+   * The chosen file, or null for a dismissed chooser. Rejects with an
+   * `ImagePickError` when the device refuses or fails to give an image. Any other
+   * rejection is a defect in the source, which the page lets through unshown.
    */
   abstract pick(): Promise<File | null>;
 }
@@ -41,20 +33,9 @@ export class ImagePickError extends Error {
 }
 
 /**
- * A file input that is never rendered. Attached for the length of the choice,
- * because a WebView may not open a chooser for an input outside the document,
- * and removed when a file is chosen or the choice is cancelled.
- *
- * `accept` is `image/*` and not the BFF's closed list: the list is the
- * server's, which answers anything outside it with a 400 keyed `ContentType`
- * that the form shows under the image (#82). A second copy here would be the
- * copy that drifts.
- *
- * A browser with no `cancel` event leaves a dismissed chooser's promise
- * pending, and its hidden input in the document. Nothing waits on the
- * promise: the page shows no state for a choice in progress, so an unanswered
- * pick is a pick that did nothing, at the cost of one empty input per
- * dismissal until the page is reloaded.
+ * A file input that is never rendered. A browser with no `cancel` event leaves a
+ * dismissed chooser's promise pending and its input in the document. That does no
+ * harm, because the page shows no state for a choice in progress.
  */
 @Injectable({ providedIn: 'root' })
 export class WebImageSource extends ImageSource {
@@ -63,8 +44,11 @@ export class WebImageSource extends ImageSource {
   pick(): Promise<File | null> {
     const input = this.document.createElement('input');
     input.type = 'file';
+    // Not the BFF's closed list, of which a copy here would drift. The BFF answers
+    // a type outside it with a 400, which the form shows under the image.
     input.accept = 'image/*';
     input.hidden = true;
+    // A WebView may not open a chooser for an input outside the document.
     this.document.body.append(input);
 
     return new Promise<File | null>((resolve) => {
@@ -83,11 +67,9 @@ export class WebImageSource extends ImageSource {
 export type CameraPlugin = Pick<typeof Camera, 'takePhoto' | 'chooseFromGallery'>;
 
 /**
- * The plugin behind a token and inside a plain object, as `SECURE_STORAGE`
- * is. A registered plugin is a proxy that answers every property name with a
- * method, `ngOnDestroy` included, so handed to the injector bare it reads as a
- * service with a destroy hook, and the call at teardown is refused as
- * `UNIMPLEMENTED`.
+ * A plain object and not the plugin itself, which is a proxy that answers every
+ * property name with a method. The injector would find an `ngOnDestroy` on it, and
+ * the call at teardown is refused as `UNIMPLEMENTED`.
  */
 export const CAMERA = new InjectionToken<CameraPlugin>('CAMERA', {
   factory: (): CameraPlugin => ({
@@ -109,7 +91,7 @@ export const READ_PHOTO = new InjectionToken<(webPath: string) => Promise<Blob>>
   },
 });
 
-/** Every refusal the plugin names, as the sentence the seller reads. */
+/** The refusals the seller can act on. Any other code is shown as `unreadable()`. */
 const REFUSALS: Partial<Record<string, string>> = {
   [CameraErrorCode.CameraPermissionDenied]:
     $localize`:@@image.cameraDenied:Blueprint may not use the camera. Allow it in Settings, or choose from the library.`,
@@ -128,18 +110,9 @@ const CANCELLED: readonly string[] = [
 ];
 
 /**
- * The camera or the photo library, asked in an action sheet and answered by
- * `@capacitor/camera`. The plugin's own prompt is `getPhoto`, deprecated in
- * 8.1 in favour of `takePhoto` and `chooseFromGallery` with the choice left to
- * the app, so the sheet is that choice.
- *
- * The plugin answers with a path the WebView serves (`webPath`), not with
- * bytes, so the photo is read back from it into the `File` the upload sends;
- * its type is whatever the WebView serves it as, and the BFF's closed list
- * judges it (#82). Nothing is saved to the gallery, which is why Android
- * declares no permission for this (the plugin's README asks for storage ones
- * only with `saveToGallery`), and why `Info.plist` holds no
- * `NSPhotoLibraryAddUsageDescription`.
+ * The sheet asks camera or library because the plugin's own prompt, `getPhoto`, is
+ * deprecated. Passing `saveToGallery` would need storage permissions on Android and
+ * `NSPhotoLibraryAddUsageDescription` on iOS, and neither shell declares them.
  */
 @Injectable({ providedIn: 'root' })
 export class NativeImageSource extends ImageSource {
@@ -180,6 +153,8 @@ export class NativeImageSource extends ImageSource {
     }
     if (photo?.webPath === undefined) return null;
 
+    // The plugin answers with a path the WebView serves and not with bytes. The
+    // type is the one the WebView serves it as, and the BFF judges it.
     let bytes: Blob;
     try {
       bytes = await this.readPhoto(photo.webPath);

@@ -153,7 +153,7 @@ const keycloakDown: Scenario = {
   impact: 'outage',
   promise:
     'with Keycloak unreachable, Sign in on the Account tab stays in the app and shows an error banner instead of a button that does nothing',
-  source: 'src/app/features/account/account.page.ts:563',
+  source: 'src/app/features/account/account.page.ts:559',
   services: ['keycloak'],
   deadlineSeconds: 90,
   settleSeconds: 240,

@@ -3,17 +3,14 @@ import { TurnEndReason } from '@core/assistant/protocol';
 
 /**
  * The panel's words for the protocol's codes. The protocol carries no prose of
- * its own (AI assistant design §5.4): a tool call is a name and a few
- * arguments, a turn's end a reason, a failure a code, and each client words
- * them in its own language. These are this client's, marked like every other
- * message (`docs/client-architecture.md` §17).
+ * its own, and each client words it (AI assistant design §5.4). These are
+ * marked like every other message (client-architecture.md §17).
  */
 
 /**
- * A tool call as the customer reads it while it runs, by the tool's name: the
- * BFF's three reads (`Web.Bff/Assistant/CustomerReadTools.cs`) and this
- * client's four views (`shop-tools.ts`). A tool this client does not know is
- * still a call the customer sees, under a general word.
+ * The BFF's reads (`Web.Bff/Assistant/CustomerReadTools.cs`) and this client's
+ * views (`shop-tools.ts`), by name. A tool this client does not know is still a
+ * call the customer sees, under a general word.
  */
 export function toolLabel(name: string, args: Readonly<Record<string, unknown>>): string {
   switch (name) {
@@ -53,8 +50,8 @@ function pageLabel(page: unknown): string {
 
 /**
  * How a turn ended, or null for an ordinary end, which needs no words: the
- * reply is the answer. A refusal is said plainly (§5.3) rather than left as
- * an empty reply.
+ * reply is the answer. A refusal is said plainly rather than left as an empty
+ * reply (AI assistant design §5.3).
  */
 export function endLabel(reason: TurnEndReason): string | null {
   switch (reason) {

@@ -39,23 +39,9 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
 }
 
 /**
- * The seller's own products, under the Publish form, and the two actions a
- * seller has on a product once it is out: repricing it (#176) and withdrawing
- * it (#107). Read from
- * `GET /v1/catalog/products/mine`, newest first, withdrawn ones included with
- * the time they went, because the seller's list keeps what the public reads
- * hide (backend ADR-074). Both the read and the withdrawal are behind
- * `catalog:write`, the claim the Publish tab is already gated on, so no new
- * permission is asked for anywhere.
- *
- * The list states are `ProductsPage`'s, and so is the reload: a publish or a
- * withdrawal asks `CatalogRefresh`, and this list hears it as the Products tab
- * does. Rows stay on screen until the fresh first page replaces them (#202),
- * so a withdrawal does not blank the list it was made from.
- *
- * A withdrawal is final: nothing undoes one, and a seller who withdrew by
- * mistake publishes again under a new id. So the button asks once more before
- * it sends, and that is the only action in this client that does.
+ * The seller's own products, to reprice or withdraw. The list keeps the withdrawn
+ * ones, which the public reads leave out (backend ADR-074). Nothing undoes a
+ * withdrawal, so its button asks once more before it sends.
  */
 @Component({
   selector: 'app-own-products',
@@ -174,17 +160,14 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
   `,
 })
 export class OwnProductsComponent {
-  /** The reprice group's accessible name, which says which product it prices. */
   protected repriceLabel(name: string): string {
     return $localize`:@@own.repriceGroup:Reprice ${name}:name:`;
   }
 
-  /** The new-price field's label, which carries the currency the product is fixed to. */
   protected newPriceLabel(currency: string): string {
     return $localize`:@@own.newPrice:New price in ${currency}:currency:`;
   }
 
-  /** The withdraw group's accessible name. */
   protected withdrawLabel(name: string): string {
     return $localize`:@@own.withdrawGroup:Withdraw ${name}:name:`;
   }
@@ -200,7 +183,7 @@ export class OwnProductsComponent {
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  /** A publish or a withdrawal asks for the reload through `CatalogRefresh`, as for `ProductsPage`. */
+  /** A publish, a withdrawal or a reprice asks for the reload through `CatalogRefresh`. */
   private readonly list = new PagedList<OwnProduct>({
     fetch: (cursor) => this.catalog.mine(cursor),
     rateLimit: this.rateLimit,
@@ -217,10 +200,9 @@ export class OwnProductsComponent {
   readonly canLoadMore = this.list.canLoadMore;
 
   /**
-   * One id per product, because the id belongs to the action (spec §5.3) and
-   * a withdrawal is an action on one product. Held across a failure, so the
-   * retry of a withdrawal that may have committed is the same command; a
-   * withdrawal that succeeded is never sent again, so its entry goes.
+   * One id per product's withdrawal, because the id belongs to the action (spec
+   * §5.3). Held across a failure, so the retry of a withdrawal that may have
+   * committed is the same command, and gone after a success.
    */
   private readonly identities = new Map<string, CommandIdentity>();
 
@@ -262,13 +244,13 @@ export class OwnProductsComponent {
   private readonly priceIdentities = new Map<string, CommandIdentity>();
 
   /**
-   * The new price. `Validators.required` and no more: it accepts `0`, which is
-   * a price (client-architecture §12, "A product may cost nothing"), and the
-   * rest of the rules are the backend's, answered per field.
+   * `Validators.required` and no more: it accepts `0`, which is a price
+   * (`client-architecture.md` §12, "A product may cost nothing"), and the rest of
+   * the rules are the backend's, answered per field.
    */
   readonly priceControl = new FormControl<number | null>(null, { validators: Validators.required });
 
-  /** The last withdrawal was refused, or failed on the way. */
+  /** The last withdrawal or reprice was refused, or failed on the way. */
   readonly actionError: Signal<DisplayError | null> = this.actionErrorSignal.asReadonly();
   /** The product whose Withdraw has been pressed once and waits on the second press. */
   readonly confirming: Signal<string | null> = this.confirmingSignal.asReadonly();
@@ -281,8 +263,8 @@ export class OwnProductsComponent {
   });
 
   constructor() {
-    // The first read waits for an open window, as a refresh does: one sent then
-    // is one the client already expects to be refused, which restarts it.
+    // Held while a window is open: the client already expects a read sent then
+    // to be refused, which would start the window again.
     this.list.restartOrHold();
 
     // An edit after a validation failure releases the id, as the order form's
@@ -296,10 +278,9 @@ export class OwnProductsComponent {
       }
     });
 
-    // A different subject sees nothing of the last one's list, as
-    // `OrdersPage` forgets an order history. The Publish page renders this
-    // list only while somebody is signed in, so a sign-out destroys it; on
-    // native a subject can still change without one, A to B directly.
+    // A different subject sees nothing of the last one's list. The Publish page
+    // renders this list only while somebody is signed in, so a sign-out destroys
+    // it; on native a subject can still change without one, A to B directly.
     const user = this.auth.user();
     let lastSeen = untracked(() => user()?.subject ?? null);
     effect(() => {
@@ -322,11 +303,10 @@ export class OwnProductsComponent {
       });
     });
 
-    // A renewed token for the same seller. On native `user()` stays set while
-    // the access token expires and renews on a timer, so a list read in that
-    // gap is answered 401 and stops (#156, #600); the renewal changes only
-    // `expiresAt`. Reads again when the renewal lands after that 401 and the
-    // list stopped on the sign-in error; one landing first changes nothing.
+    // On native `user()` stays set while the access token expires and renews on
+    // a timer, so a list read in that gap stops on a 401, and the renewal changes
+    // only `expiresAt`. One that lands after the 401 reads again; one that lands
+    // before it changes nothing.
     let lastExpiry = untracked(() => user()?.expiresAt ?? null);
     effect(() => {
       const expiry = user()?.expiresAt ?? null;
@@ -338,7 +318,7 @@ export class OwnProductsComponent {
     });
   }
 
-  /** Restarts from the first page, keeping the rows until it lands (#202). */
+  /** Restarts from the first page, keeping the rows until it lands. */
   reload(): void {
     this.list.restart();
   }
@@ -366,21 +346,12 @@ export class OwnProductsComponent {
   }
 
   /**
-   * The second press. Refused here as well as by the binding, as
-   * `PublishPage.publish()` refuses an invalid form: a product already
-   * withdrawn, or a window the gateway has said is closed.
-   *
-   * Not refused while a withdrawal of the same product is out, which is
-   * `client-architecture.md` §4's non-guard: this request carries a command
-   * id, so a second press is a replay the platform answers with
-   * `request.in_progress`, and suppressing that would hide the mechanism.
-   * `OrderDetailPage.cancel()` guards because its body carries no id; this one
-   * does. The pending state is shown, not enforced.
-   *
-   * Returns whether a request went out: a replay after a sign-in spends its
-   * one-replay bound only on `true` (#542).
+   * Not refused while another is out: the body carries the command id, so a second
+   * press is a replay the platform answers (`client-architecture.md` §4). Returns
+   * whether a request went out, since only a send spends the one replay (§22).
    */
   withdraw(product: OwnProduct): boolean {
+    // The bindings refuse these too, but a replay after a sign-in skips them.
     if (product.withdrawnAt !== null || this.rateLimit.blocked()) return false;
 
     const identity = this.identityFor(product.productId);
@@ -403,7 +374,7 @@ export class OwnProductsComponent {
         if (this.subjectChanges !== changesAtIssue) return;
         this.setPending(product.productId, false);
         // A success of another press retired this id: what this reply says
-        // is about a command the row has moved past (#533).
+        // is about a command the row has moved past.
         if (!ownsId()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
         identity.onFailure(displayed);
@@ -418,19 +389,19 @@ export class OwnProductsComponent {
 
         this.actionErrorSignal.set(displayed);
 
-        // Spec §6's 401 row, as `OrderDetailPage.cancel()` answers it: refused
-        // at the edge, so nothing was withdrawn, and the same command sent
-        // again after a sign-in is the first one arriving with a token.
+        // Spec §6's 401 row: refused at the edge, so nothing was withdrawn, and
+        // the same command sent again after a sign-in is the first one arriving
+        // with a token.
         if (displayed.kind === 'signIn') {
           this.signInAndReplay(`withdraw:${product.productId}`, () => this.withdraw(product));
           return;
         }
 
         // 422 `product.withdrawn` is a withdrawal made from somewhere else, and
-        // 404 `product.not_found` a product this account no longer owns: in
-        // both the row on screen is stale, so the list is read again and the
-        // banner says why. Neither touches the Products tab, which had already
-        // stopped listing a withdrawn product.
+        // 404 `product.not_found` a product this account does not own: in both
+        // the row on screen is stale, so this list is read again and the banner
+        // says why. The Products tab is left alone, since the public listing
+        // already leaves out a withdrawn product.
         if (displayed.kind === 'rule' || (failure instanceof HttpErrorResponse && failure.status === 404)) {
           this.confirmingSignal.set(null);
           this.reload();
@@ -441,10 +412,9 @@ export class OwnProductsComponent {
   }
 
   /**
-   * The withdrawal landed. The Products tab drops the product, through the
-   * refresh a publish already asks for, and this list hears the same request
-   * and reads the row back with its `withdrawnAt`: the time is the server's,
-   * so the client does not stamp one of its own.
+   * `CatalogRefresh` reaches both lists: the Products tab drops the product, and
+   * this one reads the row back with its `withdrawnAt`, because the time is the
+   * server's and the client stamps none of its own.
    */
   private withdrawn(productId: string): void {
     this.identities.delete(productId);
@@ -457,10 +427,9 @@ export class OwnProductsComponent {
   }
 
   /**
-   * Re-authenticate, then send the same command again, once. With nothing sent,
-   * a send of this command still out whose reply will be read speaks for itself.
-   * A retired id's reply is dropped, bar a reprice's `idReused` nothing can
-   * foresee, so it is not waited on.
+   * With nothing sent again, a send of this command still out speaks for itself,
+   * but only while it owns its id: a retired one's reply is dropped, bar an
+   * `idReused` (`client-architecture.md` §12, "A row's action the list will read").
    */
   private signInAndReplay(key: string, send: () => boolean): void {
     const changesAtRefusal = this.subjectChanges;
@@ -476,7 +445,6 @@ export class OwnProductsComponent {
     });
   }
 
-  /** Opens the price for typing, with the product's own price in it. */
   askToReprice(product: OwnProduct): void {
     this.actionErrorSignal.set(null);
     this.confirmingSignal.set(null);
@@ -491,20 +459,14 @@ export class OwnProductsComponent {
     this.priceMessagesSignal.set(null);
   }
 
-  /** Whether a reprice of this product is out. */
   isRepricing(product: OwnProduct): boolean {
     return (this.repricingSignal().get(product.productId) ?? 0) > 0;
   }
 
   /**
-   * Sends the typed amount and the product's own currency, under an id that
-   * belongs to this product's reprice. Refused here as well as by the binding:
-   * a product already withdrawn, a blank or invalid field, a closed window.
-   * Not refused while one is out, for the reason `withdraw()` gives: the body
-   * carries the id, so a second press is a replay the platform answers.
-   *
-   * The amount is the number as typed (client-architecture §9): the client
-   * rounds nothing, and the currency's rules and the bound are the backend's.
+   * The amount goes out as typed: the client rounds nothing (`client-architecture.md`
+   * §9), and the currency's rules and the bound are the backend's. Not refused
+   * while another reprice is out, for the reason `withdraw()` gives.
    */
   reprice(product: OwnProduct): void {
     const amount = this.priceControl.value;
@@ -513,10 +475,9 @@ export class OwnProductsComponent {
   }
 
   /**
-   * The send, with the amount given. A replay after a sign-in goes through
-   * here with the amount it was refused with, because the field is shared by
-   * the rows and the seller may have opened another by the time the sign-in
-   * returns: re-reading it would send that row's amount under this row's id.
+   * The amount is an argument because the rows share one field. The seller may have
+   * opened another row by the time a sign-in returns, and a replay that read the
+   * field again would send that row's amount under this row's id.
    */
   private sendReprice(product: OwnProduct, amount: number): boolean {
     if (product.withdrawnAt !== null || this.rateLimit.blocked()) return false;
@@ -549,9 +510,9 @@ export class OwnProductsComponent {
           this.adjustCount(this.repricingSignal, product.productId, -1);
           const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
           // An earlier reply retired this id, so this late failure must not
-          // banner over its outcome or replay under a new id (#554). Except
-          // `idReused`: an edited press sent under the same id says its amount
-          // was not applied, which the retiring reply cannot have said.
+          // banner over its outcome or replay under a new id. `idReused` is the
+          // exception: it says that an edited press sent under the same id was
+          // not applied, which the retiring reply cannot have said.
           const owned = ownsId();
           if (!owned && displayed.kind !== 'idReused') return;
           if (owned) identity.onFailure(displayed);
@@ -563,12 +524,10 @@ export class OwnProductsComponent {
             return;
           }
 
-          // command.id_reused: the first reprice under this id committed, and
-          // THIS one, which differs from it (the amount edited since), did not.
-          // The price on the row is the first one's; the banner says so and the
-          // list is read again to show it.
-          // A retired id's reply leaves the slot alone: a newer press may hold
-          // it, with its own editor and replay key.
+          // The first reprice under this id committed, and this one, its amount
+          // edited since, did not: the banner says so, and the list is read again
+          // for the price that stands. A retired id's reply leaves the slot alone,
+          // because a newer press may hold it, with its own editor and replay key.
           if (displayed.kind === 'idReused') {
             if (owned) this.finishPricing(product.productId);
             this.actionErrorSignal.set(displayed);
@@ -597,8 +556,8 @@ export class OwnProductsComponent {
           }
 
           // 422 (`product.withdrawn`, `product.currency_fixed`) and 404 (a
-          // product this account no longer owns): the row on screen is stale,
-          // so the editor closes, the list is read again and the banner says why.
+          // product this account does not own): the row on screen is stale, so
+          // the editor closes, the list is read again and the banner says why.
           if (
             displayed.kind === 'rule' ||
             (failure instanceof HttpErrorResponse && failure.status === 404)
@@ -612,11 +571,9 @@ export class OwnProductsComponent {
   }
 
   /**
-   * The new price landed. The Products tab shows it through the refresh a
-   * publish already asks for, and this list hears the same request and reads
-   * the row back: the price on screen is the server's, never the typed one.
-   * A cart that already holds the product keeps its listed price until the next
-   * quote, which is the only price the client trusts (client-architecture §8).
+   * The Products tab and this list both read the row back, so the price on screen
+   * is the server's and never the typed one. A cart that holds the product keeps
+   * the listing price it was added at, because its quote is the one that counts.
    */
   private repriced(productId: string): void {
     this.finishPricing(productId);

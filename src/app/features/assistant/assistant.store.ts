@@ -25,11 +25,9 @@ import { shopTools } from './shop-tools';
 export const CONVERSATION_KEY = 'blueprint.assistant.conversation';
 
 /**
- * The Preferences key holding the provider `subject` was told about (design
- * §10, "Notice"): the first message waits on that acknowledgement, and a
- * different provider asks again. Kept per customer, since the notice is told
- * to a person rather than to a device: a second customer on a shared device
- * is asked before their questions and orders go to the provider (#691).
+ * Holds the provider `subject` was told about, so a different one asks again
+ * (AI assistant design §10). Per customer and not per device, so a second
+ * customer on a shared device is told too (client-architecture.md §19).
  */
 export function noticeKey(subject: string): string {
   return `assistant-notice:${subject}`;
@@ -42,10 +40,9 @@ export const STATUS_RETRY_MS: readonly number[] = [2_000, 10_000, 30_000];
 export const CLIENT = { name: 'blueprint-frontend', version: '1' } as const;
 
 /**
- * The tab's id for `subject`. Another customer's id is never offered, though
- * the BFF would answer it 404 (`AssistantEndpoints.cs` keys every read by the
- * caller): it is that customer's, and the request would be wasted. A storage
- * that refuses (a private window, blocked site data) keeps no id; nothing fails.
+ * The tab's id for `subject`. Another customer's is never offered: the BFF keys
+ * every read by the caller and would answer 404. A storage that refuses (a
+ * private window, blocked site data) keeps no id, and nothing fails.
  */
 function tabIds(subject: () => string | null): IdStore {
   return {
@@ -76,14 +73,9 @@ function tabIds(subject: () => string | null): IdStore {
 }
 
 /**
- * The customer's assistant (issue #326, `docs/client-architecture.md` §19):
- * whether it is on, its one conversation, and what the panel does to it.
- *
- * **Off is the BFF's to say.** The status is read when a customer signs in,
- * because the BFF's whole `/v1/assistant` group requires a principal; until a
- * read says `enabled`, `available` is false and nothing of the assistant
- * renders (design §9.1). Signing out drops the conversation here without
- * asking the host, which no longer admits the caller it belonged to.
+ * The customer's assistant and its one conversation. The status is read at
+ * sign-in, because the BFF's whole `/v1/assistant` group requires a principal,
+ * and nothing renders until it says `enabled` (client-architecture.md §19).
  */
 @Injectable({ providedIn: 'root' })
 export class AssistantStore {
@@ -158,10 +150,9 @@ export class AssistantStore {
   }
 
   /**
-   * Sends the customer's message, with the route they are on as its context (design §5.1):
-   * its path alone, as the client log keeps it, and each segment without its matrix
-   * parameters, since a query, fragment or `;key=value` a link supplied would otherwise go
-   * on to the provider.
+   * The route the customer is on goes as the turn's context (AI assistant design
+   * §5.1), as its path alone: a query, a fragment or a `;key=value` that a link
+   * supplied would otherwise go on to the provider.
    */
   async send(text: string): Promise<void> {
     if (!this.available() || this.noticePending()) return;
@@ -178,9 +169,9 @@ export class AssistantStore {
   }
 
   /**
-   * The first read is the session the app started with, so it drops nothing:
-   * the tab's conversation is still the one a reload should redraw. Only a
-   * change away from a customer abandons theirs.
+   * The first subject seen drops nothing: a reload should redraw the tab's
+   * conversation. A change away from a customer abandons theirs without asking
+   * the host, which does not admit the next caller to it.
    */
   private signedIn(subject: string | null): void {
     if (subject === this.lastSubject) return;
@@ -214,10 +205,9 @@ export class AssistantStore {
   }
 
   /**
-   * One status read, sent outside a 429 window of the authenticated limiter:
-   * inside it the read is one the client expects refused, which restarts the
-   * window (#572). Waits the window out, and sends nothing once the session
-   * is over.
+   * Waits out a 429 window of the authenticated limiter first: a read sent
+   * inside it is one the client expects to be refused, which restarts the
+   * window. Sends nothing once the session is over.
    */
   private async read(current: () => boolean): Promise<AssistantStatus | null> {
     while (current() && this.rateLimit.blocked()) {

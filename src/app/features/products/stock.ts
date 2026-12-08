@@ -1,8 +1,6 @@
 /**
- * At or below this many left, the listing says how many rather than "In
- * stock". A presentation choice of this client's, not a platform number —
- * Inventory has no notion of "low" — which is why it is named here and
- * nowhere else.
+ * At or below this many left, a screen says how many. It is this client's
+ * presentation and not a platform number: Inventory has no notion of "low".
  */
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -13,10 +11,9 @@ export type Stock =
   | { readonly kind: 'out' };
 
 /**
- * `ProductSummary.quantityAvailable` read as one of four states. Null is
- * `unreported` and renders nothing: "never reported" is not "none", and the
- * reason is on the wire type. Zero or below is `out` — a level is a count, and
- * a negative one is still nothing to sell.
+ * `ProductSummary.quantityAvailable` as a state. Null is never reported, which is
+ * not none (`client-architecture.md` §12), so it is not `out`. A negative level
+ * is, being nothing to sell.
  */
 export function stockOf(quantityAvailable: number | null): Stock {
   if (quantityAvailable === null) return { kind: 'unreported' };
@@ -25,7 +22,7 @@ export function stockOf(quantityAvailable: number | null): Stock {
   return { kind: 'in' };
 }
 
-/** The words for a state, or null where the listing says nothing. */
+/** The words for a state, or null where a screen says nothing. */
 export function stockLabel(stock: Stock): string | null {
   switch (stock.kind) {
     case 'unreported':

@@ -19,21 +19,18 @@ import { AssistantPanelComponent } from './assistant-panel.component';
 export const SHEET = { breakpoints: [0, 0.5, 1], whole: 1, half: 0.5 } as const;
 
 /**
- * The assistant's entry point and its sheet (issue #326), placed by the shell.
- * Nothing renders while the store says the assistant is unavailable — off on
- * the BFF, or no customer signed in (AI assistant design §9.1).
- *
- * The sheet open is the conversation visible; closed, the conversation keeps
- * its event stream only while a turn runs, so a hidden, idle assistant holds
- * nothing open (§5.1).
+ * The assistant's button and its sheet, placed by the shell. The conversation
+ * is visible while the sheet is open; closed, it keeps its event stream only
+ * while a turn runs (AI assistant design §5.1, client-architecture.md §19).
  */
 @Component({
   selector: 'app-assistant-entry',
   standalone: true,
   imports: [IonButton, IonIcon, IonModal, AssistantPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // A round ion-button and not ion-fab: every Ionic component this client
-  // uses lands in the initial bundle, and ion-fab was new to it (§19).
+  // A round ion-button and not ion-fab: every Ionic component this client uses
+  // lands in the initial bundle, and nothing else here needs ion-fab
+  // (client-architecture.md §19).
   styles: `
     .open {
       position: fixed;

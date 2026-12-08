@@ -39,23 +39,12 @@ import { stockLabel, stockOf } from './stock';
   template: `
     <ion-header>
       <ion-toolbar><ion-title i18n="@@products.title">Products</ion-title></ion-toolbar>
-      <!--
-        Search and sort are the server's (#106). Each change restarts the
-        listing at its first page under the new query, and nothing loaded is
-        filtered or reordered here: the listing is a cursor, so the pages on
-        screen are not the catalogue, and a match on page three is invisible
-        to a filter over page one.
-      -->
-      <!--
-        maxlength as an attribute: the standalone IonSearchbar this file
-        imports from '@ionic/angular' declares no maxlength input (the lazy
-        proxies do), and the web component reads it from the attribute.
-        onSearch() cuts to the same ceiling either way.
-
-        No [value] binding: the box owns what is typed. Binding the trimmed
-        search back would strip a trailing space mid-word, after each
-        debounce, and "red lamp" would be searched as "redlamp".
-      -->
+      <!-- Search and sort are the server's, and a change restarts the listing. The
+           pages loaded are not the catalogue, so a filter over them would miss a
+           match on a later page. -->
+      <!-- maxlength is an attribute because the standalone IonSearchbar declares no
+           such input. No [value] binding: the trimmed search written back after
+           each debounce would strip the space in "red lamp" while it is typed. -->
       <ion-toolbar>
         <ion-searchbar placeholder="Search products" i18n-placeholder="@@products.search"
           aria-label="Search products" i18n-aria-label="@@products.search"
@@ -82,31 +71,18 @@ import { stockLabel, stockOf } from './stock';
 
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
-      <!--
-        The rows are the last page set this session loaded, kept in memory and
-        nowhere else (#99): offline they stay on screen, and say so, because a
-        price here is the server's fact as of that load. The shell's banner
-        says the device is offline; this says what that does to this list.
-      -->
+      <!-- The rows stay on screen offline, and a price is the server's fact as of
+           that load. The shell's banner says the device is offline; this says
+           what that does to the list. -->
       @if (stale()) {
         <p class="stale" role="status" data-testid="stale-list" i18n="@@products.stale">
           Showing the list as last loaded, so prices and stock may be out of date.
         </p>
       }
 
-      <!--
-        The way back from a failed load — of ANY page, not just the first.
-        The automatic retry the infinite scroll would make is still refused
-        while an error stands (canLoadMore below), because retrying into a 429
-        automatically is how a rate limit becomes a loop; what the user asks
-        for explicitly is a different thing, and every other failure in this
-        client — Get quote, Place order, Publish, Sign in, Cancel order — is
-        already one tap from being tried again.
-
-        Disabled for the length of a 429's window, spec §6's other half: the
-        gateway has already said how long to wait, and a button that spends
-        that wait being tapped and refused is a countdown nobody is counting.
-      -->
+      <!-- The way back from a failed load of any page, since the infinite scroll
+           does not retry one: into a 429 that is how a limit becomes a loop.
+           Disabled while the gateway has asked for a wait (spec §6). -->
       @if (error()) {
         <ion-button expand="block" fill="outline"
           [disabled]="rateLimit.blocked()" (click)="retryLoad()" i18n="@@action.tryAgain">Try again</ion-button>
@@ -137,13 +113,10 @@ import { stockLabel, stockOf } from './stock';
               </ion-thumbnail>
             }
 
-            <!--
-              A native link around the label rather than a clickable
-              ion-item: the row already holds Add, and a control inside a
-              control is neither valid nor reachable by keyboard in an order a
-              screen reader can explain. A link, because the product page is
-              an address (#105) — it can be opened in a new tab or copied.
-            -->
+            <!-- A link around the label, not a clickable ion-item: the row already
+                 holds Add, and a control inside a control is not valid and has no
+                 order a screen reader can explain. A link can also be opened in a
+                 new tab or copied. -->
             <a class="open" [routerLink]="['/tabs/products', product.productId]">
               <ion-label>
                 <h2>{{ product.name }}</h2>
@@ -187,12 +160,9 @@ export class ProductsPage {
   private readonly availability = inject(CatalogAvailability);
   private readonly network = inject(OnlineStatus);
   /**
-   * The query the listing on screen was restarted under, which every later
-   * page is asked under too. Taken from the controls by a restart and only
-   * there, so a page in flight when the search changes was asked with the
-   * cursor's own query, and the generation drops its reply. A cursor is
-   * minted for one query and the server refuses it under another
-   * (`ProductCursor.Matches`), which this ordering never makes it do.
+   * What every page of the listing is asked under, taken from the controls by a
+   * restart and only there: the server refuses a cursor under any query but the
+   * one it was minted for (`client-architecture.md` §12).
    */
   private query: ProductQuery = {};
 
@@ -201,10 +171,9 @@ export class ProductsPage {
   /** What the sort control holds: the next restart's `sort`. */
   private readonly sortSignal = signal<ProductSort>('newest');
   /**
-   * The search the rows on screen answer, for the empty state's sentence and
-   * the end line. Set when a restart's first page replaces the rows, not when
-   * the restart is asked: until then, and after a failed restart, the rows
-   * are the old query's (#202) and the words must be too.
+   * The search the rows on screen answer, for the empty state and the end line.
+   * Set when a restart's first page lands, not when it is asked for: until then,
+   * and after a failed restart, the rows are the old query's.
    */
   private readonly searchedSignal = signal('');
 
@@ -214,24 +183,16 @@ export class ProductsPage {
   readonly maxSearchLength = MAX_SEARCH_LENGTH;
 
   /**
-   * Spec §6's 429 row — and the one page whose bucket is NOT the one every
-   * other action shares.
-   *
-   * `GET /api/v1/catalog/**` is the single route the gateway gives its
-   * `anonymous` limiter policy, and it does so for everyone: a signed-in
-   * customer's listing takes that route too, keyed on their IP rather than on
-   * them. It is the tightest budget in the system — a fixed window of 100 a
-   * minute with no queue, against 300 a minute for everything else — and the
-   * infinite scroll below is what draws on it. Publish POSTs to this exact
-   * URL and is limited by the other bucket entirely.
+   * Spec §6's 429 row. The gateway limits public catalogue reads by IP, a signed-in
+   * customer's too. Every other action draws on another, larger bucket, Publish's
+   * POST to this same URL included (`client-architecture.md` §10).
    */
   readonly rateLimit = inject(RateLimitWindows).catalogue;
 
   /**
-   * The listing. Ionic caches this page's ComponentRef in its tab stack and
-   * reuses it on re-entry (StackController.getExistingView), so the constructor
-   * runs once per app session and navigating back here reloads nothing. A
-   * publish asks through `CatalogRefresh` instead, which is this list's refresh.
+   * Ionic caches a tab root and reuses it on re-entry, so this page is built once
+   * a session and coming back to it reloads nothing. A publish asks through
+   * `CatalogRefresh` instead (`client-architecture.md` §12).
    */
   private readonly list = new PagedList<ProductSummary>({
     fetch: (cursor) => this.catalog.products(cursor, this.query),
@@ -258,13 +219,12 @@ export class ProductsPage {
   /** Four reasons to stop the scroll, which `PagedList.canLoadMore` names. */
   readonly canLoadMore = this.list.canLoadMore;
 
-  /** The line under the last row, which says whether a search was in force. */
   protected readonly endText = computed(() =>
     this.searchedSignal()
       ? $localize`:@@products.endMatches:That is every match.`
       : $localize`:@@products.endAll:That is everything published so far.`,
   );
-  /** Rows on screen while the device is offline: loaded earlier, possibly out of date (#99). */
+  /** Rows on screen while the device is offline: loaded earlier, possibly out of date. */
   readonly stale = computed(() => !this.network.online() && this.products().length > 0);
 
   constructor() {
@@ -273,10 +233,7 @@ export class ProductsPage {
     this.list.restartOrHold();
   }
 
-  /**
-   * Restarts the listing from the first page, under what the search and sort
-   * controls hold now.
-   */
+  /** From the first page, under what the search and sort controls hold. */
   reload(): void {
     this.list.restart();
   }
