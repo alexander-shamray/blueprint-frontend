@@ -54,6 +54,7 @@ apply from: 'capacitor.build.gradle'
 // Those files outlive the sync, so an assembleRelease or bundleRelease made after
 // `npm run emulator:android` would ship cleartext, mixed content and a bundle
 // aimed at 10.0.2.2; CI's release-sync step reads only CI's own fresh sync.
+// It refuses a plain `npm run build` too, whose example.invalid hosts never resolve.
 def refuseEmulatorSync = tasks.register('refuseEmulatorSync') {
     def pluginsManifest = file('../capacitor-cordova-android-plugins/src/main/AndroidManifest.xml')
     def capacitorConfig = file('src/main/assets/capacitor.config.json')
@@ -70,15 +71,21 @@ def refuseEmulatorSync = tasks.register('refuseEmulatorSync') {
             publicDir.eachFileRecurse(groovy.io.FileType.FILES) { asset ->
                 if (asset.name.endsWith('.map')) {
                     refused << "${asset} is a source map"
-                } else if (asset.name.endsWith('.js') && asset.text.contains('10.0.2.2')) {
-                    refused << "${asset} points at the emulator host 10.0.2.2"
+                } else if (asset.name.endsWith('.js')) {
+                    def script = asset.getText('UTF-8')
+                    if (script.contains('10.0.2.2')) {
+                        refused << "${asset} points at the emulator host 10.0.2.2"
+                    }
+                    if (script.contains('example.invalid')) {
+                        refused << "${asset} points at the placeholder host example.invalid"
+                    }
                 }
             }
         }
         if (refused) {
-            throw new GradleException('A release build refuses the emulator sync:\n  '
+            throw new GradleException('A release build refuses what was last synced:\n  '
                 + refused.join('\n  ')
-                + '\nRun `npm run build && npx cap sync android` before building a release.')
+                + '\nBuild with real hosts and sync again, as tools/release-check/README.md says.')
         }
     }
 }

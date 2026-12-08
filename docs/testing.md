@@ -421,8 +421,12 @@ written again; §15 says why. On a host with the Android SDK, after `npm ci`:
 
 ```bash
 npm run build && npx cap sync android
-cd android && ./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease
+cd android && ./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease -x refuseEmulatorSync
 ```
+
+The `-x` is for this command alone: it resolves the release build's artifacts
+over the placeholder hosts, which `refuseEmulatorSync` refuses, and what it
+assembles is not a release.
 
 Gradle hashes only the `aapt2` jar of the platform it runs on, and CI builds
 on Linux, so a new `aapt2` version takes its `-linux`, `-osx` and `-windows`
@@ -449,7 +453,8 @@ State this in a PR body rather than letting a green suite imply it:
   check that runs on a pull request. A local release build has its own:
   `android/app/build.gradle`'s `refuseEmulatorSync`, which `preReleaseBuild`
   depends on, refuses both relaxations and an emulator bundle left by an
-  earlier sync (#694). CI builds only `assembleDebug`, so nothing runs it.
+  earlier sync (#694), and a bundle with the placeholder hosts (#815). CI
+  builds only `assembleDebug`, so nothing runs it.
   What the unit suite does see is `capacitor.config.ts` refusing a flagged
   sync over any bundle but the emulator one, in `webview-origin.spec.ts`.
 - **The iOS project, on a device.** `ios-config` runs `npx cap sync ios`,

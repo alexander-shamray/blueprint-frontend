@@ -58,7 +58,8 @@ if (emulator) {
   }
   console.warn(
     'Emulator sync: server.cleartext and android.allowMixedContent are on. ' +
-      'Run `npm run build && npx cap sync android` before a release build.',
+      'Before a release build, build with real hosts and sync again, ' +
+      'as tools/release-check/README.md says.',
   );
 }
 
