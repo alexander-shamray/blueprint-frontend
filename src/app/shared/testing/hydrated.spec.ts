@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetNeverReady, hydrated, ionicHosts, within } from './hydrated';
+import { HOST_WAIT_MS, forgetNeverReady, hydrated, ionicHosts, within } from './hydrated';
 
 /** A stand-in for a Stencil host whose readiness the test controls. */
 function host(tag: string, ready: Promise<unknown>): HTMLElement {
@@ -80,6 +80,10 @@ describe('hydrated', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0][0]).toContain('ion-never.componentOnReady() did not settle within 20 ms');
     expect(warn.mock.calls[0][0]).not.toContain('ion-fine');
+  });
+
+  it('gives up by default with at least a second of the test’s own timeout left', ({ task }) => {
+    expect(HOST_WAIT_MS).toBeLessThanOrEqual(task.timeout - 1_000);
   });
 
   it('does not wait on that tag again, so one failed load costs one bound and not one per test', async () => {
