@@ -31,7 +31,29 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
     },
+  },
+  {
+    // The files already past the limit when the rule came in. One is removed
+    // from here when it is split, which `lint-coverage.spec.ts` asks for, and
+    // none is added: a new file that reaches the limit is split instead.
+    files: [
+      'src/app/core/assistant/assistant-client.spec.ts',
+      'src/app/core/assistant/assistant-client.ts',
+      'src/app/core/auth/native-auth.strategy.spec.ts',
+      'src/app/core/auth/native-auth.strategy.ts',
+      'src/app/features/account/account.page.spec.ts',
+      'src/app/features/account/account.page.ts',
+      'src/app/features/checkout/checkout.page.spec.ts',
+      'src/app/features/order-placed/order-placed.page.spec.ts',
+      'src/app/features/orders/order-detail.page.spec.ts',
+      'src/app/features/products/products.page.spec.ts',
+      'src/app/features/publish/own-products.component.spec.ts',
+      'src/app/features/publish/own-products.component.ts',
+      'src/app/features/publish/publish.page.spec.ts',
+    ],
+    rules: { 'max-lines': 'off' },
   },
   {
     files: ['**/*.html'],

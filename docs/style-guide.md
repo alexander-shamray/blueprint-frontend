@@ -18,7 +18,7 @@ Three files and a command, and they do not overlap. The question is never
 | | |
 |---|---|
 | `.prettierrc` | Layout Prettier owns outright: `printWidth: 100`, `singleQuote: true`, semicolons, trailing commas, and every wrapping decision in `.ts` and `.html` |
-| `eslint.config.js` | Rules about the *program* rather than its layout: the import boundaries, the `app` selector prefixes, the Angular template accessibility set, and that every template string is marked for translation |
+| `eslint.config.js` | Rules about the *program* rather than its layout: the import boundaries, the `app` selector prefixes, the Angular template accessibility set, that every template string is marked for translation, and how long a file may grow |
 | `.editorconfig` | What an editor applies before either runs: UTF-8, two-space indent, final newline, trimmed trailing whitespace, and `quote_type = single` for `.ts` |
 | this file | Everything none of the three can express — and it is most of what follows |
 

@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -107,6 +108,40 @@ describe('the lint target', () => {
     // `undefined` is ESLint's "no configuration matched": the file is ignored, not clean.
     const unconfigured = read.filter((_, index) => configs[index] === undefined);
     expect(unconfigured, 'files ESLint ignores for want of a configuration').toEqual([]);
+  }, 60_000);
+
+  it('bounds the length of every file it reads, but for those still over the limit', async () => {
+    const eslint = new ESLint({ cwd: root });
+    const patterns = lintPatterns();
+    const read = files.filter((file) => matchesAny(patterns, file));
+    const rules = await Promise.all(
+      read.map(async (file) => {
+        const rule = (await eslint.calculateConfigForFile(file))?.rules?.['max-lines'];
+        return Array.isArray(rule) ? rule : [0];
+      }),
+    );
+    const isOff = ([severity]: readonly unknown[]): boolean => severity === 0;
+    const bound = rules.find((rule) => !isOff(rule));
+    expect(bound).toEqual([2, { max: 400, skipBlankLines: true, skipComments: true }]);
+
+    // An exempted file that has been split no longer breaks the rule, and its
+    // exemption would let it grow back, so each has to break it still.
+    const exempt = read.filter((_, index) => isOff(rules[index]));
+    const strict = new ESLint({
+      cwd: root,
+      overrideConfigFile: true,
+      overrideConfig: {
+        files: ['**/*.ts'],
+        languageOptions: { parser: tseslint.parser },
+        linterOptions: { reportUnusedDisableDirectives: 'off' },
+        rules: { 'max-lines': ['error', bound?.[1]] },
+      },
+    });
+    const results = exempt.length > 0 ? await strict.lintFiles(exempt) : [];
+    const within = results
+      .filter(({ messages }) => !messages.some(({ ruleId }) => ruleId === 'max-lines'))
+      .map(({ filePath }) => relative(root, filePath));
+    expect(within, 'files exempt from max-lines that no longer need to be').toEqual([]);
   }, 60_000);
 
   it('type-checks everything under e2e/, and the lint script runs that check', () => {
