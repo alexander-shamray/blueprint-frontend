@@ -42,12 +42,8 @@ describe('CheckoutPage', () => {
       imports: [CheckoutPage],
       providers: [
         provideRouter([]),
-        // The real interceptor. The 429 window is no longer driven by this
-        // page's error signal — `rateLimitInterceptor` opens it from the
-        // response — so a spec without it would be testing a page whose
-        // rate-limit binding nothing can ever set. `authInterceptor` is not
-        // here because nothing in that window depends on it any more: the
-        // bucket is picked from the route, not from the bearer.
+        // The real interceptors, because it is they and not the page that open the
+        // 429 window and give up on a request nobody answers.
         provideHttpClient(withInterceptors([rateLimitInterceptor, requestTimeoutInterceptor])),
         provideHttpClientTesting(),
         CartStore,
@@ -63,12 +59,8 @@ describe('CheckoutPage', () => {
       productId: 'p1', name: 'Widget', thumbnailUrl: null,
       amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
     });
-    // Quote currency deliberately differs from the cart line's listed
-    // currency (EUR) — a quote repricing a basket into another currency is
-    // the ordinary case, and the whole point of carrying currency from the
-    // quote rather than the cart (or a picker) can only be proven by a test
-    // where the two disagree. A same-currency fixture would pass just as
-    // well with a hard-coded 'EUR' or a `?? 'EUR'` fallback.
+    // Quoted in GBP where the cart line is listed in EUR: with one currency for
+    // both, a page that read the cart's, or had `'EUR'` written in, would pass.
     TestBed.inject(CheckoutHandoff).set({
       currency: 'GBP',
       lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10 }],
@@ -87,11 +79,9 @@ describe('CheckoutPage', () => {
   });
 
   afterEach(() => {
-    // The page asks for a saved address whenever somebody is signed in, which
-    // most tests here are not about. Left open they would fail `verify()`, so
-    // they are answered as a buyer with none saved is: the tests about prefill
-    // answer their own read first.
-    // Reads only: an unexpected PUT is a failure `verify()` should report.
+    // The page asks for a saved address whenever somebody is signed in, and a read
+    // left open would fail `verify()`, so it is answered as for a buyer with none
+    // saved. Reads only: an unexpected PUT is a failure `verify()` should report.
     for (const read of controller.match((r) => r.url === SAVED && r.method === 'GET')) {
       read.flush(null, { status: 404, statusText: 'Not Found' });
     }
@@ -126,10 +116,8 @@ describe('CheckoutPage', () => {
 
     expect(second.request.body.commandId).toBe(firstId);
     second.flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
-    // Not left dangling: that flush runs the whole success handler and
-    // schedules change detection plus CartStore's persistence effect. A test
-    // that ends on an unawaited flush leaves that work to whichever test
-    // runs next.
+    // The success schedules change detection and `CartStore`'s persistence
+    // effect, which would otherwise be left to whichever test runs next.
     await fixture.whenStable();
   });
 
@@ -183,19 +171,15 @@ describe('CheckoutPage', () => {
     );
     await fixture.whenStable();
 
-    // No order id came back, so the placed page is reached with the sentinel
-    // and says the id was already committed.
+    // No order id came back, so the placed page is given the sentinel.
     expect(navigate).toHaveBeenCalledWith(['/tabs/cart/placed', 'already-committed']);
-    // The other half of "treated as success": the basket is spent exactly as
-    // it would be on a real 200, and the id can never be resubmitted.
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
     expect(fixture.componentInstance.identity.isSpent()).toBe(true);
   });
 
   it('on command.id_reused stays put with the edited address, and spends the basket and the id', async () => {
-    // The route the platform answers this on: a failure after which the id is
-    // held, an edit, and a resubmission — when the first attempt had in fact
-    // committed.
+    // How the platform comes to answer this: the first attempt committed though
+    // its reply was a failure, and the edited form goes out under the held id.
     fixture.componentInstance.placeOrder();
     const first = controller.expectOne('http://localhost:5000/api/v1/orders');
     const firstId = first.request.body.commandId;
@@ -213,8 +197,8 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // Not the placed page: that page would say the order just sent — the
-    // edited one — was placed, and the order placed is the earlier one.
+    // The placed page would say that the edited order was placed, and the one
+    // placed is the earlier.
     expect(navigate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.error()?.kind).toBe('idReused');
     expect(fixture.componentInstance.form.controls.postalCode.value).toBe('12345');
@@ -251,9 +235,8 @@ describe('CheckoutPage', () => {
 
     expect(navigate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.error()?.kind).toBe('inProgress');
-    // The pair that makes reading `code` rather than status meaningful:
-    // unlike already_committed, this 409 leaves the basket and the id alone
-    // — the first attempt is still running, nothing has been decided yet.
+    // Nothing is decided yet, so the basket and the id stay. A page that went by
+    // the 409 alone would spend both, as on `command.already_committed`.
     expect(TestBed.inject(CartStore).isEmpty()).toBe(false);
     expect(fixture.componentInstance.identity.current()).toBe(firstId);
   });
@@ -266,10 +249,8 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
-    // The checkout half of the guard's contract: quoteGuard reads this
-    // signal to decide whether the route is reachable at all, so it must be
-    // null here or a user could navigate back into checkout with an emptied
-    // cart and be waved straight through.
+    // `quoteGuard` opens checkout on this, so a quote left here would let the
+    // buyer back in with an empty cart.
     expect(TestBed.inject(CheckoutHandoff).quote()).toBeNull();
     expect(navigate).toHaveBeenCalledWith([
       '/tabs/cart/placed', '44444444-4444-4444-4444-444444444444',
@@ -283,26 +264,16 @@ describe('CheckoutPage', () => {
       .flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
 
-    // The handoff is now null (asserted above, in the previous test). A
-    // click landing in the window before router.navigate() resolves — the
-    // form is still valid, and onSuccess() already cleared identity.isSpent()
-    // — must not reach currency()'s assertion with a null quote underneath.
+    // A press that lands before the navigation does. The form is still valid and
+    // the new id is unspent, so only the missing quote can refuse it.
     expect(() => fixture.componentInstance.placeOrder()).not.toThrow();
     controller.expectNone('http://localhost:5000/api/v1/orders');
   });
 
   it('replays only after sign-in has actually completed, not merely been started', async () => {
-    // The guard for issue #3. The stub above resolves immediately with no
-    // token change, which models neither real strategy: WebAuthStrategy
-    // navigates away and never comes back, and NativeAuthStrategy used to
-    // resolve the moment the system browser opened — so this page replayed
-    // the order while still holding the token the edge had just refused.
-    //
-    // Here signIn stays pending until the test settles it by hand, and the
-    // assertion is on the ORDER of those two events: the replay must not be
-    // in flight before the sign-in it is waiting on has finished. A mock
-    // whose body runs at once would start and finish the sign-in in the same
-    // instant, so a page that only started it would pass too (#659).
+    // Pending until the test settles it. A mock that resolves at once starts and
+    // finishes the sign-in in the same instant, so a page that replayed as soon
+    // as it had started one, with the token just refused, would pass too.
     let finishSignIn: () => void = () => undefined;
     signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
 
@@ -327,10 +298,8 @@ describe('CheckoutPage', () => {
   });
 
   it('does not replay when sign-in fails or is dismissed', async () => {
-    // NativeAuthStrategy rejects when the user backs out of the system
-    // browser or the code cannot be exchanged (#3). Replaying then would put
-    // the order on the wire with the same refused token; the banner is the
-    // honest outcome.
+    // `NativeAuthStrategy` rejects when the buyer backs out of the system browser
+    // or the code cannot be exchanged. A replay would carry the refused token.
     signIn.mockRejectedValue(new Error('Sign-in was dismissed before it completed.'));
 
     fixture.componentInstance.placeOrder();
@@ -347,18 +316,11 @@ describe('CheckoutPage', () => {
     const first = controller.expectOne('http://localhost:5000/api/v1/orders');
     const firstId = first.request.body.commandId;
 
-    // An access token that expired mid-checkout: five minutes is the whole
-    // lifetime (spec §2.1), so this is the ordinary case rather than the
-    // exotic one.
     first.flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
     expect(signIn).toHaveBeenCalledOnce();
 
-    // "…and replays after" (spec §6). The replay carries the SAME commandId,
-    // which is the only thing that makes an automatic resubmission of an order
-    // defensible: IdempotencyBehavior keys on it, so the platform sees a
-    // replay rather than a second order.
     const replay = controller.expectOne('http://localhost:5000/api/v1/orders');
     expect(replay.request.body.commandId).toBe(firstId);
 
@@ -367,10 +329,9 @@ describe('CheckoutPage', () => {
   });
 
   it('does not replay when somebody else completes the sign-in', async () => {
-    // A native sign-in finished by another account — a shared device, or a
-    // system browser whose Keycloak session is somebody else's. Under that
-    // subject the same commandId is a new command, so a replay would place
-    // this basket as an order on their account that they never pressed for.
+    // A native sign-in finished by another account, as on a shared device. Under
+    // that subject the same command id is a new command, so a replay would be an
+    // order on their account that they never pressed for.
     signIn.mockImplementation(async () => {
       user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
     });
@@ -383,7 +344,7 @@ describe('CheckoutPage', () => {
 
     expect(signIn).toHaveBeenCalledOnce();
     controller.expectNone('http://localhost:5000/api/v1/orders');
-    // And the refused buyer's banner and address are not left for them either.
+    // The refused buyer's banner and address are not left for them either.
     fixture.detectChanges();
     expect(fixture.componentInstance.error()).toBeNull();
     expect(fixture.componentInstance.form.controls.line1.value).toBe('');
@@ -480,7 +441,6 @@ describe('CheckoutPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // Nothing of the address, the order summary or the last error is in the DOM.
     expect(host.querySelector('form')).toBeNull();
     expect(host.querySelector('ion-input')).toBeNull();
     expect(host.querySelector('[data-testid="order-summary"]')).toBeNull();
@@ -530,8 +490,6 @@ describe('CheckoutPage', () => {
     first.flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
 
-    // Nobody is taken to the order, the basket is not spent, and the busy
-    // state still ends.
     expect(navigate).not.toHaveBeenCalled();
     expect(TestBed.inject(CartStore).isEmpty()).toBe(false);
     expect(page.submitting()).toBe(false);
@@ -679,10 +637,8 @@ describe('CheckoutPage', () => {
       .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
-    // The replay is refused too — an account that lost the permission, a realm
-    // mid-restart. Sign-in is offered again, because a 401 always means the
-    // caller must authenticate, but the automatic replay is spent: one more
-    // request and no third one.
+    // The replay is refused too. Sign-in is offered again, because a 401 always
+    // means the caller must authenticate, but the one replay is spent.
     controller
       .expectOne('http://localhost:5000/api/v1/orders')
       .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
@@ -1222,9 +1178,8 @@ describe('CheckoutPage', () => {
       .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
-    // The second sign-in completed for the same buyer and sent nothing: they
-    // are signed in, and "Sign in to continue." must not stay on screen; the
-    // order was not sent, and the banner says so.
+    // The second sign-in completed and sent nothing, so "Sign in to continue."
+    // must give way to a banner that says so.
     expect(signIn).toHaveBeenCalledTimes(2);
     controller.expectNone('http://localhost:5000/api/v1/orders');
     expect(fixture.componentInstance.error()).toMatchObject({

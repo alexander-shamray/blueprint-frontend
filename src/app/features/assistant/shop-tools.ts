@@ -10,7 +10,10 @@ export interface ShopNavigation {
 export const OPENABLE_PAGES = ['products', 'orders', 'account', 'publish'] as const;
 export type OpenablePage = (typeof OPENABLE_PAGES)[number];
 
-/** A product's or an order's id: both are UUIDs, as the BFF's tool schemas say. */
+/**
+ * A product's or an order's id. Anything but a UUID is refused, so a steered
+ * model cannot build a path out of `..` (client-architecture.md §19).
+ */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function idSchema(name: string): Record<string, unknown> {
@@ -23,15 +26,9 @@ function idSchema(name: string): Record<string, unknown> {
 }
 
 /**
- * The shop's UI tools (AI assistant design §6.4, issue #326): each opens one
- * of the shop's own routes, and none changes anything but the view (§6.3) —
- * the cart is opened, never filled. Their titles, descriptions and results are
- * read by the model, not the customer, so they stay English (§5.4); the panel
- * words a call for the customer from its name (`assistant-words.ts`).
- *
- * An input the tool cannot use, a page this customer may not open, and a
- * navigation the router refused are error results the model reads, never an
- * exception.
+ * The shop's UI tools, none of which changes anything but the view. Their words
+ * and results, an unusable input's or a refused navigation's included, are for
+ * the model to read, so they stay English (client-architecture.md §19).
  */
 export function shopTools(nav: ShopNavigation): ClientTool[] {
   const open = async (commands: string[]): Promise<ToolOutcome> => {

@@ -36,8 +36,7 @@ describe('ProductPage', () => {
     TestBed.configureTestingModule({
       imports: [ProductPage],
       providers: [
-        // The real interceptor, for the reason `ProductsPage`'s spec gives:
-        // the 429 window is opened from the response, not by the page.
+        // The real interceptor, because it and not the page opens the 429 window.
         provideHttpClient(withInterceptors([rateLimitInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -186,7 +185,7 @@ describe('ProductPage', () => {
     expect(fixture.componentInstance.product()?.quantityAvailable).toBe(4);
   });
 
-  // The stale reply lands AFTER the fresh one, the order in which a missing
+  // The stale reply lands after the fresh one, the order in which a missing
   // guard would show product A under B's address.
   it('reads a new product when the address changes, and drops the old reply', async () => {
     await mount(GUID_A);

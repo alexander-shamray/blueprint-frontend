@@ -44,9 +44,8 @@ function mount(
   const save = vi.fn((address: Address): Observable<Address> => of(address));
   const chosen = signal<Appearance>('system');
   const choose = vi.fn(async (appearance: Appearance) => chosen.set(appearance));
-  // A BehaviorSubject rather than of(): one test pushes a SECOND value
-  // through it, which is the only way to exercise a reused component
-  // receiving a different `denied` without a fresh construction.
+  // A BehaviorSubject and not `of()`, so a test can push a second value to a
+  // component already built.
   const queryParams = new BehaviorSubject(convertToParamMap(denied ? { denied } : {}));
 
   TestBed.configureTestingModule({
@@ -103,11 +102,9 @@ function findButton(fixture: ComponentFixture<AccountPage>, label: string): HTML
 }
 
 /**
- * The `code` inside the "Route refused" item, specifically — not the first
- * `code` in document order. `app-error-banner` precedes it in the template
- * and also renders `code` (for `permission` and `correlationId`), so an
- * unscoped `querySelector('code')` would silently target the wrong element
- * the moment `error()` is non-null in the same render.
+ * Scoped to the "Route refused" item. `app-error-banner` precedes it and can
+ * render `code` too, for a permission or a correlation id, so a bare
+ * `querySelector('code')` could find the banner's.
  */
 function deniedCode(fixture: ComponentFixture<AccountPage>): string | null | undefined {
   const item = [...fixture.nativeElement.querySelectorAll('ion-item')].find(
@@ -120,11 +117,7 @@ describe('AccountPage', () => {
   it('offers a Sign in button, which calls AuthService.signIn() when clicked', () => {
     const { fixture, signIn } = mount(null, true);
 
-    // The rendered button, not a direct componentInstance.signIn() call —
-    // a direct call proves the method works but not that the page OFFERS
-    // it, and both the button and the @if/@else branch it lives in are
-    // deletable with a green suite otherwise (this branch's recurring
-    // defect class: df9bd25 fixed the same shape for the chips).
+    // Clicked and not called: a direct `signIn()` would pass with the button gone.
     findButton(fixture, 'Sign in').click();
 
     expect(fixture.componentInstance.username()).toBeNull();
@@ -163,13 +156,10 @@ describe('AccountPage', () => {
   it('offers a Sign out button, which calls AuthService.signOut() when clicked', () => {
     const { fixture, signOut, endSession } = mount(demo, true);
 
-    // Zero coverage before this test: signOut(), the button and its click
-    // binding could all three be deleted and the suite would stay green.
-    // Spec §5.6 asks for sign in AND out.
     findButton(fixture, 'Sign out').click();
 
     expect(signOut).toHaveBeenCalledOnce();
-    // The leaving customer's basket goes before the web strategy leaves the page (#691).
+    // The leaving customer's basket goes before the web strategy leaves the page.
     expect(endSession).toHaveBeenCalledOnce();
     expect(endSession.mock.invocationCallOrder[0]).toBeLessThan(
       signOut.mock.invocationCallOrder[0],
@@ -177,9 +167,6 @@ describe('AccountPage', () => {
   });
 
   it('surfaces a sign-out failure rather than leaving the user unsure whether they signed out', async () => {
-    // signOut() is .catch()'d for the same reason signIn() is, and this one
-    // matters more than symmetry: a swallowed rejection leaves the user
-    // believing they signed out when they did not.
     const { fixture, signOut, resume } = mount(demo, true);
     signOut.mockRejectedValueOnce('signOut rejected');
 
@@ -219,16 +206,14 @@ describe('AccountPage', () => {
   it('clears the banner when sign-out is attempted, exactly as sign-in does', async () => {
     const { fixture, signOut } = mount(demo, true);
 
-    // A failed sign-out leaves a banner...
     signOut.mockRejectedValueOnce('signOut rejected');
     findButton(fixture, 'Sign out').click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.error()).not.toBeNull();
 
-    // ...and the next attempt, which succeeds, must not leave the failed
-    // one's banner sitting beside a signed-out shell. signIn() has cleared
-    // first thing since it was written; this is the other half of that pair.
+    // The fake leaves the session as it is, so the subject effect does not run
+    // and only `signOut()` itself can clear the banner.
     findButton(fixture, 'Sign out').click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -244,8 +229,8 @@ describe('AccountPage', () => {
       'catalog:write', 'orders:write', 'orders:cancel',
     ]);
 
-    // Spec §5.6 asks for the permissions held AS CHIPS. Asserting the
-    // computed alone would pass with the whole template deleted.
+    // Spec §5.6 asks for chips, and the computed alone would pass with the
+    // template gone.
     const chips = Array.from(
       fixture.nativeElement.querySelectorAll('ion-chip') as NodeListOf<HTMLElement>,
     ).map((chip) => chip.textContent?.trim());
@@ -268,18 +253,11 @@ describe('AccountPage', () => {
     const sentence = 'Session ends on reload, no refresh token.';
 
     expect(fixture.componentInstance.tokenPosture()).toBe(sentence);
-    // The computed alone is deletable with the template line gone; this is
-    // the posture a browser sees, and the sibling test below covers the
-    // posture a device sees.
+    // The computed alone would pass with the template's line gone.
     expect(fixture.nativeElement.textContent).toContain(sentence);
   });
 
   it('shows the native token posture sentence for a strategy whose session survives a reload', () => {
-    // Reachable for real since plan Task 19: NativeAuthStrategy reports
-    // sessionEndsOnReload === false, which is the `false` branch below. What
-    // this test still does NOT prove is that secure-storage rotation works —
-    // that belongs to native-auth.strategy.spec.ts, which tests it directly.
-    // This one proves only that the page renders the other sentence.
     const { fixture } = mount(demo, false);
     const sentence = 'Refresh token in secure storage, rotated.';
 
@@ -288,14 +266,8 @@ describe('AccountPage', () => {
   });
 
   it('shows an error when sign-in cannot reach the identity provider', async () => {
-    // signIn() rejects when discovery is unreachable — WebAuthStrategy retries
-    // it, because initCodeFlow() with no loginUrl does nothing at all. A bare
-    // `void` here would leave a button that looks broken and says nothing.
-    // A bare string, because that is what angular-oauth2-oidc's
-    // loadDiscoveryDocument() actually rejects with. Rejecting with an
-    // HttpErrorResponse here would make this test agree with an annotation
-    // the runtime does not honour, and pass even if mapError still
-    // required one.
+    // A bare string, as angular-oauth2-oidc's `loadDiscoveryDocument()` can reject
+    // with: an `HttpErrorResponse` here would pass even if `mapError` required one.
     const { fixture, signIn } = mount(null, true);
     signIn.mockRejectedValueOnce('Error loading discovery document');
 
@@ -304,9 +276,8 @@ describe('AccountPage', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.error()).not.toBeNull();
-    // `<app-error-banner>` is deletable if only `error()` is checked — the
-    // banner must actually render. mapError() on a bare string returns kind
-    // 'retry', which ErrorBannerComponent's GENERIC map resolves to this text.
+    // `error()` alone would pass with the banner gone from the template. This is
+    // the banner's text for `retry`, the kind `mapError` gives a bare string.
     expect(fixture.nativeElement.textContent).toContain('Something went wrong.');
   });
 
@@ -330,11 +301,8 @@ describe('AccountPage', () => {
   });
 
   it('follows a later refusal on the same cached instance', async () => {
-    // The bug this guards: Account is a tab, Ionic caches its page, and
-    // IonicRouteStrategy compares route params rather than query params —
-    // so a redirect from permissionGuard reaches an ALREADY CONSTRUCTED
-    // component. A snapshot read would still be showing the first value,
-    // which for most users is no value at all.
+    // Pushed to a page already built, as Ionic's cached tab is. A snapshot read
+    // would still show the first value (client-architecture.md §12).
     const { fixture, queryParams } = mount(demo, true, 'catalog:write');
 
     queryParams.next(convertToParamMap({ denied: 'orders:cancel' }));

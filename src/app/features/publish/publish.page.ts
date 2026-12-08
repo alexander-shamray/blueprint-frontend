@@ -35,66 +35,9 @@ interface ChosenImage {
 }
 
 /**
- * Spec §5.5, with the same command-id lifecycle as checkout — the backend
- * treats both commands identically, so the client must too.
- *
- * On success it asks CatalogRefresh for a catalogue reload rather than
- * navigating to the products tab and hoping the visit refreshes it — Ionic
- * caches that page, so a visit is not a construction and a construction is
- * the only thing that loads.
- *
- * Unlike checkout, this page never navigates away on success, and it reads
- * no external signal analogous to CheckoutHandoff.quote() in its template or
- * in publish(). Checkout's null-quote guard exists because router.navigate()
- * is async: between handoff.clear() and the navigation resolving, the still-
- * mounted page could see isSpent() cleared and the form still valid while
- * currency() asserted a quote that was already gone. Here the entire success
- * handler — onSuccess() (which clears isSpent()) and form.reset() (which
- * makes the form invalid again, since name/amount/currency are all
- * required) — runs synchronously in one callback with no navigation and no
- * `await` in between, and zoneless CD only re-renders after that callback
- * returns. So there is no tick in which a user could click while the button
- * is enabled but the state behind it is gone: by the time anything repaints,
- * the button is already disabled again (form.invalid is true). No guard is
- * added here for that reason — publish.page.spec.ts's "resets the form to
- * invalid so a second click cannot resubmit the same product" assertion is
- * the coverage that would fail if this reasoning were wrong.
- *
- * command.already_committed is handled unlike checkout handles it, and for a
- * reason specific to this page: checkout escapes a spent identity by
- * navigating away — the placed page is a different component, and a later
- * visit to checkout gets a freshly constructed CommandIdentity. This page
- * never navigates and Ionic caches its ComponentRef for the app session, so
- * a spent identity here is not escaped by anything — it is permanent, and
- * the Publish tab would be dead for the rest of the session. The publish DID
- * commit, though: the platform is saying the product exists and it no
- * longer holds the result to hand back an id for. So this branch does what
- * a success does, minus the id.
- *
- * command.id_reused gets the same escape and one difference. The earlier
- * publish under this id went through — ADR-057 stores only a success's
- * result — and this one, which the user has since edited, was refused
- * without running. So a new entry starts and the catalogue refreshes, as on
- * already_committed, but the form KEEPS the edited values: they are what was
- * not applied, and the note under the form says so and points at Products,
- * where the product that does exist can be read. Checkout points at History
- * and still makes the opposite choice: an edited order is a second order,
- * where an edited product is only the next entry.
- *
- * The gateway routes this POST through `catalog-write`, which matches POST
- * and requires authentication, rather than through `catalog-public`, which
- * matches GET alone and is anonymous. Both routes exist
- * (Gateway.Api/appsettings.json); the split is what lets the catalogue be
- * readable by anyone while publishing is not.
- *
- * The image is uploaded when it is chosen, not when Publish is pressed
- * (#108): the BFF issues a pre-signed PUT for one key, the bytes go straight
- * to the store, and the command carries the key. Uploading first is what
- * keeps a failure from publishing a bare product. While an image is chosen
- * and its upload has not landed, Publish stays disabled, and the image's own
- * Try again or Remove is the way on; a seller who wants no image removes it
- * and says so by doing it. An upload that landed holds for a day in the
- * store, so a publish that then fails is retried with the same key.
+ * Spec §5.5. Ionic never destroys this tab root and it never navigates away, so a
+ * spent command id would leave Publish disabled for the session. Both 409s that
+ * spend one start a new entry here (`client-architecture.md` §5, §12).
  */
 @Component({
   selector: 'app-publish',
@@ -109,11 +52,9 @@ interface ChosenImage {
 
     <ion-content>
       @if (signedOut()) {
-        <!--
-          Nobody is signed in, so the draft is not rendered: this tab root
-          survives a native sign-out (#159). The form and its command id are
-          held, for the owner's return.
-        -->
+        <!-- This tab root survives a native sign-out, so the draft is not
+             rendered for whoever comes next. The form and its command id are
+             held, for the owner's return. -->
         <ion-item data-testid="signed-out">
           <ion-note i18n="@@publish.signedOut">Sign in to publish a product.</ion-note>
         </ion-item>
@@ -154,12 +95,9 @@ interface ChosenImage {
             }
           </ion-item>
 
-          <!--
-            The BFF's 400 for the upload request, keyed ContentType or
-            SizeBytes, sits under the image as a checkout field's sits under
-            its control (#82): the limits are the server's, and this is where
-            it says them.
-          -->
+          <!-- The BFF's 400 for the upload request, keyed ContentType or
+               SizeBytes. The limits are the server's, and this is where it
+               says them. -->
           @for (message of imageFieldErrors(); track $index) {
             <ion-note class="field-error" color="danger" data-field="image">{{ message }}</ion-note>
           }
@@ -174,12 +112,9 @@ interface ChosenImage {
             </ion-note>
           }
 
-          <!--
-            rateLimit.blocked() joins the other refusals: the gateway has
-            said how long to wait and the banner above is counting it down
-            (spec §6). imageBusy() is an image chosen and not yet in the
-            store, which publishing now would leave off the product.
-          -->
+          <!-- rateLimit.blocked(): the banner above is counting down the wait
+               the gateway asked for (spec §6). imageBusy(): the image chosen is
+               not yet in the store, and publishing now would leave it off. -->
           <ion-button expand="block" type="submit"
             [disabled]="form.invalid || identity.isSpent() || rateLimit.blocked() || imageBusy()"
             i18n="@@publish.submit">
@@ -226,7 +161,7 @@ export class PublishPage {
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly auth = inject(AuthService);
 
-  /** See `CheckoutPage.signedOut`: the draft is hidden, not dropped, while nobody is signed in. */
+  /** The draft is hidden and not dropped while nobody is signed in, for its owner's return. */
   protected readonly signedOut = computed(() => this.auth.user()() === null);
 
   readonly identity = new CommandIdentity();
@@ -240,22 +175,15 @@ export class PublishPage {
     currency: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
 
-  // Private-writable, public `asReadonly()` — the convention `CartStore.lines`,
-  // `CommandIdentity.current`, `CatalogRefresh.current` and `CheckoutHandoff.quote`
-  // all state: `readonly` on the field stops reassignment, not `.set()` from
-  // outside. `publishedId` is the stronger case of the two — it is this page's
-  // claim that the platform accepted a publish, and a writer anywhere else
-  // could put "Published as ..." on screen for a product that does not exist.
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly publishedIdState = signal<string | null>(null);
 
   readonly error = this.errorState.asReadonly();
   readonly publishedId = this.publishedIdState.asReadonly();
 
-  // The image is not a form control: no input renders it, and the form's
-  // value is what `setValue` and `reset` are written against. So its key is a
-  // signal beside the form, and each change to it is an edit to the command,
-  // which `setImageKey` reports to the identity as a control's change would.
+  // The image is not a form control, because no input renders it. Its key is
+  // still part of the command, so `setImageKey` reports each change of it to the
+  // identity as an edit, as `valueChanges` does for the form.
   private readonly imageState = signal<ChosenImage | null>(null);
   private readonly imageKeyState = signal<string | null>(null);
   private readonly imageErrorState = signal<DisplayError | null>(null);
@@ -268,13 +196,17 @@ export class PublishPage {
 
   /** The chosen image and where its upload is, or null for a product with none. */
   readonly image = this.imageState.asReadonly();
-  /** The upload's key once its bytes are in the store; what the command carries. */
+  /**
+   * The upload's key once its bytes are in the store, which the command carries.
+   * The store keeps an upload for a day (backend ADR-106), so a publish that fails
+   * is retried with the same key.
+   */
   readonly imageKey = this.imageKeyState.asReadonly();
   /** The BFF's refusal of the upload request, other than a 400's field messages. */
   readonly imageError = this.imageErrorState.asReadonly();
   /** A 400's messages for the image, under the control as a field's are. */
   readonly imageFieldErrors = this.imageFieldErrorsState.asReadonly();
-  /** Why the device gave no image, said under it; null once a choice goes through. */
+  /** The device's refusal of the last pick, shown under the image; null after a dismissal. */
   readonly imagePickRefusal = this.imagePickRefusalState.asReadonly();
   /** An image is chosen and is not in the store, so Publish would leave it off. */
   readonly imageBusy = computed(() => {
@@ -283,11 +215,9 @@ export class PublishPage {
   });
 
   /**
-   * Spec §6's 429 row — the gateway's authenticated bucket, shared with Get
-   * quote, Place order and Cancel order. This is the page the issue's worked
-   * example ends on: a 429 from Get quote used to leave Publish enabled
-   * against a bucket the client already knew was empty, and the second
-   * refusal was the customer's first hint.
+   * Spec §6's 429 row. Get quote, Place order and Cancel order draw on the same
+   * bucket, so a 429 to any of them disables Publish too, which the gateway would
+   * refuse as well (`client-architecture.md` §10).
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
@@ -301,12 +231,11 @@ export class PublishPage {
   constructor() {
     this.form.valueChanges.subscribe(() => this.identity.onEdit());
 
-    // The owner rule `CheckoutPage`'s subject effect argues, for the same
-    // reason: this tab root is cached for the app session and survives a
-    // native sign-out, so the next buyer would otherwise find the last one's
-    // draft under a live Publish, with their note and banner beside it. Only
-    // a different buyer signing in starts the form again; a sign-out alone,
-    // or the owner signing back in, keeps the draft and its held id.
+    // This tab root survives a native sign-out, so without this the next seller
+    // would find the last one's draft under a live Publish, with their note and
+    // banner beside it. Only a different seller signing in starts the form again:
+    // the owner coming back needs the draft's held id, because the publish sent
+    // under it may have committed (spec §5.3, §5.5).
     const user = this.auth.user();
     let owner = untracked(() => user()?.subject ?? null);
     effect(() => {
@@ -321,22 +250,20 @@ export class PublishPage {
         this.errorState.set(null);
         this.publishedIdState.set(null);
         this.replay.rearm();
-        // The upload was the last seller's, under their prefix: the key is
-        // one the next seller's publish would be refused for.
+        // The key is under the last seller's prefix, so the next seller's
+        // publish would be refused for carrying it.
         this.clearImage();
         this.identity.onSuccess();
       });
     });
   }
 
-  /** The image button's label: choosing the first image, or replacing the one chosen. */
   protected chooseLabel(): string {
     return this.imageState()
       ? $localize`:@@publish.chooseAnother:Choose another`
       : $localize`:@@publish.chooseImage:Choose image`;
   }
 
-  /** What the image line says beside the file's name. */
   statusText(status: ImageStatus): string {
     switch (status) {
       case 'uploading':
@@ -350,7 +277,10 @@ export class PublishPage {
     }
   }
 
-  /** Asks the image source for a file, and uploads it the moment it has one. */
+  /**
+   * The file is uploaded when it is chosen and not when Publish is pressed, so a
+   * failed upload never publishes a product without its image (spec §5.5).
+   */
   async chooseImage(): Promise<void> {
     let file: File | null;
     try {
@@ -374,15 +304,13 @@ export class PublishPage {
     if (this.imageFile !== null && this.imageState()?.status === 'failed') this.upload(this.imageFile);
   }
 
-  /** Publishes without an image, which the seller has now said by doing it. */
   removeImage(): void {
     this.clearImage();
   }
 
   private clearImage(): void {
     this.uploads++;
-    // A new entry, so its upload has its own one replay after a sign-in, as
-    // the subject effect gives a new owner's publish one.
+    // What is chosen next is a new entry, with its own one replay after a sign-in.
     this.uploadReplay.rearm();
     this.imageFile = null;
     this.imageState.set(null);
@@ -399,16 +327,9 @@ export class PublishPage {
   }
 
   /**
-   * The two hops: the BFF's issue, then the PUT to the URL it signed. The
-   * type and the size are the file's own, and the BFF decides whether they
-   * pass.
-   *
-   * Held to the page's owner rather than to whoever is signed in when the
-   * reply lands. A different seller signing in clears the image, which bumps
-   * `uploads`, so their arrival drops the reply; a sign-out alone keeps the
-   * draft for the owner's return (#159), and a reply landing in between
-   * belongs to that draft. Dropping it there would leave the image at
-   * `uploading`, Publish held, and no Try again on screen.
+   * A reply that lands while nobody is signed in is still read, because the draft
+   * waits for its owner: dropped, it would leave the image at `uploading`, with
+   * Publish held and no Try again. A different seller's sign-in bumps `uploads`.
    */
   private upload(file: File): void {
     const upload = ++this.uploads;
@@ -489,22 +410,16 @@ export class PublishPage {
     });
   }
 
-  /** Whether the command was sent; the sign-in replay spends its bound only on true (#542). */
+  /** Returns whether a request went out, since only a send spends the one replay. */
   publish(): boolean {
-    // (ngSubmit) is not the only way in — this method is public and directly
-    // callable — so the guard the template's [disabled] binding expresses
-    // must also live here, the same precedent checkout's placeOrder() sets
-    // for its own non-null assertion below. Without this, value.amount!
-    // would assert over a null the required validator was supposed to have
-    // ruled out. An image still on its way is the same kind of refusal: the
-    // product would publish without it, and an open 429 window is the
-    // binding's third.
+    // The button's `[disabled]` is not enough: the replay after a sign-in calls
+    // this directly, and the form may have been edited or an image chosen while
+    // the sign-in was pending. `value.amount!` below relies on this line too.
     if (this.form.invalid || this.imageBusy() || this.rateLimit.blocked()) return false;
 
-    // Cleared at the START of every attempt, not just on the branches that
-    // change it: a "Published as ..." (or already-committed) note from a
-    // PRIOR success must not keep sitting under an error banner from THIS
-    // attempt, implying the thing that just failed actually succeeded.
+    // Cleared when the attempt starts and not only when its reply lands, or the
+    // note from an earlier success would stand under this attempt's error and say
+    // that what failed had been published.
     this.publishedIdState.set(null);
 
     const value = this.form.getRawValue();
@@ -514,11 +429,10 @@ export class PublishPage {
       commandId: this.identity.begin(),
       name: value.name,
       // Omitted rather than null for a product with no image, so the body
-      // holds only what the seller chose (#175's keys test reads them).
+      // holds only what the seller chose.
       ...(imageKey !== null ? { imageKey } : {}),
-      // The form's required validator guarantees a number here. Sending null
-      // would be met with the backend's own NotNull, keyed `Amount` — correct,
-      // and still a client bug.
+      // `Validators.required` refuses null and accepts 0, which is a legal price
+      // (`client-architecture.md` §12), so a valid form has a number here.
       amount: value.amount!,
       currency: value.currency,
     };
@@ -530,48 +444,28 @@ export class PublishPage {
         this.replay.rearm();
         this.errorState.set(null);
         this.publishedIdState.set(productId);
+        // The same values under the fresh id would be a second product, so the
+        // form is emptied in this same callback: nothing renders in between, and
+        // an empty form disables the button.
         this.identity.onSuccess();
         this.form.reset({ name: '', amount: null, currency: '' });
         this.clearImage();
 
-        // "On success the products tab refreshes from the first page"
-        // (spec §5.5). Navigation cannot deliver that: Ionic caches a tab's
-        // page in its stack and hands back the SAME ComponentRef on
-        // re-entry (StackController.getExistingView, via
-        // IonRouterOutlet.activateWith), so ProductsPage's constructor runs
-        // once per app session and a second visit re-shows the first
-        // visit's list. Asking explicitly is the only thing that works, and
-        // it is why CatalogRefresh exists.
-        //
-        // And we stay here rather than navigating: the spec asks for a
-        // refreshed tab, not a redirect. Staying keeps the returned id in
-        // front of the person who just published, keeps a second publish
-        // one form away, and avoids leaving a stale "Published as ..." note
-        // sitting on this cached page for the user's next visit.
+        // Navigating to the products tab would not reload it, because Ionic hands
+        // back the cached page (`client-architecture.md` §12). Staying here also
+        // keeps the returned id in front of the seller.
         this.catalogRefresh.request();
       },
-      // `unknown`, not HttpErrorResponse: mapError()'s parameter is `unknown`
-      // on purpose (see its own comment on the branch that handles a bare
-      // string rejection from WebAuthStrategy.signIn(), added for cart.page.ts's
-      // sign-in retry) and it re-narrows internally. Annotating this as
-      // HttpErrorResponse costs nothing at runtime here because mapError()
-      // never trusts the annotation either way — but it is still a claim
-      // this call site cannot back, which is reason enough not to make it.
       error: (failure: unknown) => {
         if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
         this.identity.onFailure(displayed);
 
         if (displayed.kind === 'alreadyCommitted') {
-          // The submission committed — the platform is telling us the
-          // product exists and it no longer holds the result to hand an id
-          // back for. Checkout treats the same code as success-pending-
-          // confirmation and moves on because navigating away rebuilds its
-          // page with a fresh CommandIdentity; this page has no such escape
-          // (see the class doc comment), so it does the equivalent work
-          // itself: onSuccess() is the right call here too, because a
-          // completed submission — which this is — is exactly what its own
-          // doc comment says starts a new form entry.
+          // The publish committed and the platform has no id left to return, so
+          // this is a success without one. `onFailure()` spent the command id and
+          // only `onSuccess()` replaces it: no navigation rebuilds this page, as
+          // one rebuilds checkout (`client-architecture.md` §12).
           this.errorState.set(null);
           this.publishedIdState.set(ALREADY_COMMITTED);
           this.identity.onSuccess();
@@ -582,11 +476,10 @@ export class PublishPage {
         }
 
         if (displayed.kind === 'idReused') {
-          // The earlier publish committed and this edited one did not (see
-          // the class doc comment). The banner and the note stay up, the
-          // edited values stay in the form, and onSuccess() starts the new
-          // entry that onFailure() above left spent — so the next click is a
-          // new product under a new id, which the note has just warned of.
+          // The earlier publish under this id committed and this edited one did
+          // not run, so the form keeps the values that were not applied. With the
+          // fresh id the next press is a second product, which the note under the
+          // form warns of (`client-architecture.md` §5).
           this.errorState.set(displayed);
           this.identity.onSuccess();
           this.catalogRefresh.request();
@@ -595,21 +488,8 @@ export class PublishPage {
 
         this.errorState.set(displayed);
 
-        // Spec §6's 401 row. What this page replays is THIS publish, under
-        // the commandId it already holds: `identity.onFailure()` mints
-        // nothing for a signIn kind and the form is untouched in between, so
-        // the second POST carries the same id and IdempotencyBehavior treats
-        // it as the replay it is rather than as a second product. (A 401 is
-        // refused at the edge, before the handler, so nothing was published
-        // to duplicate in the first place.)
-        //
-        // Unlike checkout, this page does not navigate away, so the replay
-        // lands back on the same form with the same values in it — which is
-        // the outcome the user asked for when they pressed Publish. On the
-        // web it will not be reached at all: signIn() is a top-level
-        // redirect to Keycloak and the heap does not survive it (spec §4.1).
-        // It is written for the interface, which the native strategy
-        // (spec §4.2) implements without the redirect.
+        // Spec §6's 401 row. `onFailure()` holds the id for a 401, through an edit
+        // too, so the replay goes out under the id of the publish that was refused.
         if (displayed.kind === 'signIn') this.signInAndReplay();
       },
     });
@@ -617,10 +497,9 @@ export class PublishPage {
   }
 
   /**
-   * See the 401 branch above. Nothing is replayed once the form has been started
-   * again, even for the refused seller coming back: what it would send is no
-   * longer the publish that was refused. A publish the form now refuses leaves
-   * the replay owed and says it was not sent.
+   * A form started again holds another publish than the one refused, so nothing is
+   * replayed even for that seller coming back. With nothing sent the page says so,
+   * unless a publish is out whose reply will (`client-architecture.md` §12).
    */
   private signInAndReplay(): void {
     this.replay.signInAndReplay({

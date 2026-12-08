@@ -32,12 +32,9 @@ describe('ProductsPage', () => {
     TestBed.configureTestingModule({
       imports: [ProductsPage],
       providers: [
-        // The real interceptor. The 429 window is no longer driven by this
-        // page's error signal — `rateLimitInterceptor` opens it from the
-        // response — so a spec without it would be testing a page whose
-        // rate-limit binding nothing can ever set. `authInterceptor` is not
-        // here because nothing in that window depends on it any more: the
-        // bucket is picked from the route, not from the bearer.
+        // The real interceptor, because it and not the page opens the 429
+        // window. `authInterceptor` is not needed: the bucket is picked from the
+        // route and not from the bearer (`client-architecture.md` §10).
         provideHttpClient(withInterceptors([rateLimitInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
@@ -110,14 +107,7 @@ describe('ProductsPage', () => {
   });
 
   it('offers a way back after a failed first load, and the retry starts from the first page', async () => {
-    // The landing tab's very first listing fails. Before the Try again
-    // control existed this was terminal for the session: the infinite scroll
-    // stops asking on a failure, and nothing else on the page could issue
-    // another request.
-    //
-    // A 503 rather than a 429 on purpose: a 429 opens a retry window during
-    // which this button is deliberately dead (the test below), and this test
-    // is about the affordance existing at all.
+    // A 503, because a 429 would open a window in which Try again is disabled.
     controller
       .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
       .flush(
@@ -127,17 +117,15 @@ describe('ProductsPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // The scroll stops asking on its own — retrying into a limiter
-    // automatically is how a rate limit becomes a loop — but it stops because
-    // an error stands, not because the catalogue said it had no more pages.
+    // The scroll stops because an error stands, not because the catalogue said
+    // it had no more pages.
     expect(fixture.componentInstance.canLoadMore()).toBe(false);
     expect(fixture.componentInstance.hasMore()).toBe(true);
 
     const retry: HTMLElement = [...fixture.nativeElement.querySelectorAll('ion-button')].find(
       (el: HTMLElement) => el.textContent?.trim() === 'Try again',
     );
-    // Asserted through the DOM: a reload() the user cannot reach is not a
-    // retry affordance, which is exactly what the page had before.
+    // Through the DOM: a retry the user cannot reach is no way back.
     expect(retry).toBeTruthy();
 
     retry.click();
@@ -146,10 +134,8 @@ describe('ProductsPage', () => {
     const second = controller.expectOne(
       (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
     );
-    // The first page again — not because a failed sequence cannot be resumed
-    // (the test below resumes one), but because this failure was the FIRST
-    // page: `cursor` is still null, so resuming and restarting are the same
-    // request.
+    // The page that failed was the first, whose cursor is null, so resuming and
+    // restarting are the same request.
     expect(second.request.params.has('cursor')).toBe(false);
 
     second.flush(page(2, null));
@@ -172,10 +158,6 @@ describe('ProductsPage', () => {
       .flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
-    // Page two fails transiently. This used to be terminal for the session:
-    // the error branch set hasMore false — correct for "no more pages", wrong
-    // for "this attempt failed" — so after the 429's window closed, or after a
-    // 503 passed, page two could never be asked for again.
     fixture.componentInstance.loadMore();
     controller
       .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
@@ -186,10 +168,10 @@ describe('ProductsPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // The platform never said the listing had ended, and the client does not
-    // say it on its behalf.
+    // Only the platform says that the listing has ended. A failure that said so
+    // would leave page two out of reach for the session.
     expect(fixture.componentInstance.hasMore()).toBe(true);
-    // It does stop the scroll asking by itself while the failure stands.
+    // The scroll does stop asking by itself while the failure stands.
     expect(fixture.componentInstance.canLoadMore()).toBe(false);
 
     const retry: HTMLElement = [...fixture.nativeElement.querySelectorAll('ion-button')].find(
@@ -231,12 +213,8 @@ describe('ProductsPage', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
 
-    // The refusal arrives on a catalogue read this page did not make, so its
-    // own `error()` stays null. How the window came to be open is not the
-    // page's business — that is the point of a window shared across the
-    // bucket — and the scroll must not re-arm into a limiter the client
-    // already knows is closed. `errorSignal` alone cannot express this state:
-    // it says "MY last attempt failed", and the bucket is not this page's.
+    // The refusal is of a catalogue read this page did not make, so its own
+    // `error()` stays null and only the shared window can stop the scroll.
     TestBed.inject(HttpClient)
       .get('http://localhost:5000/api/v1/catalog/products')
       .subscribe({ error: () => undefined });
@@ -256,8 +234,8 @@ describe('ProductsPage', () => {
 
   it('keeps the infinite scroll quiet while the first page is in flight', async () => {
     // beforeEach's first page is still out: no error, no window, and the
-    // platform has not yet said there is no further page. A scroll now would
-    // ask for page one a second time, and both replies would be appended.
+    // platform has not yet said there is no further page. A scroll here would
+    // ask for page one a second time, and both replies would be applied.
     expect(fixture.componentInstance.hasMore()).toBe(true);
     expect(fixture.componentInstance.canLoadMore()).toBe(false);
 
@@ -269,7 +247,7 @@ describe('ProductsPage', () => {
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
 
     // A later page is a different case: the scroll that asked for it holds
-    // itself until complete(), and disabling it now would clear Ionic's
+    // itself until complete(), and disabling it mid-load would clear Ionic's
     // isLoading, hide the spinner and make that complete() do nothing.
     fixture.componentInstance.loadMore();
     const later = controller.expectOne(
@@ -288,17 +266,15 @@ describe('ProductsPage', () => {
       .flush(
         { title: 'Too many requests', status: 429 },
         { status: 429, statusText: 'Too Many Requests' },
-        // No Retry-After header, so the mapper's own 60-second fallback
-        // applies — the window is open either way, which is all this asserts.
+        // No Retry-After header, so the window is the mapper's own fallback.
       );
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.rateLimit.blocked()).toBe(true);
 
-    // Asserted through the rendered button, not just the signal: spec §6 asks
-    // for the ACTION to be disabled for that long, and a countdown beside a
-    // live button is a countdown that changes nothing.
+    // Through the rendered button as well as the signal: spec §6 asks for the
+    // action to be disabled, and a countdown beside a live button changes nothing.
     const retry = [...fixture.nativeElement.querySelectorAll('ion-button')].find(
       (el: HTMLElement) => el.textContent?.trim() === 'Try again',
     );
@@ -311,7 +287,6 @@ describe('ProductsPage', () => {
       .flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
-    // A loadMore() is in flight, requesting page 2 with cursor-2...
     fixture.componentInstance.loadMore();
     const stale = controller.expectOne(
       (r) =>
@@ -319,29 +294,23 @@ describe('ProductsPage', () => {
         r.params.get('cursor') === 'cursor-2',
     );
 
-    // ...when reload() starts a fresh sequence mid-flight. Called directly
-    // here; the CatalogRefresh path a publish actually takes is the test
-    // below, and this one is about load()'s guard rather than the trigger.
     fixture.componentInstance.reload();
     const fresh = controller.expectOne(
       (r) =>
         r.url === 'http://localhost:5000/api/v1/catalog/products' && !r.params.has('cursor'),
     );
 
-    // The fresh first page lands first...
     fresh.flush(page(3, 'cursor-fresh'));
     await fixture.whenStable();
 
-    // ...then the stale page-2 response lands late, from a sequence reload()
-    // already discarded. It must not be applied.
+    // The stale page lands last, the order in which a missing guard would append
+    // its rows to the new sequence and move the cursor.
     stale.flush(page(5, 'cursor-stale-next'));
     await fixture.whenStable();
 
     expect(fixture.componentInstance.products()).toHaveLength(3);
     expect(fixture.componentInstance.hasMore()).toBe(true);
 
-    // The next page must continue the reloaded sequence's cursor, not the
-    // one the dropped stale response tried to install.
     fixture.componentInstance.loadMore();
     const next = controller.expectOne(
       (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
@@ -351,10 +320,8 @@ describe('ProductsPage', () => {
   });
 
   it('construction alone does not double-fetch (CatalogRefresh untouched)', async () => {
-    // The first HTTP request in beforeEach is the one and only load() this
-    // component makes on its own. Confirming there is no second one pending
-    // is what distinguishes "the effect skipped its own first run" from "the
-    // effect happens to never have fired yet".
+    // An effect runs once at creation, so one that did not skip the version it
+    // was built with would leave a second request pending here.
     controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(1, null));
     await fixture.whenStable();
 
@@ -370,9 +337,6 @@ describe('ProductsPage', () => {
     TestBed.inject(CatalogRefresh).request();
     await fixture.whenStable();
 
-    // Exactly one reload: a single new request, carrying no cursor — a
-    // refresh restarts pagination from the first page rather than resuming
-    // from wherever the stale list had scrolled to.
     const refreshed = controller.expectOne(
       (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
     );
@@ -389,7 +353,7 @@ describe('ProductsPage', () => {
     const openWindow = async (): Promise<void> => {
       controller.expectOne((r) => r.url === URL).flush(page(20, 'cursor-2'));
       await fixture.whenStable();
-      // A refusal on a read this page did not make, as the test above opens it.
+      // A refusal of a read this page did not make, so its own error stays null.
       TestBed.inject(HttpClient).get(URL).subscribe({ error: () => undefined });
       controller.expectOne((r) => r.url === URL).flush(null, {
         status: 429,
@@ -509,7 +473,6 @@ describe('ProductsPage', () => {
       .flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
-    // A loadMore() is in flight...
     fixture.componentInstance.loadMore();
     const stale = controller.expectOne(
       (r) =>
@@ -517,8 +480,6 @@ describe('ProductsPage', () => {
         r.params.get('cursor') === 'cursor-2',
     );
 
-    // ...when a publish elsewhere bumps CatalogRefresh mid-flight, exactly as
-    // a direct reload() call would.
     TestBed.inject(CatalogRefresh).request();
     await fixture.whenStable();
     const fresh = controller.expectOne(
@@ -529,9 +490,7 @@ describe('ProductsPage', () => {
     fresh.flush(page(2, null));
     await fixture.whenStable();
 
-    // The stale page-2 response lands late and must be dropped, same as the
-    // manual-reload() case above — the version-generation guard in load()
-    // does not distinguish who called reload().
+    // The stale page lands last, as in the case that calls reload() itself.
     stale.flush(page(5, 'cursor-stale-next'));
     await fixture.whenStable();
 
@@ -784,8 +743,8 @@ describe('ProductsPage', () => {
       await fixture.whenStable();
       expect(fixture.componentInstance.searched()).toBe('lamp');
 
-      // A cleared search that fails: the rows stay the lamp search's (#202),
-      // and so does what the page says about them.
+      // A cleared search that fails: the rows stay the lamp search's, and so
+      // does what the page says about them.
       fixture.componentInstance.onSearch('');
       expect(fixture.componentInstance.searched()).toBe('lamp');
       listing().flush(null, { status: 503, statusText: 'Service Unavailable' });
