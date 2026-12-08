@@ -16,6 +16,8 @@ import { CatalogRefresh } from '@core/catalog/catalog-refresh';
 import { CommandIdentity } from '@core/commands/command-id';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { PagedList, ScrollEvent } from '@core/flows/paged-list';
+import { ReplayOnce } from '@core/flows/replay-once';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
@@ -190,10 +192,29 @@ export class OwnProductsComponent {
   private readonly catalog = inject(CatalogApi);
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly auth = inject(AuthService);
-  private cursor: string | null = null;
 
-  /** `ProductsPage.generation`'s guard, for the same call sites and the same late reply. */
-  private generation = 0;
+  /**
+   * The `authenticated` bucket: `catalog-own` and `catalog-write` both name it,
+   * so the list and the withdrawal share it with Publish, the quote and the
+   * order calls, and not with the Products tab's anonymous one.
+   */
+  readonly rateLimit = inject(RateLimitWindows).authenticated;
+
+  /** A publish or a withdrawal asks for the reload through `CatalogRefresh`, as for `ProductsPage`. */
+  private readonly list = new PagedList<OwnProduct>({
+    fetch: (cursor) => this.catalog.mine(cursor),
+    rateLimit: this.rateLimit,
+    permission: PERMISSIONS.catalogWrite,
+    refresh: this.catalogRefresh.current,
+  });
+
+  readonly products = this.list.items;
+  /** A page of the list failed to load. */
+  readonly error = this.list.error;
+  readonly showSkeleton = this.list.showSkeleton;
+  readonly isEmpty = this.list.isEmpty;
+  readonly reachedEnd = this.list.reachedEnd;
+  readonly canLoadMore = this.list.canLoadMore;
 
   /**
    * One id per product, because the id belongs to the action (spec §5.3) and
@@ -206,12 +227,8 @@ export class OwnProductsComponent {
   /** Bumped when the subject changes, so a reply for the last subject lands on nothing. */
   private subjectChanges = 0;
 
-  /**
-   * The products whose withdrawal has had its one replay after a sign-in, as
-   * `OrderDetailPage.replayedAfterSignIn` bounds a cancel: a 401 answered by a
-   * sign-in answered by another 401 is a loop, not a replay.
-   */
-  private readonly replayedAfterSignIn = new Set<string>();
+  /** One replay after a sign-in for each product's withdrawal, and one for its reprice. */
+  private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
 
   /**
    * Requests out and unanswered: each is its `ownsId`, false once the id it
@@ -219,16 +236,7 @@ export class OwnProductsComponent {
    */
   private readonly outstanding = new Map<() => boolean, string>();
 
-  private readonly productsSignal = signal<readonly OwnProduct[]>([]);
-  private readonly errorSignal = signal<DisplayError | null>(null);
   private readonly actionErrorSignal = signal<DisplayError | null>(null);
-  /** The platform's "no more pages", kept apart from "this attempt failed" as `ProductsPage` keeps it. */
-  private readonly hasMoreSignal = signal(true);
-  private readonly loadingSignal = signal(false);
-  /** `ProductsPage.restartingSignal`: the rows are a discarded sequence's, kept until page one lands. */
-  private readonly restartingSignal = signal(false);
-  /** A refresh was asked for inside a blocked window, and is taken once it ends. */
-  private readonly refreshHeld = signal(false);
   private readonly confirmingSignal = signal<string | null>(null);
   /** Withdrawals out, per product: a count, since a second press sends a second request. */
   private readonly pendingSignal = signal<ReadonlyMap<string, number>>(new Map());
@@ -260,9 +268,6 @@ export class OwnProductsComponent {
    */
   readonly priceControl = new FormControl<number | null>(null, { validators: Validators.required });
 
-  readonly products: Signal<readonly OwnProduct[]> = this.productsSignal.asReadonly();
-  /** A page of the list failed to load. */
-  readonly error: Signal<DisplayError | null> = this.errorSignal.asReadonly();
   /** The last withdrawal was refused, or failed on the way. */
   readonly actionError: Signal<DisplayError | null> = this.actionErrorSignal.asReadonly();
   /** The product whose Withdraw has been pressed once and waits on the second press. */
@@ -275,39 +280,10 @@ export class OwnProductsComponent {
     return held !== null && held.productId === this.pricingSignal() ? held.messages : [];
   });
 
-  readonly showSkeleton = computed(
-    () => this.loadingSignal() && this.productsSignal().length === 0 && this.errorSignal() === null,
-  );
-  readonly isEmpty = computed(
-    () =>
-      !this.loadingSignal() &&
-      this.errorSignal() === null &&
-      this.productsSignal().length === 0 &&
-      !this.hasMoreSignal(),
-  );
-  readonly reachedEnd = computed(() => !this.hasMoreSignal() && this.productsSignal().length > 0);
-
-  /**
-   * The `authenticated` bucket: `catalog-own` and `catalog-write` both name it,
-   * so the list and the withdrawal share it with Publish, the quote and the
-   * order calls, and not with the Products tab's anonymous one.
-   */
-  readonly rateLimit = inject(RateLimitWindows).authenticated;
-
-  /** `ProductsPage.canLoadMore`, whose comment argues each of the four conditions. */
-  readonly canLoadMore = computed(
-    () =>
-      this.hasMoreSignal() &&
-      this.errorSignal() === null &&
-      !this.rateLimit.blocked() &&
-      !(this.loadingSignal() && (this.productsSignal().length === 0 || this.restartingSignal())),
-  );
-
   constructor() {
-    // The first read waits for an open window, as the refresh below does: one
-    // sent then is one the client already expects to be refused, which
-    // restarts the window (#572, as `ProductPage` for #161).
-    this.reloadOrHold();
+    // The first read waits for an open window, as a refresh does: one sent then
+    // is one the client already expects to be refused, which restarts it.
+    this.list.restartOrHold();
 
     // An edit after a validation failure releases the id, as the order form's
     // does; after any other failure the id is held (`CommandIdentity.onEdit`).
@@ -318,22 +294,6 @@ export class OwnProductsComponent {
         this.priceIdentities.get(productId)?.onEdit();
         this.clearPriceMessages(productId);
       }
-    });
-
-    // `ProductsPage`'s refresh effects, for the same reason: the Publish tab
-    // root is cached for the session, so a construction loads once, and a
-    // publish or a withdrawal asks for the reload through `CatalogRefresh`.
-    const constructedAtVersion = this.catalogRefresh.current();
-    effect(() => {
-      if (this.catalogRefresh.current() === constructedAtVersion) return;
-      untracked(() => {
-        if (this.rateLimit.blocked()) this.refreshHeld.set(true);
-        else this.reload();
-      });
-    });
-    effect(() => {
-      if (!this.refreshHeld() || this.rateLimit.blocked()) return;
-      untracked(() => this.reload());
     });
 
     // A different subject sees nothing of the last one's list, as
@@ -350,18 +310,15 @@ export class OwnProductsComponent {
         this.subjectChanges++;
         this.identities.clear();
         this.priceIdentities.clear();
-        this.replayedAfterSignIn.clear();
+        this.replay.rearmAll();
         this.pendingSignal.set(new Map());
         this.repricingSignal.set(new Map());
         this.pricingSignal.set(null);
         this.priceMessagesSignal.set(null);
         this.confirmingSignal.set(null);
         this.actionErrorSignal.set(null);
-        this.productsSignal.set([]);
-        this.errorSignal.set(null);
-        this.hasMoreSignal.set(true);
-        if (subject !== null) this.reloadOrHold();
-        else this.generation++;
+        this.list.clear();
+        if (subject !== null) this.list.restartOrHold();
       });
     });
 
@@ -376,38 +333,22 @@ export class OwnProductsComponent {
       if (expiry === lastExpiry) return;
       lastExpiry = expiry;
       untracked(() => {
-        if (this.errorSignal()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
+        if (this.error()?.kind === 'signIn' && !this.rateLimit.blocked()) this.retryLoad();
       });
     });
   }
 
-  /** A `reload()` that waits for the window to close when it is open, and drops what is out meanwhile. */
-  private reloadOrHold(): void {
-    if (!this.rateLimit.blocked()) {
-      this.reload();
-      return;
-    }
-    this.generation++;
-    this.refreshHeld.set(true);
-  }
-
   /** Restarts from the first page, keeping the rows until it lands (#202). */
-  reload(done?: () => void): void {
-    this.refreshHeld.set(false);
-    this.generation++;
-    this.cursor = null;
-    this.restartingSignal.set(true);
-    this.load(done);
+  reload(): void {
+    this.list.restart();
   }
 
-  loadMore(event?: { target: { complete: () => void } }): void {
-    this.load(() => event?.target.complete());
+  loadMore(event?: ScrollEvent): void {
+    this.list.loadMore(event);
   }
 
-  /** Resumes at the page that failed, as `ProductsPage.retryLoad()` does. */
   retryLoad(): void {
-    this.generation++;
-    this.load();
+    this.list.retry();
   }
 
   isPending(product: OwnProduct): boolean {
@@ -507,7 +448,7 @@ export class OwnProductsComponent {
    */
   private withdrawn(productId: string): void {
     this.identities.delete(productId);
-    this.replayedAfterSignIn.delete(`withdraw:${productId}`);
+    this.replay.rearm(`withdraw:${productId}`);
     this.confirmingSignal.set(null);
     // A second press's `request.in_progress` may have landed first; the
     // withdrawal it was waiting on is the answer that counts.
@@ -516,49 +457,23 @@ export class OwnProductsComponent {
   }
 
   /**
-   * Re-authenticate, then send the same withdrawal again, once, and only while
-   * the subject that was refused is the one signed in: under anybody else the
-   * same command id is a different command, and they never pressed Withdraw.
-   * On the web the replay is unreachable, since `signIn()` is a redirect this
-   * page does not survive (spec §4.1); the native strategy returns with the
-   * page still standing.
+   * Re-authenticate, then send the same command again, once. With nothing sent,
+   * a send of this command still out whose reply will be read speaks for itself.
+   * A retired id's reply is dropped, bar a reprice's `idReused` nothing can
+   * foresee, so it is not waited on.
    */
-  private signInAndReplay(key: string, resend: () => boolean): void {
-    const refusedSubject = this.auth.user()()?.subject ?? null;
+  private signInAndReplay(key: string, send: () => boolean): void {
     const changesAtRefusal = this.subjectChanges;
+    const awaited = (): boolean =>
+      [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
 
-    this.auth.signIn().then(
-      () => {
-        const sameSubject =
-          refusedSubject !== null &&
-          this.auth.user()()?.subject === refusedSubject &&
-          this.subjectChanges === changesAtRefusal;
-        // Read here, not when the 401 landed: two 401s pending at once would
-        // both have read it unspent and replayed twice (#533). Spent only when
-        // the resend sent, so a rate-limited one leaves the replay owed (#542).
-        if (!sameSubject) return;
-        if (!this.replayedAfterSignIn.has(key) && resend()) {
-          this.replayedAfterSignIn.add(key);
-          return;
-        }
-        // Nothing was sent, a spent bound or a refused resend, and the seller
-        // is signed in: the 401's banner would say otherwise and outrank the
-        // window's countdown (#599). A spent bound says it was not sent
-        // (#610); a refused resend leaves the window's countdown to speak, and
-        // a send of this command still out whose reply will be read leaves it
-        // to that reply (#653, #732). A retired id's reply is dropped, bar a
-        // reprice's `idReused` nothing can foresee, so it is not waited on.
-        if (this.actionErrorSignal()?.kind === 'signIn') {
-          const spent = this.replayedAfterSignIn.has(key);
-          const awaited = [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
-          this.actionErrorSignal.set(
-            spent && !this.rateLimit.blocked() && !awaited ? notSentError() : null,
-          );
-        }
-      },
-      // `unknown`: signIn() can reject with a bare string (see CartPage.getQuote()).
-      (failure: unknown) => this.actionErrorSignal.set(mapError(failure)),
-    );
+    this.replay.signInAndReplay({
+      key,
+      error: this.actionErrorSignal,
+      still: () => this.subjectChanges === changesAtRefusal,
+      send,
+      unsent: () => (awaited() ? null : notSentError()),
+    });
   }
 
   /** Opens the price for typing, with the product's own price in it. */
@@ -711,7 +626,7 @@ export class OwnProductsComponent {
 
   private finishPricing(productId: string): void {
     this.priceIdentities.delete(productId);
-    this.replayedAfterSignIn.delete(`price:${productId}`);
+    this.replay.rearm(`price:${productId}`);
     if (this.pricingSignal() === productId) this.pricingSignal.set(null);
     this.clearPriceMessages(productId);
   }
@@ -755,36 +670,6 @@ export class OwnProductsComponent {
       if (count === 0) next.delete(productId);
       else next.set(productId, count);
       return next;
-    });
-  }
-
-  private load(done?: () => void): void {
-    const generation = this.generation;
-    this.loadingSignal.set(true);
-
-    this.catalog.mine(this.cursor).subscribe({
-      next: (page) => {
-        // The scroll's own `isLoading` must clear even for a stale reply;
-        // `ProductsPage.load()` says why.
-        done?.();
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-        this.errorSignal.set(null);
-        this.productsSignal.update((existing) =>
-          this.restartingSignal() ? page.items : [...existing, ...page.items],
-        );
-        this.restartingSignal.set(false);
-        this.cursor = page.nextCursor;
-        this.hasMoreSignal.set(page.nextCursor !== null);
-      },
-      error: (failure: unknown) => {
-        done?.();
-        if (generation !== this.generation) return;
-
-        this.loadingSignal.set(false);
-        this.errorSignal.set(mapError(failure, { permission: PERMISSIONS.catalogWrite }));
-      },
     });
   }
 }

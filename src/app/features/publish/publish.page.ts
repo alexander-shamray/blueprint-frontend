@@ -15,6 +15,8 @@ import { PERMISSIONS, PublishProductCommand } from '@core/api/types';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { FormSends } from '@core/flows/form-sends';
+import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { notSentError } from '@shared/not-sent-error';
 import { ImagePickError, ImageSource } from './image-source';
@@ -261,8 +263,6 @@ export class PublishPage {
   private readonly imagePickRefusalState = signal<string | null>(null);
   /** The file behind `image()`, kept so Try again sends the same bytes. */
   private imageFile: File | null = null;
-  /** `replayedAfterSignIn`, for the upload's own 401. */
-  private uploadReplayedAfterSignIn = false;
   /** Bumped by every new upload and every removal, so a superseded reply lands on nothing. */
   private uploads = 0;
 
@@ -291,21 +291,12 @@ export class PublishPage {
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  /**
-   * One automatic replay per successful round trip — the same bound
-   * CheckoutPage sets, for the same reason: a 401 answered by a sign-in
-   * that is answered by another 401 is a loop, not a replay.
-   */
-  private replayedAfterSignIn = false;
+  /** The publish's one replay after a sign-in, and the upload's own. */
+  private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
+  private readonly uploadReplay = new ReplayOnce(this.auth, this.rateLimit);
 
-  /**
-   * Publishes out and unanswered, since the button stays live: each is its
-   * `stillFor`, false once the page will drop that reply.
-   */
-  private readonly outstanding = new Set<() => boolean>();
-
-  /** Bumped each time the effect below starts the form again for a new owner. */
-  private subjectChanges = 0;
+  /** Publishes out and unanswered, since the button stays live. */
+  private readonly sends = new FormSends(this.auth, this.identity);
 
   constructor() {
     this.form.valueChanges.subscribe(() => this.identity.onEdit());
@@ -325,11 +316,11 @@ export class PublishPage {
       owner = subject;
       if (previous === null) return;
       untracked(() => {
-        this.subjectChanges++;
+        this.sends.startAgain();
         this.form.reset({ name: '', amount: null, currency: '' });
         this.errorState.set(null);
         this.publishedIdState.set(null);
-        this.replayedAfterSignIn = false;
+        this.replay.rearm();
         // The upload was the last seller's, under their prefix: the key is
         // one the next seller's publish would be refused for.
         this.clearImage();
@@ -374,7 +365,7 @@ export class PublishPage {
     if (file === null) return;
     // A file the seller chose is a new entry, with its own one replay after a
     // sign-in; the replay itself goes through `upload()`, so it cannot loop.
-    this.uploadReplayedAfterSignIn = false;
+    this.uploadReplay.rearm();
     this.upload(file);
   }
 
@@ -392,7 +383,7 @@ export class PublishPage {
     this.uploads++;
     // A new entry, so its upload has its own one replay after a sign-in, as
     // the subject effect gives a new owner's publish one.
-    this.uploadReplayedAfterSignIn = false;
+    this.uploadReplay.rearm();
     this.imageFile = null;
     this.imageState.set(null);
     this.imageErrorState.set(null);
@@ -441,7 +432,7 @@ export class PublishPage {
       .subscribe({
         next: (key) => {
           if (!current()) return;
-          this.uploadReplayedAfterSignIn = false;
+          this.uploadReplay.rearm();
           this.imageState.set({ name: file.name, status: 'uploaded' });
           this.setImageKey(key);
         },
@@ -483,33 +474,19 @@ export class PublishPage {
   }
 
   /**
-   * `signInAndReplay()`'s bounds, for the upload: once per round trip, and
-   * only while the refused seller is signed in and this is still the upload
-   * the page is waiting on.
+   * `signInAndReplay()`, for the upload, while it is still the one the page is
+   * waiting on. With nothing sent, the image line already says it did not upload.
    */
   private signInAndReupload(upload: number, file: File): void {
-    const refusedSubject = this.auth.user()()?.subject ?? null;
-
-    this.auth.signIn().then(
-      () => {
-        const sameSubject =
-          refusedSubject !== null && this.auth.user()()?.subject === refusedSubject;
-        // Read when the sign-in resolves, as the publish replay reads its own
-        // (#533), and not sent into a window that opened meanwhile, which
-        // leaves the replay owed (#584): Try again is disabled for the window.
-        if (!sameSubject || upload !== this.uploads) return;
-        if (!this.uploadReplayedAfterSignIn && !this.rateLimit.blocked()) {
-          this.uploadReplayedAfterSignIn = true;
-          this.upload(file);
-          return;
-        }
-        // Nothing was sent and the seller is signed in, so the 401's banner
-        // goes (#599): the image line says it did not upload, and an open
-        // window's countdown shows in the banner's place.
-        if (this.imageErrorState()?.kind === 'signIn') this.imageErrorState.set(null);
+    this.uploadReplay.signInAndReplay({
+      error: this.imageErrorState,
+      still: () => upload === this.uploads,
+      send: () => {
+        this.upload(file);
+        return true;
       },
-      (failure: unknown) => this.imageErrorState.set(mapError(failure)),
-    );
+      unsent: () => null,
+    });
   }
 
   /** Whether the command was sent; the sign-in replay spends its bound only on true (#542). */
@@ -546,25 +523,11 @@ export class PublishPage {
       currency: value.currency,
     };
 
-    // Held to the buyer who sent it and to the id it went under, as
-    // `CheckoutPage.placeOrder()` holds its reply: anyone else signed in is shown
-    // nothing of it, and neither is a form that has moved past that id.
-    const issuedFor = this.auth.user()()?.subject ?? null;
-    const changesAtIssue = this.subjectChanges;
-    const stillFor = (): boolean =>
-      this.subjectChanges === changesAtIssue &&
-      this.identity.current() === command.commandId &&
-      (this.auth.user()()?.subject ?? null) === issuedFor;
-
-    this.outstanding.add(stillFor);
+    const landed = this.sends.sent(command.commandId);
     this.catalog.publish(command).subscribe({
       next: (productId) => {
-        this.outstanding.delete(stillFor);
-        if (!stillFor()) {
-          this.identity.onDropped(command.commandId);
-          return;
-        }
-        this.replayedAfterSignIn = false;
+        if (!landed()) return;
+        this.replay.rearm();
         this.errorState.set(null);
         this.publishedIdState.set(productId);
         this.identity.onSuccess();
@@ -595,11 +558,7 @@ export class PublishPage {
       // never trusts the annotation either way — but it is still a claim
       // this call site cannot back, which is reason enough not to make it.
       error: (failure: unknown) => {
-        this.outstanding.delete(stillFor);
-        if (!stillFor()) {
-          this.identity.onDropped(command.commandId);
-          return;
-        }
+        if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
         this.identity.onFailure(displayed);
 
@@ -658,46 +617,17 @@ export class PublishPage {
   }
 
   /**
-   * See the 401 branch above; `CartPage.getQuote()` documents why mapError
-   * takes `unknown` here. The replay is held to the subject that was refused,
-   * for the reason `CheckoutPage.signInAndReplay()` gives: under another
-   * principal the same commandId is a new command, and they never pressed
-   * Publish.
+   * See the 401 branch above. Nothing is replayed once the form has been started
+   * again, even for the refused seller coming back: what it would send is no
+   * longer the publish that was refused. A publish the form now refuses leaves
+   * the replay owed and says it was not sent.
    */
   private signInAndReplay(): void {
-    const refusedSubject = this.auth.user()()?.subject ?? null;
-    const changesAtRefusal = this.subjectChanges;
-
-    this.auth.signIn().then(
-      () => {
-        // Nor is anything replayed when the subject effect has started the form
-        // again in between, even for the refused subject coming back: what it
-        // would send is no longer the publish that was refused (#160), as in
-        // `CheckoutPage`.
-        const sameSubject =
-          refusedSubject !== null &&
-          this.auth.user()()?.subject === refusedSubject &&
-          this.subjectChanges === changesAtRefusal;
-        if (!sameSubject) return;
-        // Read here, not when the 401 landed: two 401s pending at once would
-        // both have read it unspent and replayed twice (#533). Spent only when
-        // publish() sent, where the replay is sent (#157): a window that opened
-        // while the sign-in was pending leaves the replay owed (#542, #584).
-        if (!this.replayedAfterSignIn && this.publish()) {
-          this.replayedAfterSignIn = true;
-          return;
-        }
-        // Nothing was sent, a spent bound or a refused publish, and the seller
-        // is signed in (#599): the banner says it was not sent (#610), unless
-        // an open window's countdown speaks instead, or a publish still out
-        // whose reply the page will read says what became of it (#653).
-        if (this.errorState()?.kind === 'signIn') {
-          const awaited = [...this.outstanding].some((stillFor) => stillFor());
-          const silent = this.rateLimit.blocked() || awaited;
-          this.errorState.set(silent ? null : notSentError());
-        }
-      },
-      (failure: unknown) => this.errorState.set(mapError(failure)),
-    );
+    this.replay.signInAndReplay({
+      error: this.errorState,
+      still: this.sends.entry(),
+      send: () => this.publish(),
+      unsent: () => (this.sends.awaited() ? null : notSentError()),
+    });
   }
 }

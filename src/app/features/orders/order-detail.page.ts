@@ -16,6 +16,7 @@ import { CANCELLATION_STATUSES, CancelOrderReason, OrderDetail, PERMISSIONS } fr
 import { AuthService } from '@core/auth/auth.service';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
+import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
 import { notSentError } from '@shared/not-sent-error';
@@ -315,8 +316,7 @@ export class OrderDetailPage {
   /** Spec §6's 429 row — the gateway's authenticated bucket, which the read and the cancel share. */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  /** One automatic replay per round trip; see `signInAndReplay()` below. */
-  private replayedAfterSignIn = false;
+  private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
 
   /** True while a `cancel()` request is outstanding. See `cancel()` below. */
   private readonly cancelling = signal(false);
@@ -390,7 +390,7 @@ export class OrderDetailPage {
         this.loadingState.set(false);
         this.cancelEpoch++;
         this.cancelling.set(false);
-        this.replayedAfterSignIn = false;
+        this.replay.rearm();
         // A read the previous subject left held is theirs, not the next one's.
         this.readHeld.set(false);
         if (subject !== null) this.loadOrHold();
@@ -481,12 +481,13 @@ export class OrderDetailPage {
     this.load(() => event?.target.complete());
   }
 
-  cancel(): void {
+  /** Whether a cancellation was sent; a sign-in's one replay is spent only on true. */
+  cancel(): boolean {
     // Guarded outright, as it was on Order placed: `CancelOrderRequest`
     // carries no command id, so a second tap is a second, uncorrelated
     // command rather than a replay, and two concurrent writes to one order
     // can still surface EF's `request.concurrency_conflict` on the second.
-    if (this.cancelling()) return;
+    if (this.cancelling()) return false;
     this.cancelling.set(true);
 
     // The id this request is FOR, captured at issue time, so a 204 for order
@@ -505,7 +506,7 @@ export class OrderDetailPage {
           return;
         }
         this.cancelling.set(false);
-        this.replayedAfterSignIn = false;
+        this.replay.rearm();
         this.cancelErrorState.set(null);
         this.cancelledState.set(true);
         // The projection lags the command, so this read may still say
@@ -532,59 +533,22 @@ export class OrderDetailPage {
         if (displayed.kind === 'signIn') this.signInAndReplay(issuedForId);
       },
     });
+    return true;
   }
 
   /**
-   * Re-authenticate, then send the same cancellation again, at most once per
-   * round trip — a 401 answered by a sign-in answered by another 401 is a
-   * loop, not a replay.
-   *
-   * On the web the replay is unreachable: `WebAuthStrategy.signIn()` is a
-   * top-level redirect and this page does not survive it (spec §4.1). It is
-   * no longer the buyer's only route back to the order, though: History lists
-   * it once they are signed in again. The native strategy (spec §4.2) returns
-   * from `signIn()` with the page still standing, and there the cancellation
-   * goes through instead of being retyped.
+   * Re-authenticate, then send the same cancellation again, for the same order
+   * and only while it has not been cancelled meanwhile. With nothing sent, a
+   * cancel still out whose reply the page will read speaks for itself, and that
+   * is what `cancelling` holds: the effects release it as they start dropping one.
    */
   private signInAndReplay(issuedForId: string): void {
-    // Who was refused. With nobody signed in there is no principal to hold
-    // the replay to, so the buyer presses Cancel again instead.
-    const refusedSubject = this.subject();
-
-    this.auth.signIn().then(
-      () => {
-        if (
-          refusedSubject === null ||
-          !this.stillFor(issuedForId, refusedSubject) ||
-          this.cancelled()
-        ) {
-          return;
-        }
-        // The bound is read here, not when the 401 landed: two 401s pending
-        // at once would both have read it unspent and replayed twice (#533).
-        // A window that opened while the sign-in was pending is not sent
-        // into (#589), and a spent bound sends nothing either (#599): the
-        // buyer is signed in, so the 401's sign-in banner gives way.
-        if (this.replayedAfterSignIn || this.rateLimit.blocked()) {
-          // A spent bound says it was not sent (#610); an open window's own
-          // countdown speaks, so that case just drops the banner. So does a
-          // cancel still out whose reply the page will read, which is what
-          // `cancelling` holds: the effects release it as they start dropping
-          // that reply, and the reply says what became of the order (#730).
-          if (this.cancelErrorState()?.kind === 'signIn') {
-            const silent = this.rateLimit.blocked() || this.cancelling();
-            this.cancelErrorState.set(silent ? null : notSentError());
-          }
-          return;
-        }
-        // Spent where the replay is sent (#157); see CheckoutPage.
-        this.replayedAfterSignIn = true;
-        this.cancel();
-      },
-      // `unknown`, not HttpErrorResponse: signIn() can reject with a bare
-      // string when discovery fails (see CartPage.getQuote()).
-      (failure: unknown) => this.cancelErrorState.set(mapError(failure)),
-    );
+    this.replay.signInAndReplay({
+      error: this.cancelErrorState,
+      still: () => this.orderId() === issuedForId && !this.cancelled(),
+      send: () => this.cancel(),
+      unsent: () => (this.cancelling() ? null : notSentError()),
+    });
   }
 
   private subject(): string | null {
