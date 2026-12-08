@@ -12,12 +12,13 @@ import { hydrated, within } from '@shared/testing/hydrated';
 import { OwnProductsComponent } from './own-products.component';
 
 /**
- * Longer than one `whenStable()` here takes, and shorter than Vitest's 10 s
- * limit on its own, so one that hangs says so by name (#261). A test that calls
- * `settle()` several times can still pass the limit before any one bound fires;
- * the bound is per wait. The hydration wait has its own, in the shared helper.
+ * Longer than one `whenStable()` here takes, and shorter on its own than the
+ * timeout Vitest gives a test, so one that hangs says so by name (#261). A test
+ * that calls `settle()` several times can still pass the limit before any one
+ * bound fires; the bound is per wait. The hydration wait has its own, in the
+ * shared helper.
  */
-const WAIT_MS = 6_000;
+const WAIT_MS = 3_000;
 
 const MINE = 'http://localhost:5000/api/v1/catalog/products/mine';
 const withdrawalOf = (id: string) => `http://localhost:5000/api/v1/catalog/products/${id}/withdrawal`;

@@ -20,7 +20,7 @@ export function ionicHosts(root: Element): StencilHost[] {
 
 /**
  * Rejects with `what` named if `work` has not settled in `ms`. For a wait that
- * would otherwise run to Vitest's 10 s limit without saying which one it was.
+ * would otherwise run to Vitest's timeout without saying which one it was.
  */
 export async function within<T>(what: string, work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,10 +52,11 @@ const neverReady = new Set<string>();
 
 /**
  * Per host, and the hosts are waited on together, so one `hydrated()` costs at
- * most this once. Long enough for a chunk to load on a loaded host, and under
- * Vitest's 10 s limit for the hook or test it runs in.
+ * most this once. Long enough for a chunk to load on a loaded host, and clearly
+ * under Vitest's default timeout for a test, which is half a hook's: a bound
+ * that meets the timeout loses to it, and the host is never named.
  */
-export const HOST_WAIT_MS = 5_000;
+export const HOST_WAIT_MS = 3_000;
 
 /** Forgets which tags were given up on. For the helper's own spec only. */
 export function forgetNeverReady(): void {
