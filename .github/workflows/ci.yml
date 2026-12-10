@@ -295,20 +295,26 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # `lint=false` only when the change names paths and none is a workflow, an action or the
-      # lint's own fixture: a pull request read from its merge commit, a push from the range it
-      # pushed, and anything unread lints. Before it decides, `skips` is held to the tree: each
-      # tracked file the lint reads must run it, alone or beside `src/`, and `src/` alone must not.
+      # `lint=false` only when the change names paths and none is a workflow, an action, the
+      # lint's own fixture or a config actionlint or shellcheck reads: a pull request read from its
+      # merge commit, a push from the range it pushed, and anything unread lints. Before it decides,
+      # `skips` is held to the tree: each tracked file the lint reads must run it, alone or beside
+      # `src/`, and `src/` alone must not. Names are read NUL-separated, so git quotes none.
       - name: Decide whether workflow-lint runs
         id: lint
         env:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          lints() { grep -qE '^\.github/(workflows|actions|workflow-lint)/'; }
+          lints() {
+            grep -qE -e '^\.github/(workflows|actions|workflow-lint)/' \
+              -e '^\.github/actionlint\.ya?ml$' -e '^\.shellcheckrc$'
+          }
           skips() { [ -n "$1" ] && ! lints <<< "$1"; }
-          src=$(git ls-files src)
-          linted=$(git ls-files .github/workflows .github/actions .github/workflow-lint)
+          lines() { tr '\0' '\n'; }
+          src=$(git ls-files -z src | lines)
+          linted=$(git ls-files -z .github/workflows .github/actions .github/workflow-lint \
+            .github/actionlint.yaml .github/actionlint.yml .shellcheckrc | lines)
           if [ -z "$linted" ] || ! skips "$src"; then
             echo "::error::the tree has nothing the lint reads, or src/ alone runs it"
             exit 1
@@ -323,11 +329,11 @@ jobs:
             case "$GITHUB_EVENT_NAME" in
               pull_request)
                 git rev-parse -q --verify 'HEAD^2' > /dev/null &&
-                  git -c core.quotePath=false diff --name-only --no-renames 'HEAD^1' HEAD
+                  git diff -z --name-only --no-renames 'HEAD^1' HEAD | lines
                 ;;
               push)
                 git fetch -q --no-tags --depth=1 origin "$BEFORE" &&
-                  git -c core.quotePath=false diff --name-only --no-renames "$BEFORE" HEAD
+                  git diff -z --name-only --no-renames "$BEFORE" HEAD | lines
                 ;;
               *) return 1 ;;
             esac
