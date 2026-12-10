@@ -792,6 +792,17 @@ jobs:
           if [ -d ~/.gradle/caches ]; then
             find ~/.gradle/caches -mindepth 1 -maxdepth 1 ! -name modules-2 -exec rm -rf {} +
           fi
+      # A restored descriptor under modules-2/metadata-* names a library's artifacts unchecked,
+      # and the checksum file trusts any sources or javadoc jar by its name, for an IDE's import,
+      # so a descriptor naming one would pass. No build here resolves either kind.
+      - name: Trust no artifact by its name alone
+        run: |
+          f=android/gradle/verification-metadata.xml
+          sed -E -i '/<trust([[:space:]/>]|$)/d' "$f"
+          if grep -Eq '<trust([[:space:]/>]|$)' "$f"; then
+            echo "$f still trusts an artifact by its name." >&2
+            exit 1
+          fi
       # The wrapper downloads its distribution on first use. Fetching it alone, retried,
       # means a failed download is not a failed build and a failed build is not run again.
       - name: Fetch the Gradle distribution
