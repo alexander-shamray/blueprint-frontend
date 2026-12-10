@@ -389,6 +389,26 @@ def in_progress_claim(row, bodies, branch_paths=frozenset()):
     return Claim(frozenset(paths), frozenset({ident} - {""}), issues, unknown or not paths, ident)
 
 
+def held_paths(text, group, paths, bodies_from, branch_source):
+    """What a dispatched widening asks before it adds `paths` to an open pull request's Touch set: each In progress row
+    of another group whose claim touches one, as `<who> holds <path>`, and one whose claim names no path as `<who>
+    holds paths it does not name`, since when in doubt two claims may not run together. Empty is free."""
+    tasks = parse_tasks(text)
+    others = [row for row in tasks.in_progress if row.group != group]
+    bodies = {row.number: bodies_from(row.number) for row in others if row.number is not None}
+    wanted = sorted({_normalise(path) for path in paths} - {""})
+    if not wanted:
+        raise Refusal("held takes the paths the widening adds")
+    out = []
+    for claim, row in _held(Tasks(in_progress=others), bodies, branch_source):
+        who = claim.ident or row.key
+        if claim.unknown:
+            out.append(f"{who} holds paths it does not name")
+        else:
+            out += [f"{who} holds {path}" for path in wanted if any(_touch(path, q) for q in claim.paths)]
+    return out
+
+
 def _touch(a, b):
     if a == b:
         return True
@@ -431,7 +451,7 @@ def _blocker(row, open_issues, today, berserk=False, restored=None):
     cell = row.cells[DEPENDS] if restored is None else restored
     # GitHub's label names are case-insensitive: `Question` asks as `question` does.
     labels = {label.strip().casefold() for label in row.cells[LABELS].split(",")}
-    # The cell is rewritten only when the row changes section; a label added on GitHub since holds it all the same.
+    # The helper rewrites the cell only when the row changes section; a label added on GitHub since still holds it.
     labels |= getattr(open_issues, "labels", {}).get(row.number, frozenset())
     if not berserk and ("question" in labels or OWNER.search(f"{row.cells[TASK]} {cell}")):
         return "waits on a human"
@@ -516,9 +536,9 @@ def _own_issues(group):
 
 def pick(candidates, ready_map, claims, running, taken, slots, lifted=(), first=()):
     """Up to `slots` group ids to launch. `candidates` is every group, running ones included, so a running
-    group's issues are known; a group in `first`, one the owner's script resumed, goes before every other, its work
-    all but done; then the earliest wave, within it a group in `lifted` after the rest, so a limit ends the night on
-    the riskier work, and table order breaks a tie."""
+    group's issues are known; a group in `first`, one the owner's script or approval resumed, goes before every
+    other, its work all but done; then the earliest wave, within it a group in `lifted` after the rest, so a limit ends
+    the night on the riskier work, and table order breaks a tie."""
     held = [(claims[g.id], g.id, _own_issues(g)) for g in candidates if g.id in running and g.id in claims]
     held += [(claim, claim.ident, set(claim.issues)) for claim in taken]
     unknown = Claim(frozenset(), frozenset(), frozenset(), True)
@@ -648,19 +668,25 @@ def return_to_remaining(text, rows, keys, sent_back=False):
 
 def place(text, wave, group, issue, task=None, labels=None, depends=None, model=None, conflicts=None, sent_back=None):
     """Add a filed issue's row to Remaining. Anything the caller leaves out is the cautious value: the row
-    waits on OWNER until someone fills it in. `sent_back` is None but for an issue its group's merge left open, whose
-    row is marked whatever the caller gave: True under --berserk, as `return_to_remaining` takes it."""
+    waits on OWNER until someone fills it in. `sent_back` is None but for an issue its group's merge left open and a
+    human must see, whose row is marked whatever the caller gave: True under --berserk, as for `return_to_remaining`.
+    An unplaced row is replaced, keeping an omitted task, labels and conflicts, and its model in a new group."""
     tasks = parse_tasks(text)
     key = f"#{issue}"
-    for section in (tasks.in_progress, tasks.remaining, tasks.tracking, tasks.paused):
-        if any(r.key == key for r in section):
-            raise Refusal(f"{key} already has a row; a row lives in one table only")
+    old = next((r for r in _rows(tasks) if r.key == key), None)
+    if old is not None and old not in unplaced(tasks):
+        raise Refusal(f"{key} already has a row; a row lives in one table only")
+    lines = _lines(text)
+    if old is not None:
+        _remove(lines, "Remaining", {key})
+        tasks = parse_tasks("\n".join(lines))
     existing = next((g for g in groups(tasks) if g.id == group), None)
-    cells = (str(wave), group, str(issue), task or "Filed by /dispatch; read the issue", labels or "code",
-             depends or "OWNER", model or (existing.model if existing else "Opus"), conflicts or "none")
+    cells = (str(wave), group, str(issue), task or (old.cells[TASK] if old else "Filed by /dispatch; read the issue"),
+             labels or (old.cells[LABELS] if old else "code"), depends or "OWNER",
+             model or (existing.model if existing else old.cells[MODEL] if old else "Opus"),
+             conflicts or (old.cells[CONFLICTS] if old else "none"))
     if sent_back is not None:
         cells = _owner_marked(cells, sent_back)
-    lines = _lines(text)
     _place(lines, _line(cells, _cr(lines)))
     result = "\n".join(lines)
     groups(parse_tasks(result))
@@ -903,6 +929,27 @@ def _caller_cells(cells):
 
 def _rows(tasks):
     return tasks.in_progress + tasks.remaining + tasks.tracking + tasks.paused
+
+
+def unplaced(tasks):
+    """The Remaining rows a filing helper added that no session has placed: `board` never launches one."""
+    return [r for r in tasks.remaining if r.number is not None and UNPLACED in r.cells[DEPENDS]]
+
+
+def to_place(text, open_issues, holds=None):
+    """One line per issue a night places after an exit, by number: each open one with no row, and each row a filing
+    helper left unplaced but for a closed issue's. An issue filed after `open_issues` was read is in no list yet, so
+    its unplaced row is kept. One with no row that `holds` names is printed held, with the groups it waits on: a
+    still-running executor's filing has no row until its result is read, and placed now it could launch ahead of
+    the merge it builds on."""
+    tasks = parse_tasks(text)
+    known = getattr(open_issues, "known", None)
+    closed = frozenset() if known is None else known - open_issues
+    holds = holds or {}
+    found = {n: f"#{n}: held until {', '.join(holds[n])} exit" if n in holds else f"#{n}: no row"
+             for n in set(open_issues) - {r.number for r in _rows(tasks)}}
+    found.update({r.number: f"#{r.number}: unplaced as {r.group}" for r in unplaced(tasks) if r.number not in closed})
+    return [found[n] for n in sorted(found)]
 
 
 def _fresh_group(tasks):
@@ -1347,7 +1394,7 @@ TEXT_BREAK = "\n\n"
 
 def _low(row, open_issues):
     """Whether the row's issue is labelled `low`: by GitHub where the list gives its labels, else by the cell, which
-    is rewritten only when the row changes section."""
+    the helper rewrites only when the row changes section."""
     live = getattr(open_issues, "labels", {}).get(row.number)
     return "low" in ({label.strip().casefold() for label in row.cells[LABELS].split(",")} if live is None else live)
 
@@ -1364,8 +1411,8 @@ def board(text, today, bodies, open_issues, branch_source=lambda _branch: frozen
           kept=frozenset(), *, owned, resumed=None, restored=None, held_bodies=None):
     """One line per Remaining group, then a `low batch` line per wave and model where two or more groups of one, each
     ready, free and labelled `low`, may share a group, then, from `resumed` (group id to its line and its worktree), a
-    `resumed` line for each resumed group that is ready and a `resume held` line for each that is not: one a restored
-    question still holds is the interview's, as any row waiting on a human is."""
+    `resumed` or `approved` line for each such group that is ready and a `resume held` or `approval held` line for each
+    that is not: one a restored question still holds is the interview's, as any row waiting on a human is."""
     tasks = parse_tasks(text)
     held = _held(tasks, bodies if held_bodies is None else held_bodies, branch_source)
     out, resumed, ready_resumed, lows = [], resumed or {}, [], {}
@@ -1375,7 +1422,9 @@ def board(text, today, bodies, open_issues, branch_source=lambda _branch: frozen
         lifted = released([group], {group.id: (ok, why)}, open_issues, today, restored).get(group.id)
         by = next((c.ident or r.key for c, r in held
                    if overlaps(claim, group.id, _own_issues(group), c, c.ident or r.key, set(c.issues))), None)
-        readiness = (f"released: {lifted}" if lifted else "resumed" if ok and group.id in resumed
+        # The line opens on which of the two it is, `resumed` or `approved`.
+        lifting = resumed[group.id][0].split()[0] if group.id in resumed else None
+        readiness = (f"released: {lifted}" if lifted else lifting if ok and lifting
                      else "ready" if ok else f"not ready: {why}")
         out.append(" | ".join((group.id, f"wave {group.wave}", readiness,
                                "free" if by is None else f"taken by {by}", f"{len(claim.paths)} paths")))
@@ -1383,7 +1432,8 @@ def board(text, today, bodies, open_issues, branch_source=lambda _branch: frozen
             lows.setdefault((group.wave, group.model), []).append(group.id)
         if group.id in resumed:
             line, worktree = resumed[group.id]
-            ready_resumed.append(line if ok else f"resume held {worktree}: {group.id} is not ready: {why}")
+            held_by = "approval" if lifting == "approved" else "resume"
+            ready_resumed.append(line if ok else f"{held_by} held {worktree}: {group.id} is not ready: {why}")
     batches = [f"low batch: {', '.join(ids)} are each one ready low in wave {wave} on {model}"
                for (wave, model), ids in lows.items() if len(ids) > 1]
     return (out or ["no groups in Remaining"]) + batches + ready_resumed
@@ -1434,7 +1484,7 @@ def _placement(directory, issue):
 def _tasks_command(args, today):
     # The run's state.json is dispatch_run's, which imports this module, so it is reached at call time.
     from dispatch_run import (_close, _field, _note_placed, _record_move, _texts, berserk, left_open, load_state,
-                              record_handback, reused, run_dir)
+                              part_lines, record_handback, rest_held, reused, run_dir)
     directory = run_dir(args.root, args.run)
     # Only a run `start` opened is written to, so a mistyped name leaves no phantom state.json behind.
     state = load_state(directory)
@@ -1450,14 +1500,20 @@ def _tasks_command(args, today):
             return rewrite(text, _read(copy) if copy.is_file() else None, source)
         tasks = parse_tasks(text)
         if args.action == "place":
-            # The placed issue has no row yet, so it is never one a sent-back group held.
+            # The placed issue has no row yet, or an unplaced one no group ever moved, so no sent-back group held it.
             reason = reused(state, args.group, [f"#{args.issue}"])
             if reason is not None:
                 raise Refusal(reason)
             cells = _placement(directory, args.issue)
-            if left_open(state, args.issue):
-                # A merge that closed only the rest of its group sent this issue back, so it is marked as `back` marks.
-                return place(text, args.wave, args.group, args.issue, sent_back=berserk(state)[0], **cells)
+            merges = left_open(state.get("groups", {}), args.issue)
+            if merges:
+                why = rest_held(merges, args.issue)
+                if why:
+                    after.append(lambda: print(f"#{args.issue} waits on the owner: {why}"))
+                # Left out over an obstacle, or its rest a human's, it is marked as `back` marks; else placed as given.
+                mark = why or OWNER.search(cells.get("depends") or "OWNER")
+                return place(text, args.wave, args.group, args.issue, sent_back=berserk(state)[0] if mark else None,
+                             **cells)
             after.append(lambda: _note_placed(directory, args.issue))
             return place(text, args.wave, args.group, args.issue, **cells)
         if args.action == "move":
@@ -1487,6 +1543,8 @@ def _tasks_command(args, today):
             if status != "verified":
                 raise Refusal(f"{args.group} is {status or 'not launched'}, not a verified merge")
             after.append(lambda: _close(directory, args.group, "done"))
+            # Printed here and not by `result`, which a night resumed after it never runs again for this group.
+            after.extend(functools.partial(print, said) for said in part_lines(entry))
             return delete_in_progress(text, keys)
         if status in ("verified", "merged-claimed"):
             raise Refusal(f"{args.group} is {status}: a claimed merge is verified and done, never sent back")
@@ -1862,6 +1920,14 @@ def _parser():
     b.add_argument("--today")
     b.add_argument("--run")
     b.add_argument("--berserk", action="store_true")
+    p = sub.add_parser("to-place")
+    p.add_argument("--tasks", required=True)
+    p.add_argument("--run")
+    # A dispatched widening's check: the task list the config names unless --tasks gives one.
+    h = sub.add_parser("held")
+    h.add_argument("group")
+    h.add_argument("paths", nargs="+")
+    h.add_argument("--tasks")
     t = sub.add_parser("tasks")
     actions = t.add_subparsers(dest="action", required=True)
     # A day session's `done`, `back`, `place` and `rewrite` name no run; its list is the one the config names.
@@ -1952,14 +2018,27 @@ def main(argv=None, body_source=None, open_source=None, branch_source=None, week
             listed = OpenIssues.of(open_from())
             bodies = _bodies(tasks, directory, bodies_from, listed.updated)
             found, holds = resumes_from(groups(tasks))
+            approved, unapproved = dispatch_run.approvals(root, args.run, groups(tasks), listed, found)
+            found, holds = {**found, **approved}, holds + unapproved
             lines = {gid: (dispatch_run.resumed_line(gid, r), r.worktree) for gid, r in found.items()}
             out = board(text, today, bodies, listed, branch_from, *flag, owned=owned_from(), resumed=lines,
                         restored=dispatch_run.restored(found), held_bodies=_every_text(directory, bodies)) + holds
+            if directory is not None and dispatch_run.load_state(directory).get("conducted") is True:
+                out += dispatch_run.unanswered(root, tasks, bodies)
             if resumes_source is None:
                 # Last, so nothing above can refuse once a record is dropped and leave its one line unprinted. A board
                 # with no --run is a dry run, which writes nothing.
                 out += dispatch_run.gone_records(root, directory is not None)
             print("\n".join(out))
+        elif args.command == "to-place":
+            listed = OpenIssues.of(open_from())
+            holds = dispatch_run.filing_holds(dispatch_run.load_state(dispatch_run.run_dir(root, args.run)),
+                                              listed) if args.run else None
+            print("\n".join(to_place(_read(args.tasks), listed, holds) or ["none"]))
+        elif args.command == "held":
+            lines = held_paths(_read(args.tasks or task_list(root)), args.group, args.paths, bodies_from, branch_from)
+            print("\n".join(lines or ["free"]))
+            return 1 if lines else 0
         elif args.command == "tasks" and getattr(args, "run", None) is None:
             _day_command(args, issues_from_, merged_from, owned_from)
         elif args.command == "tasks":

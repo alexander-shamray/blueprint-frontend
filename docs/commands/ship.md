@@ -286,6 +286,27 @@ first one is, and so is a rebase that took the helper's `continue`: a conflict
 resolved by hand may have changed the head's own `sync_pr.py`, and the verify
 would then run the very file it is proving.
 
+**A sync cut before a check became required is rebased once, not stopped.** A
+pull request runs its head's workflow files, so a sync branch cut before a job
+was added to `main` and to the ruleset never reports it: every check it ran is
+green, and GitHub refuses the merge by policy, saying only that. A ruleset whose
+`strict_required_status_checks_policy` is false never asks for the rebase that
+would bring the job in. darkstore-backend#36 stopped so (#994).
+`sync_pr.py required-checks` reads the checks main's rules require and the ones
+`pr-checks.sh` reads on the pinned head, which are Actions jobs and commit
+statuses, a fine-grained token's read, and prints the missing ones and whether
+the head is behind `main`. Behind, a rebase onto `main` is what runs the new
+job, and step 6 already holds the rebase helper and the verify after it, so the
+sync takes it once and waits for the new head's checks. Level with `main`, or
+still missing after that rebase, no branch update is left that would bring the
+check in, so it is the CI-not-green stop, and the reason names the checks,
+since the policy sentence names none. The read follows a refused landing and
+never precedes the merge: `docs/harness/working-rules.md` *Pull requests*
+rebases an open pull request only once GitHub refuses its landing or reports
+it conflicting, and a check that never reported is refused only at the merge.
+A check an app other than Actions reports is not in that read, so a
+ruleset that requires one reads it as missing; none of the targets' does.
+
 **What was proved is what runs and merges, so the proof carries the head, and
 the first proof is not made by the tree it proves.** A `verify` run inside the
 worktree executes that head's own `sync_pr.py`, and a forged head carries one
@@ -324,6 +345,23 @@ answers no issue. `/ship` is granted `sync_pr.py` and the worktree helper in its
 frontmatter as well as in the settings, and the harness filer in its frontmatter
 alone: a dispatched run's reads must be named by its own grants, and one they do
 not name is the auto classifier's to refuse.
+
+**A hand-back names the issues that hold it on a line the dispatcher reads**,
+since `reason` is prose for a human. `taken again once closed:` is for
+target-local findings the re-take's review diff reads from main's tree, so their
+merged fix clears them. `held until superseded:` is for what no re-take of this
+head clears: a payload finding, whose fix this head does not carry, and a
+failing suite, whose old copy it does. Before the line, nothing kept the second
+kind from a later night, whose fresh round had no record of the finding and
+merged the head where it did not raise it again (#961). One such issue holds the
+head whatever else was found, so it is the one line written. A payload issue is
+named with its repository because the number alone is another issue in the
+target, and in the harness, whose own sync it can be, the repository is what
+says the finding is the payload's. The line is in `decisions` and not a key of
+its own: the sync that brings a change to the result's keys is run by its head's
+`ship.md` and judged by the dispatcher before it, which reads an unknown key as
+a crash and relaunches. An attended `/ship sync #<n>` is the owner's word and
+reads no earlier hand-back (`docs/commands/dispatch.md`, *Sync pull requests*).
 
 **A sync pull request has no task-list row**, attended or dispatched. It has
 no issue to key a row by, `/dispatch` reads it from `sync_pr.py list` rather
@@ -835,9 +873,10 @@ report clean because it was told to. The quoted `./` is load-bearing: Git
 Bash's MSYS layer rewrites a bare `origin/main:docs/…` argument into a Windows
 path and git refuses the revision, so this is the spelling that runs on every
 platform the harness job covers. The copy is still written by this session, so
-the reviewer cannot tell a branch-edited copy apart by reading it; it names
-the bar path in its `bar` field and `read` list, fails closed on an empty one
-or one without *What counts as a finding*.
+the reviewer cannot tell a branch-edited copy apart by reading it, which is
+`review_brief.py`'s to refuse; the reviewer names the bar path in its `bar`
+field and `read` list, and fails closed on an empty one or one without *What
+counts as a finding*.
 Its `skipped` holds `locality` or `bar` and nothing else, because this chain
 stops on any other entry: a vocabulary the profile writes and the runbook does
 not read is a round that read everything and stopped the chain (measured in
@@ -886,12 +925,30 @@ stay open to the ceiling, spend rounds carrying itself, and reach step 6 as
 open work nobody could do. So it is filed as the ceiling files it, the report
 says so, and the run continues. The base no longer denies an edit under
 `.claude/` (`docs/harness-boundaries.md`, *What bounds a session now*), so a
-finding there is fixed here like any other. A fix that needs a file outside
-the touch set is filed the same way, under `--dispatched` too: no helper or
-grant edits an open pull request's body, so its class and touch set rows
-cannot be widened to admit the file, and a fix made anyway is a locality
-finding of its own. #806 found it, from blueprint-admin#902, whose first round
-asked for a `README.md` fix outside its declared class.
+finding there is fixed here like any other. A fix that needs a file its
+class does not admit is filed the same way, under `--dispatched` too:
+`gh-pr-body.sh` refuses a description that changes an open pull request's
+class, and a fix made anyway is a locality finding of its own. #806 found
+it, from blueprint-admin#902, whose first round asked for a `README.md` fix
+outside its declared class.
+
+**A fix the pull request needs in a file outside its touch set, one its class
+admits, widens the row and is made**, without asking the owner, who ruled so
+on 2026-12-10 (#1010). Filing it instead left the pull request red until the
+owner widened the row by hand: blueprint-backend#2596's scaffold anchor kept
+`scaffold` red on PR #2595, and blueprint-admin PR #1118's count fix in
+`stack.spec.ts` kept `smoke-shard (2)` red, with a hand-back script that
+edited the body through `gh api`, round the helper that keeps the rows
+honest, and wrote nothing when its anchor missed. So `gh-pr-body.sh` takes a
+Touch set row that keeps every token as it was and appends each new one with
+its `(added: why)` reason, and still refuses a token changed, dropped or
+reordered and any change of class: what the row promised stays promised, and
+the reason names why it grew. Under `--dispatched`, a path another executor
+of the night holds would make two pull requests that collide, the very thing
+`/dispatch`'s grouping kept apart, so `dispatch_board.py held` reads the task
+list's *In progress* rows of every other group as the board reads them, a
+claim naming no path held in doubt, and a fix it refuses is filed as before.
+Its 1 and 2 are answers, not a helper failing, so neither stops the chain.
 
 **Why a full pass rather than a recheck** when a fix closed a `bug`-severity
 finding or the fixes since the last full pass change more than 400 lines: a
@@ -936,6 +993,32 @@ nothing looks like a branch with nothing wrong in it, and only one of those is
 worth merging on. The report gives the round number against the ceiling on
 every round, so a count the next resume throws away is at least visible in the
 run that spent it.
+
+**A round lost to this session's own brief is run once more.** An executor
+handed the reviewer the checkout's `docs/harness/working-rules.md` as the bar,
+the reviewer rightly read nothing, and the run stopped though it had named the
+cause itself (#975, from blueprint-backend#2570). `/dispatch` never relaunches
+a stopped group, so a green pull request waited for an owner with nothing to
+decide. The retry mends that and nothing else. It needs a reply in the declared
+shape and a fault this session can point to in what it sent, so a missing
+agent, a reply that is not the JSON and an empty `read` nobody can explain
+still stop. The failed try reviewed nothing, so it is neither a verdict nor one
+of the seven rounds. It is once for each round, because a second failure says
+the cause was not the one this session named. The input is prepared as for any
+round, so a retry is no way to a softer bar or to a reviewer told what the
+author thinks. The result and the pull request's body name it, since a reader
+of `rounds` alone would not see it; a sync's body is the sync workflow's own,
+so there the report and the result carry it.
+
+**`review_brief.py` checks the paths first, so the retry is rarely needed.**
+It takes the paths the brief will name and refuses one that is missing, is a
+link or is not directly under this checkout's `artifacts/review/`, an empty
+diff or bar, and a bar whose text is not `origin/main`'s
+`docs/harness/working-rules.md`, which a bar copied from the branch is not
+once the branch edits it. It prints the paths absolute, and the brief names
+those, so what was checked is what is handed over. It does not read the diff
+against git: a diff of the wrong range passes it, and step 5.1's lines are
+what hold the range.
 
 **Why the ceiling fixes small findings and batches the lows.** Filing one
 issue per open finding left about one new issue behind each pull request, so
@@ -1047,6 +1130,43 @@ something the merge can refuse.
 `mergeable` must be `MERGEABLE` and every check must pass. **A merge onto a
 red `main` is not a recommended option**, so a failed check stops here and is
 reported as what it is.
+
+**A red `commit-gate` or `closure-gate` judges text, and the text is this
+run's to change.** Every other red check is about the tree, the base or `main`,
+and stops. These two read the commit messages and the description, which no
+build or review depends on, and a run that could change neither handed a
+finished pull request to the owner over two lines (#949, from
+darkstore-frontend#39, whose remaining issues then waited on it). `/commit`,
+`/pr` and `gh-pr-create.sh` now ask both gates before anything is published, so
+this is the route for a text that slipped past them: a branch pushed by another
+route, an issue a commit closes and the description omits, which no check reads
+before the pull request is open, or a disagreement only GitHub's own parse
+shows.
+
+**One commit at a time, and the form is asked again after each.** A reword
+rewrites every commit above the one it names, so a second SHA from the first
+reading names nothing on the branch and the helper refuses it at exit 4, which
+is a stop.
+
+**A reword does not undo a clean review.** A round reads the diff and the tree,
+and `git-reword-pr.sh` refuses to publish a rewrite whose final tree is not the
+one it started from. So the new head differs from a reviewed one in its SHAs
+and one message, `git diff` between the two is empty, and that read, not the
+helper's word, is what lets the run record the new head as reviewed. The checks
+are not excused: they ran on a commit that is no longer the head, and the run
+returns to the top of the step for them. A rebase is the other case, since a
+replay onto a new base can change content, and it takes a recheck.
+
+**The wait after a new description drops `--fail-fast`.** The edit starts a new
+run on the same head, and until that run reports its own leg the newest
+`closure-gate` is the red one the edit answers, on which `--fail-fast` returns
+at once. Without it the watch lasts while anything is pending, which is nothing
+in the seconds before GitHub lists the new run, so a red that still links the
+old run has not read the new text and is waited for again. `pr-checks.sh` prints
+no link: there the wait starts a minute after the edit. A gate red in a run
+newer than the repair stops, so the repair ends. A sync's text is
+`harness_sync`'s, and its branch takes no commit, so a red gate there stays the
+stop.
 
 **A conflicted branch is a branch update, not a stop.** This row used to call
 it a question about the caller's tree, while `docs/harness/working-rules.md`,
@@ -1198,6 +1318,16 @@ agent's reply wakes it the same way. Reading the task's output before the
 exit is a poll and costs a wake each time, so nothing reads it until then.
 This is `docs/harness/token-rules.md`'s *Waits*, applied where the runbook
 waits.
+
+**The wait names its `timeout`**, and so does a sync's step 2 over its suites.
+A dispatched run is a `claude -p`, which stops a background command that names
+none after ten minutes, and each stop is a wake that learned nothing
+(blueprint-harness#937). 7200000 is the longest such a session takes unless
+its environment raises it, and it is past the hour `pr-checks.sh --watch`
+gives itself, so the helper's own line is what ends that wait. A wait the
+limit stopped says nothing about the checks, so it is started once more;
+stopped again, the checks have been pending for four hours, and that is the
+gate not having run.
 
 **Where `gh pr checks` is refused, `pr-checks.sh <n> --watch` is the wait.**
 `gh pr checks` reads check runs. Any token reads those of a public
@@ -1523,6 +1653,18 @@ and they are the questions `/ship` has no recommended option for:
   dispatcher's interview records each answer, so a decision missing from it
   is one the owner was not asked.
 
+**The owner's approval of the pull request answers both.** A group handed back
+with its pull request open can be launched again on the owner's
+`agent-merge-ok` (`docs/commands/dispatch.md`, *An approved pull request*), and
+the launcher's `(approved: …)` clause names that pull request. The owner was
+asked about it as it stands, the missing resource or the reserved decision
+included, or, where a conductor's setting put the label on, about either first,
+under `## Owner decisions`, so a second hand-back on either would ask what was
+just answered.
+The clause settles nothing else: the review runs from a full pass, as on any
+open pull request, and every stop, gate and refusal holds. The launcher refuses
+a task text that carries the clause, as it refuses `--berserk` there.
+
 **An edit under `.claude/` was a third, and is not now.** It was handed back
 while the base denied it, since such a change could only land as a script the
 owner ran, which nobody runs at night. The Edit-deny lift lets the session
@@ -1543,8 +1685,15 @@ report shows in place of the report nobody read.
 **A low batch hands back one issue, not all of them.** Its issues share a
 severity and perhaps nothing else, so one that meets either case is left out
 and the others merge (`docs/commands/dispatch.md`, *Low batches*). That is
-settled before the PR opens, since no helper edits its body after and the
-closing lines are in it; a hand-back found later is the whole group's.
+settled before the PR opens: after that the issue's edits are in commits a
+round has read, which rewording their closing lines does not take out, so a
+hand-back found later is the whole group's.
+
+**An issue too large for one pull request lands in parts**, and the result says
+so, since the dispatcher cannot tell from a merge whether the issue it left open
+met an obstacle or has work left that needs nobody
+(`docs/commands/dispatch.md`, *An issue landed in parts*). The part stands alone
+on `main` because nothing promises the next one lands that night.
 
 **`--berserk` lifts the second of those, for one run.** A run the owner started
 with `/dispatch --berserk` asks nothing first, so a decision the issue reserves
@@ -1641,7 +1790,13 @@ of seventeen executors still ended their turn on one of those two reports
 (blueprint-harness#378), each shaped as a command's final reply, which a
 session running them as `/ship`'s steps took for its own end. So the
 result is named as the turn's one end, and
-`test_ship_dispatched.py` pins both halves of the sentence. The same
+`test_ship_dispatched.py` pins both halves of the sentence. It says the
+table and the apply line come only after the result since
+blueprint-admin's D4, on night 20261209-091855, ended after step 3 on an
+apply line naming a read its own grants held (blueprint-harness#993). The
+dispatcher now relaunches such an ending once
+(`docs/commands/dispatch.md`, *Waking*), but a relaunch costs a session,
+so the runbook still says it. The same
 absence shapes the shell: a command the grants do not
 name is the auto classifier's to approve or refuse
 (`docs/harness-boundaries.md`, *Headless dispatched sessions*), and a
@@ -1705,6 +1860,8 @@ argument's leading `#<group>-<n>[+<n>]` tag, which the launcher builds, and
 the executor's own worktree, under the gitignored `artifacts/`, where the
 dispatcher copies it from. `Write` is already granted, so the result adds
 no grant; one that needed a grant would be a wider change than the
-design's §6.2, and the suite pins the list. The one grant beyond it is the
+design's §6.2, and the suite pins the list. Two grants go beyond it: the
 hand-back record's helper, `dispatch_board.py handoff`, since a record
-typed with `Write` named a receipt the dispatcher never found.
+typed with `Write` named a receipt the dispatcher never found, and
+`dispatch_board.py held`, which step 5.2's widening asks before it adds a
+path another executor of the night may hold.
