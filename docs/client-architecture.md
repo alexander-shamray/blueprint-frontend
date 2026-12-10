@@ -1706,6 +1706,30 @@ says: a package added, or a floor the application depends on, as the camera
 row's is. A pin below a floor §11 gives a reason for still contradicts it, and
 a review raises that. Spec §11's table is left as written.
 
+### The read by id returns a page, and a seller's draft has no price
+
+*The claim.* The entry *Product detail is a route* above: `GET
+/v1/catalog/products/{id}` returns the listing's own `ProductSummaryDto`, so
+there is no detail type to mirror. Spec §2's table gives `/products/mine` as
+the listing's row and `withdrawnAt`, the row's price always present.
+
+*What is true.* The read by id now returns `ProductPageDto`
+(`ProductEndpoints.cs`, `GetProduct`), which opens with the listing's seven
+members and adds the page's text, attributes, category and gallery (backend
+ADR-284, ADR-295, ADR-298, ADR-300). The listing still declares no response
+schema, so Catalog's document has no `ProductSummaryDto` at all. A seller may
+now keep a draft (backend ADR-293), and `OwnProductDto` carries its missing
+price as a null `amount` and `currency`.
+
+*Where it shows.* `ProductSummary` in `core/api/types.ts` stays the listing's
+row and is read from both endpoints; `e2e/wire-drift.ts` holds it to
+`ProductPageDto`, the one published schema whose members it reads. The page's
+extra members are not read until a screen shows them. `OwnProduct`'s `amount`
+and `currency` are nullable, and `OwnProductsComponent` shows a priceless row as
+"No price yet" and offers it no reprice, since a reprice sends the row's own
+currency and that row has none. This entry supersedes that sentence of the
+entry above and that row of the spec, both left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the

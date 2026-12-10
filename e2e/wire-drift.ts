@@ -52,7 +52,9 @@ export const CHECKED: Readonly<Record<string, Checked>> = {
   // exists; `/products/mine` publishes the same generic as `CursorPageOfOwnProductDto`,
   // which holds the two fields `CursorPage<T>` owns. The element type is `T`'s to check.
   CursorPage: { direction: 'read', service: 'catalog', schema: 'CursorPageOfOwnProductDto' },
-  ProductSummary: { direction: 'read', service: 'catalog', schema: 'ProductSummaryDto' },
+  // The read by id returns `ProductPageDto`, which opens with the listing's row, and the
+  // listing publishes no schema of its own; `types.ts` argues it.
+  ProductSummary: { direction: 'read', service: 'catalog', schema: 'ProductPageDto' },
   PublishProductCommand: { direction: 'sent', service: 'catalog', schema: 'PublishProductCommand' },
   OwnProduct: { direction: 'read', service: 'catalog', schema: 'OwnProductDto' },
   WithdrawProductRequest: { direction: 'sent', service: 'catalog', schema: 'WithdrawProductRequest' },
