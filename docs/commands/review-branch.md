@@ -62,16 +62,19 @@ cannot be true of the system described — not pure style taste. Prefer:
    `| Touch set |` rows say what this branch may edit, and
    `bash .claude/scripts/pr-locality.sh <n>` — `<n>` from
    `bash .claude/scripts/pr-for-branch.sh` — judges every changed path
-   against them and prints one `class` line and one `inside <path>` or
-   `outside <path>` line per file. **It never prints the rows**: the set is
-   the author's text, and a path grammar cannot keep prose out of a path,
-   so the helper consumes the cell and only its own two words leave. Each
-   `outside` line is a finding. The class is final once the PR is open,
-   so its resolution is never a different class: a narrower diff, its fix
-   filed rather than made, or the Touch set row grown where
-   `.claude/commands/pr.md`, *The class and the touch set*, admits it
-   (`docs/change-locality.md` §3). Whether the row may grow is that
-   file's alone, so this item holds on either side of a sync that moves it.
+   against them and prints one `class` line and one `inside <path>`,
+   `outside <path>` or `outside-class <path>` line per file. **It never
+   prints the rows**: the set is the author's text, and a path grammar
+   cannot keep prose out of a path, so the helper consumes the cell and only
+   its own words leave. Each `outside` and `outside-class` line is a
+   finding. The class is final once the PR is open, so the resolution is
+   never a different class: an `outside-class` path, which the class does
+   not admit and so no row can, is answered only by a narrower diff or its
+   fix filed rather than made; an `outside` path by those, or by the Touch
+   set row grown where `.claude/commands/pr.md`, *The class and the touch
+   set*, admits it (`docs/change-locality.md` §3). Whether the row may grow
+   is that file's alone, so this item holds on either side of a sync that
+   moves it.
    Where the helper prints nothing or cannot run — a `--local` review with
    no PR yet, or a body carrying neither row — say so and skip this check
    rather than inferring a class. **Nothing enforces the

@@ -55,11 +55,14 @@ docs/commands/review-branch.md, *What counts as a finding*) Prefer:
 6. **A file outside the declared touch set.**
    `bash .claude/scripts/pr-locality.sh <n>` — `<n>` from
    `bash .claude/scripts/pr-for-branch.sh` — prints one `class` line and one
-   `inside <path>` or `outside <path>` line per changed file, and never the
-   rows. Each `outside` line is a finding. The class is final once the PR
-   is open, so its resolution is never a different class: a narrower diff,
-   its fix filed, or the Touch set row grown where `.claude/commands/pr.md`,
-   *The class and the touch set*, admits it (`docs/change-locality.md` §3).
+   `inside <path>`, `outside <path>` or `outside-class <path>` line per
+   changed file, and never the rows. Each `outside` and `outside-class` line
+   is a finding. The class is final once the PR is open, so the resolution
+   is never a different class: an `outside-class` path, which the class does
+   not admit, is answered only by a narrower diff or its fix filed; an
+   `outside` path by those, or by the Touch set row grown where
+   `.claude/commands/pr.md`, *The class and the touch set*, admits it
+   (`docs/change-locality.md` §3).
    Where the helper prints nothing or cannot run — a `--local` review with
    no PR yet, or a body carrying neither row — say so and skip the check
    rather than inferring a class. **Nothing
