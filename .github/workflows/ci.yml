@@ -674,8 +674,8 @@ jobs:
   # on a pull request alone, and a gate with no step there and no job of its own here would run
   # nowhere. The loop finds the directories, so a suite a sync adds is covered with no line here,
   # and finding none fails. Each suite runs from its own directory, as gates.yml runs it. Named
-  # apart from gates.yml's `gates` job, so a pull request shows one check of each name.
-  gate-suites:
+  # apart from gates.yml's `gates` and `gate-suites`, so a pull request shows one check of each.
+  gate-suites-all:
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -940,8 +940,8 @@ jobs:
   # `commits` is not in `needs` because it never runs on a push.
   main-red:
     needs:
-      [web, audit, e2e, gate-suites, workflow-lint, harness, harness-windows, issue-form, android,
-      ios-config, ios-build]
+      [web, audit, e2e, gate-suites-all, workflow-lint, harness, harness-windows, issue-form,
+      android, ios-config, ios-build]
     # A job that hits its timeout or that no runner picks up reports `cancelled`, and `failure()`
     # is false for that. The `concurrency` block above never cancels a push to main, whose group
     # is its own commit's, so the one false alarm is somebody's own cancel. A first attempt files

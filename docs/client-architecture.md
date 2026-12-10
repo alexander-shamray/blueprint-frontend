@@ -1869,8 +1869,10 @@ with a token that may read the checkout and the issues and nothing more
 (#359).
 `.github/issue-form-gate/README.md` owns what it reads and claims.
 
-The `gate-suites` job runs every suite under `.github/*/` from its own
-directory, then `plan_size_gate.py` (#404). The `Gates` workflow,
+The `gate-suites-all` job runs every suite under `.github/*/` from its own
+directory, then `plan_size_gate.py` (#404); it took that name in #875, since
+`gates.yml`'s own `gate-suites` job would otherwise show a second check of the
+same name. The `Gates` workflow,
 `.github/workflows/gates.yml`, runs each gate and its suite on a pull request
 alone, and `plan-size-gate` is none of its steps, so this job is what runs them
 on a push to `main`. It finds the directories rather than naming them, so a
