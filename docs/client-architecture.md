@@ -1942,8 +1942,8 @@ rather than following the other three onto `ubuntu-latest`: the claim above is
 about an image, and `ubuntu-latest` is a label that moves.
 
 The same job caches the artifacts Gradle resolves, its `caches/modules-2`,
-through `setup-java` (#865), and nothing Gradle derives from them (§15). Without
-it every run fetched the whole dependency graph, and Maven
+through `setup-java` (#865), and nothing Gradle compiles from them (§15).
+Without it every run fetched the whole dependency graph, and Maven
 Central answered the hosted runners with `429 Too Many Requests`. The key
 hashes the committed Gradle files and
 `android/gradle/verification-metadata.xml` (§15), so a dependency change is
