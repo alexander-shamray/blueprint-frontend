@@ -39,4 +39,4 @@ blueprint-harness's own `payload-suites` job is the shape this copies.
 **It reads the text, not a YAML parser's view.** CI's Python has no YAML
 library, and a gate that needs a `pip install` gets skipped, so it parses
 the lines `ci.yml` writes, comments removed, and a reshaped matrix fails it
-rather than slipping past. The `gate-suites` job runs it.
+rather than slipping past. `ci.yml`'s `gate-suites-all` job runs it.
