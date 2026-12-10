@@ -33,6 +33,7 @@ function product(id: string, withdrawnAt: string | null = null): OwnProduct {
     currency: 'EUR',
     publishedAt: '2026-10-18T02:57:27Z',
     withdrawnAt,
+    status: 'Published',
     quantityAvailable: null,
   };
 }
@@ -614,10 +615,12 @@ describe('OwnProductsComponent', () => {
       expect(rows[1].querySelector('[data-testid="reprice"]')).toBeNull();
     });
 
-    it('says a draft has no price yet, offers it no Reprice and sends none for it', async () => {
-      await listed({ ...product('a'), amount: null, currency: null });
+    it('says a draft is one and has no price yet, offers it no Reprice and sends none', async () => {
+      await listed({ ...product('a'), amount: null, currency: null, status: 'Draft' });
 
       const row = fixture.nativeElement.querySelector('[data-testid="own-product"]');
+      expect(row.querySelector('[data-testid="draft"]')?.textContent).toContain('not on sale');
+      expect(row.textContent).not.toContain('Published');
       expect(row.querySelector('[data-testid="unpriced"]')?.textContent).toContain('No price yet');
       expect(row.querySelector('[data-testid="reprice"]')).toBeNull();
       expect(row.querySelector('[data-testid="withdraw"]')).not.toBeNull();

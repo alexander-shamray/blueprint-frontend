@@ -1714,18 +1714,20 @@ there is no detail type to mirror. Spec §2's table gives `/products/mine` as
 the listing's row and `withdrawnAt`, the row's price always present.
 
 *What is true.* The read by id now returns `ProductPageDto`
-(`ProductEndpoints.cs`, `GetProduct`), which opens with the listing's seven
-members and adds the page's text, attributes, category and gallery (backend
-ADR-284, ADR-295, ADR-298, ADR-300). The listing still declares no response
-schema, so Catalog's document has no `ProductSummaryDto` at all. A seller may
-now keep a draft (backend ADR-293), and `OwnProductDto` carries its missing
-price as a null `amount` and `currency`.
+(`ProductEndpoints.cs`, `GetProduct`), which opens with the listing's members,
+of which `ProductSummary` reads the first seven, and adds the page's text,
+attributes, category and gallery (backend ADR-284, ADR-295, ADR-298, ADR-300).
+The listing still declares no response schema, so Catalog's document has no
+`ProductSummaryDto` at all. A seller may now keep a draft (backend ADR-293),
+which `OwnProductDto` marks with a `status` of `Draft` and whose missing price
+it carries as a null `amount` and `currency`.
 
 *Where it shows.* `ProductSummary` in `core/api/types.ts` stays the listing's
 row and is read from both endpoints; `e2e/wire-drift.ts` holds it to
 `ProductPageDto`, the one published schema whose members it reads. The page's
-extra members are not read until a screen shows them. `OwnProduct`'s `amount`
-and `currency` are nullable, and `OwnProductsComponent` shows a priceless row as
+extra members are not read until a screen shows them. `OwnProduct` reads
+`status`, and its `amount` and `currency` are nullable. `OwnProductsComponent`
+says a draft is not on sale rather than published, shows a priceless row as
 "No price yet" and offers it no reprice, since a reprice sends the row's own
 currency and that row has none. This entry supersedes that sentence of the
 entry above and that row of the spec, both left as written.
