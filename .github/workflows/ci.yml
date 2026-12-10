@@ -279,7 +279,8 @@ jobs:
 
   # Whether `e2e-shard` runs: tools/e2e-reach/README.md owns the rule, and a pull request is judged
   # by its base's copy, as `audit` judges the lockfile, so it cannot edit its own run away. Depth 2
-  # keeps the merge commit's parents, which the decision compares.
+  # keeps the merge commit's parents, which the decision compares. It also decides whether
+  # `workflow-lint` runs, on this runner rather than one of its own.
   e2e-reach:
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
@@ -288,11 +289,42 @@ jobs:
     timeout-minutes: 5
     outputs:
       test: ${{ steps.reach.outputs.test }}
+      lint: ${{ steps.lint.outputs.lint }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
+      # `lint=false` only when the change names paths and none is a workflow, an action or the
+      # lint's own fixture: a pull request read from its merge commit, a push from the range it
+      # pushed, and anything unread lints. The pattern must match a workflow and miss a source
+      # file before it decides, so a pattern that stopped matching fails here, not silently.
+      - name: Decide whether workflow-lint runs
+        id: lint
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          lints() { grep -qE '^\.github/(workflows|actions|workflow-lint)/'; }
+          lints <<< .github/workflows/ci.yml
+          lints <<< .github/actions/setup/action.yml
+          if lints <<< src/main.ts; then exit 1; fi
+          changed() {
+            case "$GITHUB_EVENT_NAME" in
+              pull_request)
+                git rev-parse -q --verify 'HEAD^2' > /dev/null &&
+                  git -c core.quotePath=false diff --name-only --no-renames 'HEAD^1' HEAD
+                ;;
+              push)
+                git fetch -q --no-tags --depth=1 origin "$BEFORE" &&
+                  git -c core.quotePath=false diff --name-only --no-renames "$BEFORE" HEAD
+                ;;
+              *) return 1 ;;
+            esac
+          }
+          lint=true
+          if paths=$(changed) && [ -n "$paths" ] && ! lints <<< "$paths"; then lint=false; fi
+          echo "lint=$lint" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -663,8 +695,11 @@ jobs:
   # actionlint reads what the text gates do not: expression syntax, step-output references, action
   # input names and, through the runner's shellcheck, the shell in a `run:` block;
   # .github/workflow-lint/README.md owns the claim. The binary is pinned by version and checked
-  # against its release's published digest, so the download is the one that was read.
+  # against its release's published digest, so the download is the one that was read. It runs
+  # unless `e2e-reach` said the change touches nothing it lints; skipped, the check still reports.
   workflow-lint:
+    needs: e2e-reach
+    if: ${{ !cancelled() && needs.e2e-reach.outputs.lint != 'false' }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
