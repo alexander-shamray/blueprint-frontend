@@ -61,6 +61,13 @@ class EveryTrackedPathHasAClass(unittest.TestCase):
             self.assertTrue(any(admits(t, path) for t in classes["D"]), path)
             self.assertTrue(any(admits(t, path) for t in classes["E"]), path)
 
+    def test_a_wire_type_and_its_drift_row_move_together_in_class_c(self):
+        # CHECKED names the schema each wire type is held to, docs/change-locality.md section 3;
+        # the rest of e2e/ stays A's and D's.
+        classes = class_map()
+        self.assertTrue(any(admits(t, "e2e/wire-drift.ts") for t in classes["C"]))
+        self.assertFalse(any(admits(t, "e2e/wire-drift.spec.ts") for t in classes["C"]))
+
 
 if __name__ == "__main__":
     unittest.main()

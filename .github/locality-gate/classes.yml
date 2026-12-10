@@ -19,10 +19,12 @@ B:
   - 'public/**'
   - 'docs/client-architecture.md'
 
-# C -- a rule moved. Code and specs, one client-architecture section, and the
-# spec section it amends.
+# C -- a rule moved. Code and specs, one client-architecture section, the
+# spec section it amends, and the wire types' drift table, which moves with
+# the type it checks.
 C:
   - 'src/**'
+  - 'e2e/wire-drift.ts'
   - 'docs/client-architecture.md'
   - 'docs/superpowers/specs/**'
 
