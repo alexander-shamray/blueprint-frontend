@@ -724,14 +724,16 @@ jobs:
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
           npm install -g --ignore-scripts "npm@$v"
-      # Restores Gradle's caches and the wrapper, and saves them when the job passes, so a run
-      # that hits the key asks no repository for what is cached. The default key misses the
-      # checksum file, which lists every artifact the build resolves, an npm bump's included.
+      # Restores the resolved artifacts, and saves them when the job passes, so a run that hits
+      # the key asks no repository for them. Only modules-2, which the checksum file holds to a
+      # hash: Gradle runs what it derives from them, compiled build scripts included, unchecked.
+      # The default key misses that file, which lists every artifact, an npm bump's included.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          cache-path: ~/.gradle/caches/modules-2
           cache-dependency-path: |
             android/**/*.gradle*
             android/**/gradle.properties
@@ -782,9 +784,12 @@ jobs:
           fi
       # The wrapper downloads its distribution on first use. Fetching it alone, retried,
       # means a failed download is not a failed build and a failed build is not run again.
+      # setup-java restores the wrapper's directory whatever cache-path says, and the wrapper
+      # checks distributionSha256Sum only when it downloads, so the restored copy goes first.
       - name: Fetch the Gradle distribution
         working-directory: android
         run: |
+          rm -rf ~/.gradle/wrapper/dists
           for attempt in 1 2 3; do
             ./gradlew --version && exit 0
             echo "The Gradle wrapper's download failed (attempt $attempt)." >&2

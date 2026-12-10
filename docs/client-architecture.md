@@ -1941,8 +1941,9 @@ sets `ANDROID_HOME` itself. That job therefore pins `runs-on: ubuntu-24.04`
 rather than following the other three onto `ubuntu-latest`: the claim above is
 about an image, and `ubuntu-latest` is a label that moves.
 
-The same job caches Gradle's directories and the wrapper through `setup-java`
-(#865). Without it every run fetched the whole dependency graph, and Maven
+The same job caches the artifacts Gradle resolves, its `caches/modules-2`,
+through `setup-java` (#865), and nothing Gradle derives from them (§15). Without
+it every run fetched the whole dependency graph, and Maven
 Central answered the hosted runners with `429 Too Many Requests`. The key
 hashes the committed Gradle files and
 `android/gradle/verification-metadata.xml` (§15), so a dependency change is
@@ -2419,22 +2420,28 @@ written again, which needs the Android SDK; `docs/testing.md` has the command.
 > above is the claim as it stood.
 
 **A run on a restored Gradle home is held to
-`android/gradle/verification-metadata.xml`, but not the Gradle it restores
-(#868).** Since #865 the `android` job can start on a
-Gradle home from its cache (§14), and a build there hashes each artifact under
-`caches/modules-2` again before it uses it. On a warm home, a build refused a
-`google-services` jar on the buildscript `classpath`, and then an
-`androidx.core` AAR, each altered in the cache after a passing build, and
-passed with both put back. The instrumented copy of a `classpath` jar, which
-Gradle derives under `caches/<version>/transforms` and no checksum names, was
-written again from the verified jar by the next build after it was altered;
-Gradle's other derived caches were not tried. The wrapper is not held the same
-way: it checks `distributionSha256Sum` when it downloads the archive, and a
-jar altered in the unpacked distribution ran `./gradlew --version` without
-complaint. A run that restores the wrapper's cache entry therefore runs the
-Gradle the run that saved it left there. Only a run of this repository's
-workflows saves that entry, and a pull request's is restored by that pull
-request's runs alone.
+`android/gradle/verification-metadata.xml`, and the cache restores nothing
+else that Gradle would run (#868, #870).** Since #865 the `android` job can
+start on a Gradle home from its cache (§14), and a build there hashes each
+artifact under `caches/modules-2` again before it uses it. On a warm home, a
+build refused a `google-services` jar on the buildscript `classpath`, and then
+an `androidx.core` AAR, each altered in the cache after a passing build, and
+passed with both put back. On a checkout with no `android/.gradle`, as CI's
+is, it refused the jar again when the alteration kept its size and
+modification time, with the home's own file-hash cache in place. What Gradle
+derives from those artifacts is not held the same way: with every compiled
+build-script class under `caches/jars-9` overwritten, the next build loaded
+them as they were and failed, so a valid replacement would have run. The
+cache's path is therefore `caches/modules-2` alone, and each run derives the
+rest again: a clean debug build on a home holding only that directory passed
+with `--offline`, so no repository is asked for anything, and took longer than
+on the whole home. Gradle's parsed copy of the module metadata, under
+`modules-2/metadata-*`, was not tried. The wrapper's directory is restored as
+a cache entry of its own whatever that path says, and the wrapper checks
+`distributionSha256Sum` only when it downloads the archive: a jar altered in
+the unpacked distribution ran `./gradlew --version` without complaint. So the
+job deletes `wrapper/dists` before it fetches the distribution, and each run
+downloads and checks it again.
 
 ---
 
