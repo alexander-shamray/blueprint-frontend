@@ -20,6 +20,29 @@ disagreement: comparing that direction would make a commit keyword
 mandatory, which no rule here states. A test pins that absence, because the
 symmetry argument is what produces the missing comparison.
 
+## Before it is published
+
+`--body <file> --repository <owner/name>` judges a description no pull request
+has yet: `gh-pr-create.sh` and `gh-pr-body.sh` run it and publish nothing it
+refuses. GitHub's parse does not exist then, so this gate's own reading of the
+closing lines stands in for it against the `| Closes |` row, and the commits
+are not read. It answers early and replaces nothing: the gate below still
+judges the open pull request by GitHub's parse.
+
+## A dispatched executor's group
+
+A description that names no issue and closes none agrees with itself, so both
+comparisons pass it, and a dispatched pull request whose body named its issue
+only by its group tag merged green with the issue still open
+(blueprint-harness#1003). So `dispatch_run.py` exports the group's issue
+numbers to each executor as `HARNESS_DISPATCH_ISSUES`, and the two helpers
+that publish a description pass them as `--group`. Each issue there must then
+be closed by the description, the `| Closes |` row and a bare closing line
+agreeing as above, or named `Refs #n` or `Part of #n`, which is how a part
+landed or an issue a low batch leaves open is named. Only the description is
+held to the group: the gate on the open pull request runs in CI, where no
+group is known.
+
 ## Where it fails open, and what closes it
 
 Half of what is compared is GitHub's parse and half is this gate's regex, so
@@ -73,13 +96,15 @@ testable without a network. The live invocation is in
 ## How it runs
 
 The `gates` job in [`gates.yml`](../workflows/gates.yml), which runs every
-gate of the pull request in one job, while the `closure-gate` leg of its
-`report` job, which checks nothing out, concludes as this gate did and is the
-`closure-gate` check, on every pull request with no path filter, and on
-`edited` as well as pushes, because a description edit with no push behind
-it can break the claim. **The gate that judges is read out of the base
-commit**, while the suite runs the branch's copy, so a pull request cannot
-supply its own judge; a base carrying no gate fails rather than falling back.
+gate of that workflow but the duplication gate and posts this one's verdict
+on the head as the `closure-gate` commit status, the `closure-gate` check,
+on every pull request with no path filter, and on `edited` as well as
+pushes, because a description edit with no push behind it can break the
+claim; each run marks the check pending before it judges, so the verdict on
+the old description does not stand meanwhile. **The gate that judges is read
+out of the base commit**, while the suite runs the branch's copy, so a pull
+request cannot supply its own judge; a base carrying no gate fails rather
+than falling back.
 The suite runs only after every verdict is fixed, so head test code cannot
 alter the run ahead of it; a red suite fails the `gates` job rather than the
 `closure-gate` check. The workflow file itself is still the

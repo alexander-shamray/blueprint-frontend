@@ -30,10 +30,13 @@ reason and its limits.
   `feat(<scope>):`, `fix:`, `chore:`, `refactor:`, `test:` — and the body
   argues the change. The subject names what changed in words a reviewer
   would search for — a file, a symbol, a behaviour — and leaves the
-  aphorism to the body. The commit gate refuses a type outside that set.
+  aphorism to the body. The commit gate refuses a type outside that set;
+  `commit-form.sh` asks it before a push, and `git-reword-pr.sh` rewords a
+  commit an open pull request already carries.
 - **A `Closes #n` in a commit body fires on merge whatever the description
-  says**, so the description is reconciled to the commits and never the
-  reverse.
+  says**, so the description is reconciled to the commits, and a commit whose
+  closure is itself wrong is reworded before the merge, after which nothing
+  can be.
 - **Every commit carries `PR: #<n>`, and every intermediate commit
   builds.** A pull request lands by rebase, so the trailer is the only
   record of which pull request a commit on `main` came from; `/pr` adds it
@@ -156,10 +159,10 @@ produces (`docs/harness-local.md` *Review examples*):
 1. **Incomplete reconciliation**: a rule or fix this change states that
    the corpus still violates in the same change set.
 2. **A file outside the declared touch set**, resolved by a narrower
-   diff, never by a widened row or a different class: both rows are final
-   once the pull request is open, so a fix that needs a file outside them
-   is filed, not made (`.claude/commands/pr.md`, *The class and the touch
-   set*). Where the
+   diff, or, for a fix the pull request needs in a file its class admits,
+   by a Touch set row widened with the file's `(added: why)` reason; never
+   by a different class, which is final once the pull request is open
+   (`.claude/commands/pr.md`, *The class and the touch set*). Where the
    target has no contract, or its locality check prints nothing or cannot
    run, say so and skip; never infer a class.
 
@@ -241,6 +244,14 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
 - **A test that puts an executable on `PATH` writes both forms**: a
   `<name>.cmd` and a `#!/bin/sh` `<name>` made executable, or CI's Linux
   runner finds the real one.
+- **A polling loop in a command has a limit and looks at what it waits
+  for.** It counts its passes or runs under a `timeout`, and each pass
+  checks that the thing waited on is still alive, leaving with an error
+  when it is not: `until docker exec … await_startup; do sleep 2; done` on
+  a container that had died after three seconds stood 23 minutes
+  (blueprint-harness#954). A dispatched executor's hung command is ended
+  by `run` (`docs/commands/dispatch.md`, *A hung command*), but that is
+  the net, not the limit.
 - **A fix to a script under `.claude/` lands with the case in its suite
   that failed before it**, and a script with no suite gets one before its
   second fix: a fix no case pins is one the next pull request makes again.
@@ -318,6 +329,41 @@ a person:
   anything else above it: the files written, each anchor that missed.
   Two night-time scripts wrote `APPLIED to <path>` and per-file `written`
   lines, and no helper could tell either from a failure.
+- **An edit tests whether it is already made before it tests an anchor**,
+  so a rerun after any route to the same end writes `applied`: a script
+  that checked its anchor first wrote `failed` once a corrected script had
+  made its edit, and the group stayed held (blueprint-harness#1012). A
+  script that writes a pull request's body hands it to `gh-pr-body.sh`,
+  whose check of the Touch set's grammar a `gh api` write skips.
+  `dispatch_board.py handoff` and `replace` refuse a script whose first
+  test of an anchor, a line naming one beside `if`, `elif`, `while`,
+  `assert`, `grep`, `unless` or `[[`, comments aside, comes before any line
+  naming `already` beside one of those words or in the block such a line
+  opens, by indentation or a shell's `then` and `fi`, the main guard's
+  aside, so a docstring or a `print` outside such a block, naming none
+  of them, counts for nothing; and one that edits a pull request's
+  description, by `gh pr edit --body` or a `pulls/` write of `body=` in
+  one call, its lines continued by `\` or a trailing comma or bracket and
+  its argument list ended by the `]` closing it, a subscript's aside where
+  at most one more is nested in it, as `argv[ix[0]]`, without naming
+  `gh-pr-body.sh`. The script `result` writes for the owner's own commands
+  is not read so.
+
+**With a channel connected, the session runs its own script**
+(`.harness/agent-rules.md`, *Deciding and handing over*). It writes it under
+`artifacts/handoff/` and runs `bash artifacts/handoff/<script>` or `py -3.12
+artifacts/handoff/<script>`. The base settings' `ask` rules cover those two
+spellings, and the same under `.claude/worktrees/<slug>/` from the main
+checkout, and nothing wider, so Claude Code prompts for each, under auto mode
+too, where the classifier would otherwise decide it unasked; the Telegram
+channel relays that prompt to the owner with Allow and Deny
+(`claude/channel/permission`), where a `!` line could not be pasted. Allow is
+the owner's approval, Deny the owner's no, and the receipt is read as for any
+script. A session with no channel, a script that runs a command the managed
+deny core denies or edits outside the checkout, which no prompt may approve,
+and a run a guard or the classifier refuses keep the `!` line, the message
+saying which. A headless session never runs one: its prompt has nobody to
+answer it.
 
 A `/ship --dispatched` executor writes its script under
 `artifacts/handoff/` in its own worktree, since the dispatcher removes the
