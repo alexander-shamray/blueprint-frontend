@@ -52,8 +52,9 @@ export interface PublishProductCommand {
 
 /**
  * Catalog.Application/Products/GetOwnProducts/OwnProductDto.cs — `OwnProductDto`.
- * The listing's row and `withdrawnAt`: a seller's own list keeps a withdrawn
- * product, where the listing leaves it out (backend ADR-074).
+ * The listing's row, its price missing on a draft, with `withdrawnAt` and `status`: a
+ * seller's own list keeps a withdrawn product and a draft, where the listing leaves
+ * both out (backend ADR-074, ADR-293; `client-architecture.md` §12).
  */
 export interface OwnProduct {
   readonly productId: string;
@@ -65,6 +66,8 @@ export interface OwnProduct {
   readonly publishedAt: string;
   /** Null while the product is on sale. A withdrawal is final, so a stamped row never clears. */
   readonly withdrawnAt: string | null;
+  /** A draft is on no public read until its seller publishes it. */
+  readonly status: 'Draft' | 'Published';
   /** `ProductSummary.quantityAvailable`'s null: never reported, not none. */
   readonly quantityAvailable: number | null;
 }
