@@ -724,9 +724,9 @@ jobs:
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
           npm install -g --ignore-scripts "npm@$v"
-      # Restores the resolved artifacts, and saves them when the job passes, so a run that hits
-      # the key asks no repository for them. Only modules-2, whose artifacts the checksum file
-      # hashes: Gradle runs what it derives from them, compiled build scripts included, unchecked.
+      # Saves the resolved artifacts when the job passes, and restores them, so a run that hits
+      # the key asks no repository for them. It saves only modules-2, whose artifacts the checksum
+      # file hashes; what a restore brings back beyond it goes before Gradle first runs, below.
       # The default key misses that file, which lists every artifact, an npm bump's included.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
