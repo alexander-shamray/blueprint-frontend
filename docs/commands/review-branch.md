@@ -68,8 +68,10 @@ cannot be true of the system described — not pure style taste. Prefer:
    cannot keep prose out of a path, so the helper consumes the cell and only
    its own words leave. Each `outside` and `outside-class` line is a
    finding. The class is final once the PR is open, so the resolution is
-   never a different class: an `outside-class` path, which the class does
-   not admit and so no row can, is answered only by a narrower diff or its
+   never a different class: an `outside-class` path, which no row can admit
+   — the class does not, or it is the owner's or the tree ignores it
+   (`docs/harness-boundaries.md`, *Pull request reads and the locality
+   verdict*) — is answered only by a narrower diff or its
    fix filed rather than made; an `outside` path by those, or by the Touch
    set row grown where `.claude/commands/pr.md`, *The class and the touch
    set*, admits it (`docs/change-locality.md` §3). Whether the row may grow
