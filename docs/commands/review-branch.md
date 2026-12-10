@@ -67,11 +67,11 @@ cannot be true of the system described — not pure style taste. Prefer:
    the author's text, and a path grammar cannot keep prose out of a path,
    so the helper consumes the cell and only its own two words leave. Each
    `outside` line is a finding. The class is final once the PR is open,
-   so its resolution is a narrower diff, the Touch set row grown with the
-   file's `(added: why)` reason for a fix the PR needs in a file its class
-   admits, or its fix filed rather than made — never a different class
-   (`docs/change-locality.md` §3; `.claude/commands/pr.md`, *The class and
-   the touch set*).
+   so its resolution is never a different class: a narrower diff, its fix
+   filed rather than made, or the Touch set row grown where
+   `.claude/commands/pr.md`, *The class and the touch set*, admits it
+   (`docs/change-locality.md` §3). Whether the row may grow is that
+   file's alone, so this item holds on either side of a sync that moves it.
    Where the helper prints nothing or cannot run — a `--local` review with
    no PR yet, or a body carrying neither row — say so and skip this check
    rather than inferring a class. **Nothing enforces the
