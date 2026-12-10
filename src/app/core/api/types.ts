@@ -52,9 +52,8 @@ export interface PublishProductCommand {
 
 /**
  * Catalog.Application/Products/GetOwnProducts/OwnProductDto.cs — `OwnProductDto`.
- * The listing's row, its price missing on a draft, with `withdrawnAt` and `status`: a
- * seller's own list keeps a withdrawn product and a draft, where the listing leaves
- * both out (backend ADR-074, ADR-293; `client-architecture.md` §12).
+ * The listing's row with `withdrawnAt` and `status`: a seller's own list keeps a withdrawn
+ * product and a priceless draft, which the listing leaves out (`client-architecture.md` §12).
  */
 export interface OwnProduct {
   readonly productId: string;
