@@ -110,12 +110,13 @@ decision.** The backend carries `.github/locality-gate/`, which reads that
 file and fails a PR on a path outside either set. Nothing here does. What
 stands instead is `bash .claude/scripts/pr-locality.sh <n>`, which
 `/review-branch` and `/ship` run against an open PR and which prints one
-verdict per changed path: `outside-class` where the class map does not admit
-it, `outside` where the Touch set row does not, and `inside` where both do
+verdict per changed path: `outside-class` where no row can admit it — the
+class map does not, or the path is the owner's or one the tree ignores —
+`outside` where the Touch set row does not, and `inside` otherwise
 ([`harness-boundaries.md`](harness-boundaries.md), *Pull request reads and the
-locality verdict*). An `outside-class` line is answered only by a narrower
-diff or by filing the fix, since the class is final and no row may admit what
-its class does not; an `outside` line as the paragraph above says. It is a
+locality verdict*, says when each prints). An `outside-class` line is answered
+only by a narrower diff or by filing the fix, since the class is final and no
+row can admit the path; an `outside` line as the paragraph above says. It is a
 check somebody runs, not one that runs itself. Porting the gate is a follow-up
 worth having. The map is deliberately coarse: it says what a class may reach in
 this repository, not "one feature slice" or "one core area", which is a
