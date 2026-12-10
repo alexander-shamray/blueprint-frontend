@@ -361,10 +361,10 @@ The kinds of finding this repository's surface produces, which
 `branch-reviewer` profile read here. They are the first four of the list the
 local `.claude/commands/review-branch.md` keeps in its own *What counts as a
 finding*, whose fifth the working rules already state. They state its sixth,
-the touch set, in their own words, which a sync can move; the local item is
-the one read here, since it names the `pr-locality.sh` verdicts and leaves
-whether the row may grow to `.claude/commands/pr.md`, *The class and the
-touch set*:
+the touch set, in their own words, which a sync can move; `/review-branch`
+reads the local item instead, which names the `pr-locality.sh` verdicts and
+leaves whether the row may grow to `.claude/commands/pr.md`, *The class and
+the touch set*:
 
 1. **Document ↔ code drift**: samples, pins, type names, provider order,
    endpoints, ports, credentials. The spec's §11 and
