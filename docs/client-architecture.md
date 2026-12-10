@@ -2418,6 +2418,23 @@ written again, which needs the Android SDK; `docs/testing.md` has the command.
 > refuses it as an invalid option, and its usage lists this one. The paragraph
 > above is the claim as it stood.
 
+**A run on a restored Gradle home is held to the same file, but not the
+Gradle it restores (#868).** Since #865 the `android` job can start on a
+Gradle home from its cache (§14), and a build there hashes each artifact under
+`caches/modules-2` again before it uses it. On a warm home, a build refused a
+`google-services` jar on the buildscript `classpath`, and then an
+`androidx.core` AAR, each altered in the cache after a passing build, and
+passed with both put back. The instrumented copy of a `classpath` jar, which
+Gradle derives under `caches/<version>/transforms` and no checksum names, was
+written again from the verified jar by the next build after it was altered;
+Gradle's other derived caches were not tried. The wrapper is not held the same
+way: it checks `distributionSha256Sum` when it downloads the archive, and a
+jar altered in the unpacked distribution ran `./gradlew --version` without
+complaint. A run that restores the wrapper's cache entry therefore runs the
+Gradle the run that saved it left there. Only a run of this repository's
+workflows saves that entry, and a pull request's is restored by that pull
+request's runs alone.
+
 ---
 
 ## 16. The service worker caches the shell and nothing else
