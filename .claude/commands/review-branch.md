@@ -58,8 +58,10 @@ docs/commands/review-branch.md, *What counts as a finding*) Prefer:
    `inside <path>`, `outside <path>` or `outside-class <path>` line per
    changed file, and never the rows. Each `outside` and `outside-class` line
    is a finding. The class is final once the PR is open, so the resolution
-   is never a different class: an `outside-class` path, which the class does
-   not admit, is answered only by a narrower diff or its fix filed; an
+   is never a different class: an `outside-class` path, which no row can
+   admit — the class does not, or it is the owner's or the tree ignores it
+   (`docs/harness-boundaries.md`, *Pull request reads and the locality
+   verdict*) — is answered only by a narrower diff or its fix filed; an
    `outside` path by those, or by the Touch set row grown where
    `.claude/commands/pr.md`, *The class and the touch set*, admits it
    (`docs/change-locality.md` §3).
