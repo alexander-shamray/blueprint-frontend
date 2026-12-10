@@ -53,7 +53,7 @@ export const CHECKED: Readonly<Record<string, Checked>> = {
   // which holds the two fields `CursorPage<T>` owns. The element type is `T`'s to check.
   CursorPage: { direction: 'read', service: 'catalog', schema: 'CursorPageOfOwnProductDto' },
   // The read by id returns `ProductPageDto`, which opens with the listing's row, and the
-  // listing publishes no schema of its own; `types.ts` argues it.
+  // listing publishes no schema of its own (`client-architecture.md` §12).
   ProductSummary: { direction: 'read', service: 'catalog', schema: 'ProductPageDto' },
   PublishProductCommand: { direction: 'sent', service: 'catalog', schema: 'PublishProductCommand' },
   OwnProduct: { direction: 'read', service: 'catalog', schema: 'OwnProductDto' },
