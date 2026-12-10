@@ -2435,13 +2435,16 @@ them as they were and failed, so a valid replacement would have run. The
 cache's path is therefore `caches/modules-2` alone, and each run derives the
 rest again: a clean debug build on a home holding only that directory passed
 with `--offline`, so no repository is asked for anything, and took longer than
-on the whole home. Gradle's parsed copy of the module metadata, under
-`modules-2/metadata-*`, was not tried. The wrapper's directory is restored as
-a cache entry of its own whatever that path says, and the wrapper checks
-`distributionSha256Sum` only when it downloads the archive: a jar altered in
-the unpacked distribution ran `./gradlew --version` without complaint. So the
-job deletes `wrapper/dists` before it fetches the distribution, and each run
-downloads and checks it again.
+on the whole home. The path decides what a run saves, not what it restores:
+the first run with it hit the entry saved under the same key with the whole of
+`caches`, and an entry unpacks whatever it holds. So the job deletes all of
+`caches` but `modules-2` before Gradle first runs. Gradle's parsed copy of the
+module metadata, under `modules-2/metadata-*`, was not tried. The wrapper's
+directory is restored as a cache entry of its own whatever that path says, and
+the wrapper checks `distributionSha256Sum` only when it downloads the archive:
+a jar altered in the unpacked distribution ran `./gradlew --version` without
+complaint. So the job deletes `wrapper/dists` too, and each run downloads and
+checks it again.
 
 ---
 

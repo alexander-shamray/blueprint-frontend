@@ -782,14 +782,21 @@ jobs:
             echo 'A release sync allowed mixed content.' >&2
             exit 1
           fi
+      # A restored entry unpacks whatever it holds, whatever cache-path says now, and the
+      # wrapper's directory comes back as an entry of its own. Gradle runs what it derives under
+      # caches unchecked, and the wrapper checks distributionSha256Sum only when it downloads,
+      # so all but the hashed artifacts go before Gradle first runs.
+      - name: Keep only the verified artifacts of the restored Gradle home
+        run: |
+          rm -rf ~/.gradle/wrapper/dists
+          if [ -d ~/.gradle/caches ]; then
+            find ~/.gradle/caches -mindepth 1 -maxdepth 1 ! -name modules-2 -exec rm -rf {} +
+          fi
       # The wrapper downloads its distribution on first use. Fetching it alone, retried,
       # means a failed download is not a failed build and a failed build is not run again.
-      # setup-java restores the wrapper's directory whatever cache-path says, and the wrapper
-      # checks distributionSha256Sum only when it downloads, so the restored copy goes first.
       - name: Fetch the Gradle distribution
         working-directory: android
         run: |
-          rm -rf ~/.gradle/wrapper/dists
           for attempt in 1 2 3; do
             ./gradlew --version && exit 0
             echo "The Gradle wrapper's download failed (attempt $attempt)." >&2
