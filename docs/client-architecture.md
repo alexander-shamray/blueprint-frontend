@@ -1945,8 +1945,9 @@ The same job caches Gradle's directories and the wrapper through `setup-java`
 (#865). Without it every run fetched the whole dependency graph, and Maven
 Central answered the hosted runners with `429 Too Many Requests`. The key
 hashes the committed Gradle files and
-`android/gradle/verification-metadata.xml` (§15), so a dependency change
-fetches once and is saved by the first run that passes.
+`android/gradle/verification-metadata.xml` (§15), so a dependency change is
+fetched afresh until a run passes and saves it: on the pull request that makes
+it, and again on `main`, which cannot restore a pull request's cache.
 
 The steps named here retry a download from outside the repository before they
 fail (#513, #517). The two `main is red` issues filed before #513 (#405, #452)
