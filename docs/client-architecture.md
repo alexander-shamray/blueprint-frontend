@@ -1946,8 +1946,7 @@ The same job caches Gradle's directories and the wrapper through `setup-java`
 Central answered the hosted runners with `429 Too Many Requests`. The key
 hashes the committed Gradle files and
 `android/gradle/verification-metadata.xml` (§15), so a dependency change
-fetches once and is saved by the first run that passes. A restored artifact is
-still held to the checksum in that file.
+fetches once and is saved by the first run that passes.
 
 The steps named here retry a download from outside the repository before they
 fail (#513, #517). The two `main is red` issues filed before #513 (#405, #452)
