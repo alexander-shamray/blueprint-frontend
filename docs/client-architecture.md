@@ -1885,7 +1885,9 @@ gate that is no step of `gates.yml` still needs a step for its own script, as
 job's runner, a pull request's from its merge commit and a push's from the range
 it pushed, and a change it cannot read lints. Skipped, the check still reports,
 and the step fails before deciding if a tracked file the lint reads would not
-run it; the README says what a filter like this one may skip.
+run it; the README says what a filter like this one may skip, though not yet
+the two configs, which `blueprint-harness#1070` tracks since the file is
+managed.
 Neither job is yet among the checks `docs/harness-local.md` *Ship checks* says
 `/ship` step 6's wait must find, so one that never reports does not fail that
 wait, while a red one still stops the merge.
