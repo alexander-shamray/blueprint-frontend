@@ -1878,10 +1878,17 @@ suite a sync adds is covered with no edit here, and finding none fails it; a
 gate that is no step of `gates.yml` still needs a step for its own script, as
 `plan_size_gate.py` has. The `workflow-lint` job runs `actionlint` over
 `.github/workflows/`, after requiring it to fail the fixture beside its README,
-`.github/workflow-lint/README.md`, which owns what it reads and claims. Neither
-job is yet among the checks `docs/harness-local.md` *Ship checks* says `/ship`
-step 6's wait must find, so one that never reports does not fail that wait,
-while a red one still stops the merge.
+`.github/workflow-lint/README.md`, which owns what it reads and claims. Since
+#851 it runs only on a change that touches `.github/workflows/`,
+`.github/actions/` or that fixture's directory: a step of `e2e-reach` reads the
+paths on that job's runner, a pull request's from its merge commit and a push's
+from the range it pushed, and a change it cannot read lints. Skipped, the check
+still reports, and the step fails before deciding if its pattern no longer
+matches a workflow. The README's line that the job has no path filter predates
+this and is the harness's to amend. Neither job is yet among the checks
+`docs/harness-local.md` *Ship checks* says `/ship` step 6's wait must find, so
+one that never reports does not fail that wait, while a red one still stops the
+merge.
 
 The `e2e` job checks out this repository and the backend, starts the backend's
 Compose stack with `--wait`, polls the gateway's `/health/ready` for five
