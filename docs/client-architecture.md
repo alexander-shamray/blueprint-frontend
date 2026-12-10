@@ -1941,6 +1941,14 @@ sets `ANDROID_HOME` itself. That job therefore pins `runs-on: ubuntu-24.04`
 rather than following the other three onto `ubuntu-latest`: the claim above is
 about an image, and `ubuntu-latest` is a label that moves.
 
+The same job caches Gradle's directories and the wrapper through `setup-java`
+(#865). Without it every run fetched the whole dependency graph, and Maven
+Central answered the hosted runners with `429 Too Many Requests`. The key
+hashes the committed Gradle files and
+`android/gradle/verification-metadata.xml` (§15), so a dependency change
+fetches once and is saved by the first run that passes. A restored artifact is
+still held to the checksum in that file.
+
 The steps named here retry a download from outside the repository before they
 fail (#513, #517). The two `main is red` issues filed before #513 (#405, #452)
 were each a failed download that passed on a rerun with no change, so the job

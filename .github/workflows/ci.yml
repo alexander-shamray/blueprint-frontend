@@ -724,10 +724,19 @@ jobs:
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
           npm install -g --ignore-scripts "npm@$v"
+      # Restores Gradle's caches and the wrapper, and saves them when the job passes, so a run
+      # that hits the key asks no repository for what is cached. The default key misses the
+      # checksum file, which lists every artifact the build resolves, an npm bump's included.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle.properties
+            android/**/gradle-wrapper.properties
+            android/gradle/verification-metadata.xml
       - run: npm ci
       # The emulator relaxations are gated in capacitor.config.ts, and no unit test sees them:
       # both keys land in files `cap sync` generates. `npm_lifecycle_event` matches a script
