@@ -66,9 +66,12 @@ cannot be true of the system described — not pure style taste. Prefer:
    `outside <path>` line per file. **It never prints the rows**: the set is
    the author's text, and a path grammar cannot keep prose out of a path,
    so the helper consumes the cell and only its own two words leave. Each
-   `outside` line is a finding. Both rows are final once the PR is open,
-   so its resolution is a narrower diff or its fix filed rather than made,
-   never a widened row or a different class (`docs/change-locality.md` §3).
+   `outside` line is a finding. The class is final once the PR is open,
+   so its resolution is a narrower diff, the Touch set row grown with the
+   file's `(added: why)` reason for a fix the PR needs in a file its class
+   admits, or its fix filed rather than made — never a different class
+   (`docs/change-locality.md` §3; `.claude/commands/pr.md`, *The class and
+   the touch set*).
    Where the helper prints nothing or cannot run — a `--local` review with
    no PR yet, or a body carrying neither row — say so and skip this check
    rather than inferring a class. **Nothing enforces the
