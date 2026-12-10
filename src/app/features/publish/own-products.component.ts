@@ -84,7 +84,11 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
 
           <ion-label>
             <h2>{{ product.name }}</h2>
-            <ion-note>{{ product.amount | money: product.currency }}</ion-note>
+            @if (product.amount !== null && product.currency !== null) {
+              <ion-note>{{ product.amount | money: product.currency }}</ion-note>
+            } @else {
+              <ion-note data-testid="unpriced" i18n="@@own.unpriced">No price yet</ion-note>
+            }
             @if (product.withdrawnAt; as withdrawnAt) {
               <p class="withdrawn" data-testid="withdrawn" i18n="@@own.withdrawn">Withdrawn {{ withdrawnAt | date: 'medium' }}</p>
             } @else {
@@ -93,7 +97,7 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
           </ion-label>
 
           @if (!product.withdrawnAt) {
-            @if (pricing() === product.productId) {
+            @if (pricing() === product.productId && product.currency !== null) {
               <!--
                 The new price, in the currency the product already has: a price
                 cannot change currency (product.currency_fixed), so there is no
@@ -129,9 +133,12 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
                 <ion-button fill="clear" (click)="cancelWithdraw()" i18n="@@own.keep">Keep</ion-button>
               </div>
             } @else {
-              <ion-button slot="end" fill="clear" data-testid="reprice"
-                (click)="askToReprice(product)"
-                i18n="@@own.reprice">Reprice</ion-button>
+              <!-- A draft with no price has no currency to send it in, so no reprice. -->
+              @if (product.currency !== null) {
+                <ion-button slot="end" fill="clear" data-testid="reprice"
+                  (click)="askToReprice(product)"
+                  i18n="@@own.reprice">Reprice</ion-button>
+              }
               <ion-button slot="end" fill="clear" color="danger" data-testid="withdraw"
                 (click)="askToWithdraw(product)"
                 i18n="@@own.withdraw">Withdraw</ion-button>
@@ -482,7 +489,9 @@ export class OwnProductsComponent {
    * field again would send that row's amount under this row's id.
    */
   private sendReprice(product: OwnProduct, amount: number): boolean {
-    if (product.withdrawnAt !== null || this.rateLimit.blocked()) return false;
+    if (product.withdrawnAt !== null || product.currency === null || this.rateLimit.blocked()) {
+      return false;
+    }
 
     const identity = this.priceIdentityFor(product.productId);
     const changesAtIssue = this.subjectChanges;

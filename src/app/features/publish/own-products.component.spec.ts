@@ -614,6 +614,20 @@ describe('OwnProductsComponent', () => {
       expect(rows[1].querySelector('[data-testid="reprice"]')).toBeNull();
     });
 
+    it('says a draft has no price yet, offers it no Reprice and sends none for it', async () => {
+      await listed({ ...product('a'), amount: null, currency: null });
+
+      const row = fixture.nativeElement.querySelector('[data-testid="own-product"]');
+      expect(row.querySelector('[data-testid="unpriced"]')?.textContent).toContain('No price yet');
+      expect(row.querySelector('[data-testid="reprice"]')).toBeNull();
+      expect(row.querySelector('[data-testid="withdraw"]')).not.toBeNull();
+
+      const sendReprice = (page() as unknown as { sendReprice(p: OwnProduct, n: number): boolean })
+        .sendReprice;
+      expect(sendReprice.call(page(), page().products()[0], 5)).toBe(false);
+      controller.expectNone(priceOf('a'));
+    });
+
     it('opens on the product’s own price, in its own currency, and Cancel sends nothing', async () => {
       await listed(product('a'));
 
