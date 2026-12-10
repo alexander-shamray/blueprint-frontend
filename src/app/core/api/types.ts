@@ -10,7 +10,11 @@ export interface CursorPage<T> {
   readonly nextCursor: string | null;
 }
 
-/** Catalog.Application/Products/GetProducts/ProductSummaryDto.cs — `ProductSummaryDto`. */
+/**
+ * Catalog.Application/Products/GetProducts/ProductSummaryDto.cs — `ProductSummaryDto`.
+ * The listing's row, and the opening members of the read by id's `ProductPageDto`,
+ * the schema `e2e/wire-drift.ts` holds it to (`client-architecture.md` §12).
+ */
 export interface ProductSummary {
   readonly productId: string;
   readonly name: string;
@@ -55,8 +59,9 @@ export interface OwnProduct {
   readonly productId: string;
   readonly name: string;
   readonly thumbnailUrl: string | null;
-  readonly amount: number;
-  readonly currency: string;
+  /** Null, with `currency`, on a draft not yet priced (backend ADR-293). */
+  readonly amount: number | null;
+  readonly currency: string | null;
   readonly publishedAt: string;
   /** Null while the product is on sale. A withdrawal is final, so a stamped row never clears. */
   readonly withdrawnAt: string | null;
