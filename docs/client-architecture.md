@@ -2420,8 +2420,8 @@ written again, which needs the Android SDK; `docs/testing.md` has the command.
 > above is the claim as it stood.
 
 **A run on a restored Gradle home is held to
-`android/gradle/verification-metadata.xml`, and the cache restores nothing
-else that Gradle would run (#868, #870).** Since #865 the `android` job can
+`android/gradle/verification-metadata.xml`, and nothing else the cache
+restores is run (#868, #870).** Since #865 the `android` job can
 start on a Gradle home from its cache (§14), and a build there hashes each
 artifact under `caches/modules-2` again before it uses it. On a warm home, a
 build refused a `google-services` jar on the buildscript `classpath`, and then
