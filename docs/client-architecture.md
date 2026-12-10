@@ -2421,7 +2421,7 @@ written again, which needs the Android SDK; `docs/testing.md` has the command.
 
 **A run on a restored Gradle home is held to
 `android/gradle/verification-metadata.xml`, and nothing else the cache
-restores is run (#868, #870).** Since #865 the `android` job can
+restores is run (#868, #870, #872).** Since #865 the `android` job can
 start on a Gradle home from its cache (§14), and a build there hashes each
 artifact under `caches/modules-2` again before it uses it. On a warm home, a
 build refused a `google-services` jar on the buildscript `classpath`, and then
@@ -2439,7 +2439,19 @@ on the whole home. The path decides what a run saves, not what it restores:
 the first run with it hit the entry saved under the same key with the whole of
 `caches`, and an entry unpacks whatever it holds. So the job deletes all of
 `caches` but `modules-2` before Gradle first runs. Gradle's parsed copy of the
-module metadata, under `modules-2/metadata-*`, was not tried. The wrapper's
+module metadata, under `modules-2/metadata-*`, is read as restored (#872): with
+`androidx.core`'s AAR renamed in its descriptor, a build on a warm home with no
+`android/.gradle` asked for the new name, offline and online alike, so a
+descriptor decides which artifacts a build fetches and no checksum names it.
+What it fetches is still hashed, and that is the bound, but
+`verification-metadata.xml` trusts any `-sources` or `-javadoc` jar by its
+name, for an IDE's import: with the AAR's name changed to its sources jar, the
+build downloaded that jar unchecked, passed, and packed its files into the APK.
+Without the two `trust` lines the same build was refused and a clean one
+passed, so the job drops them before Gradle runs; no build there resolves
+either kind. The path stays `modules-2`: on `files-2.1` alone an offline build
+could not resolve the build script's classpath, so every run would ask a
+repository for each module's metadata again. The wrapper's
 directory is restored as a cache entry of its own whatever that path says, and
 the wrapper checks `distributionSha256Sum` only when it downloads the archive:
 a jar altered in the unpacked distribution ran `./gradlew --version` without
