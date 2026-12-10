@@ -1884,12 +1884,10 @@ gate that is no step of `gates.yml` still needs a step for its own script, as
 paths on that job's runner, a pull request's from its merge commit and a push's
 from the range it pushed, and a change it cannot read lints. Skipped, the check
 still reports, and the step fails before deciding if a tracked file the lint
-reads would not run it. The README's line that the job has no path filter
-predates this; `blueprint-harness#1026` tracks its amendment, since the file is
-managed. Neither job is yet among the checks
-`docs/harness-local.md` *Ship checks* says `/ship` step 6's wait must find, so
-one that never reports does not fail that wait, while a red one still stops the
-merge.
+reads would not run it; the README says what a filter like this one may skip.
+Neither job is yet among the checks `docs/harness-local.md` *Ship checks* says
+`/ship` step 6's wait must find, so one that never reports does not fail that
+wait, while a red one still stops the merge.
 
 The `e2e` job checks out this repository and the backend, starts the backend's
 Compose stack with `--wait`, polls the gateway's `/health/ready` for five
