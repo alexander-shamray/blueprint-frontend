@@ -91,6 +91,8 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
             }
             @if (product.withdrawnAt; as withdrawnAt) {
               <p class="withdrawn" data-testid="withdrawn" i18n="@@own.withdrawn">Withdrawn {{ withdrawnAt | date: 'medium' }}</p>
+            } @else if (product.status === 'Draft') {
+              <p data-testid="draft" i18n="@@own.draft">Draft, not on sale</p>
             } @else {
               <p i18n="@@own.published">Published {{ product.publishedAt | date: 'medium' }}</p>
             }
