@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -328,6 +329,38 @@ class TheChain(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(2, deps.chain(["gone", "here"], run_child, FakeKernel32()))
         self.assertEqual(["gone: exit 2 (no such directory)", "here: exit 0"], out.getvalue().splitlines())
+
+    def test_each_checkout_names_the_chain_from_before_its_first_night_to_after_its_last(self):
+        # A night records its pid only after its preflight, so between two nights only this says the chain runs.
+        root = Path(temp_root(self))
+        checkouts = [str(root / name) for name in ("admin", "backend")]
+        for checkout in checkouts:
+            Path(checkout).mkdir()
+        seen = []
+
+        def run_child(checkout):
+            seen.append([json.loads((Path(each) / deps.CHAIN).read_text(encoding="utf-8"))["pid"]
+                         for each in checkouts])
+            if checkout.endswith("backend"):
+                raise OSError("the night failed to start")
+            return 0
+        with contextlib.redirect_stdout(io.StringIO()):
+            deps.chain([*checkouts, str(root / "gone")], run_child, FakeKernel32())
+        self.assertEqual([[os.getpid()] * 2] * 3, seen)
+        self.assertEqual([False, False, False], [(Path(each) / deps.CHAIN).exists()
+                                                 for each in [*checkouts, root / "gone"]])
+        self.assertFalse((root / "gone").exists(), "the chain made a checkout that is not there")
+
+    def test_a_chain_leaves_the_mark_a_later_chain_wrote_over_its_own(self):
+        root = Path(temp_root(self))
+        later = json.dumps({"pid": 1, "at": 0})
+
+        def run_child(checkout):
+            (root / deps.CHAIN).write_text(later, encoding="utf-8")
+            return 0
+        with contextlib.redirect_stdout(io.StringIO()):
+            deps.chain([str(root)], run_child, FakeKernel32())
+        self.assertEqual(later, (root / deps.CHAIN).read_text(encoding="utf-8"))
 
     def test_the_command_line_hands_chain_its_checkouts(self):
         ran = []
@@ -1100,10 +1133,10 @@ class TheMorningReport(InRoot):
         self.assertEqual(["- a pass was not read: pr-dependabot-list.sh exited 4: 200 rows, so it may be cut"],
                          sections["Needs a human"])
 
-    def test_a_night_beside_dispatch_says_so_in_needs_a_human(self):
-        sections = self.sections(self.report(beside="20261203-220000"))
-        self.assertEqual(1, len(sections["Needs a human"]))
-        self.assertIn("`/dispatch` run 20261203-220000 is open", sections["Needs a human"][0])
+    def test_a_night_beside_dispatch_says_so_above_the_headings_and_asks_no_human(self):
+        text = self.report(beside="20261203-220000")
+        self.assertIn("`/dispatch` run 20261203-220000 is open", text.split("## ")[0])
+        self.assertEqual(["- none"], self.sections(text)["Needs a human"])
 
     def test_the_usage_is_the_lines_given_or_says_nothing_was_spent(self):
         self.assertEqual(["- weekly: 80% left"], self.sections(self.report(usage=["weekly: 80% left"]))["Usage"])
@@ -1263,6 +1296,18 @@ class ANightFromItsCommandLine(InRoot):
         tools = FakeTools([pr(7, checks=(("build", "pending"),))])
         self.night(tools, "--until", (NOW + timedelta(minutes=7)).isoformat(), "--cutoff", "06:00")
         self.assertEqual(2, tools.log.count("list"))
+
+    def test_a_night_prints_its_end_as_until_before_its_first_read(self):
+        # A task stopped mid-night leaves only what was printed by then.
+        tools, printed = FakeTools([]), []
+        listed = tools.list_prs
+
+        def list_prs():
+            printed.append(sys.stdout.getvalue())
+            return listed()
+        tools.list_prs = list_prs
+        self.night(tools, "--cutoff", "06:00")
+        self.assertEqual(f"night {RUN} --until {NOW.replace(hour=6).isoformat()}\n", printed[0])
 
     def test_a_moment_that_is_not_one_exits_2(self):
         for until in ("06:00", "tomorrow", "2026-12-04T06:00:00"):

@@ -9,10 +9,11 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from closure_gate import check, closing_references, declared_in_table, repository_of
+from closure_gate import check, check_body, closing_references, declared_in_table, repository_of
 
 REPO = "alexander-shamray/blueprint-backend"
 
@@ -271,7 +272,7 @@ class TableRow(unittest.TestCase):
             with self.subTest(cell=cell):
                 problems = check(payload(body=f"| Closes | {cell} |\n"))
                 self.assertTrue(any("outside" in p and "#764" in p for p in problems), problems)
-                self.assertFalse(any("GitHub linked nothing" in p for p in problems), problems)
+                self.assertFalse(any("GitHub links nothing" in p for p in problems), problems)
 
     def test_this_repositorys_own_prefix_or_url_in_the_row_is_local(self):
         short = REPO.rpartition("/")[2]
@@ -400,6 +401,86 @@ class Directions(unittest.TestCase):
             commit_messages=("docs: a",),
             linked=(),
         )), [])
+
+
+class BeforeItIsPublished(unittest.TestCase):
+    """A description alone, judged as `check` judges it once GitHub links what its closing lines name."""
+
+    BODIES = (
+        ("| Closes | #5, #6 |\n\nCloses #5\nCloses #6\n", (5, 6), 0),
+        ("No issue.\n", (), 0),
+        ("| Closes | #5 |\n", (), 1),
+        ("Closes #5\n", (5,), 1),
+        ("| Closes | #6 |\n\nCloses #5\n", (5,), 2),
+        ("| Closes | other/repo#5 |\n", (), 1),
+        ("| Closes | #5 |\n\nCloses #5\nCloses other/repo#7\n", (5,), 1),
+    )
+
+    def test_it_finds_what_the_open_pull_request_would_be_refused_for(self):
+        for body, linked, count in self.BODIES:
+            with self.subTest(body=body):
+                problems = check_body(body, REPO)
+                self.assertEqual(count, len(problems), problems)
+                self.assertEqual(sorted(check(payload(body=body, linked=linked))), sorted(problems))
+
+    def run_gate(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(Path(__file__).with_name("closure_gate.py")), *args], input=b"",
+                              capture_output=True)
+
+    def test_the_command_line_judges_the_file(self):
+        with tempfile.TemporaryDirectory() as held:
+            body = Path(held, "body.md")
+            for data, code in (("Closes #5 — “quoted”\n".encode("utf-8"), 1),
+                               ("| Closes | #5 |\n\nCloses #5\n".encode("utf-8"), 0), (b"\xff", 2)):
+                with self.subTest(data=data):
+                    body.write_bytes(data)
+                    result = self.run_gate("--body", str(body), "--repository", REPO)
+                    self.assertEqual(code, result.returncode, result.stderr)
+                    self.assertNotIn(b"Traceback", result.stderr)
+            for args in (("--body", str(body)), ("--repository", REPO)):
+                with self.subTest(args=args):
+                    self.assertEqual(2, self.run_gate(*args).returncode)
+
+
+class ADispatchedGroup(unittest.TestCase):
+    """A dispatched executor's description must close each issue of its group or name it as left open.
+
+    The night's body had no `| Closes |` row and named its issue only by its group tag: it closed nothing, agreed with
+    itself, and merged green with the issue still open.
+    """
+
+    def test_a_description_that_closes_nothing_is_refused(self):
+        for body in ("Fixes the gate for #F2-27.\n", "No issue.\n", "| Closes | #6 |\n\nCloses #6\n"):
+            with self.subTest(body=body):
+                problems = check_body(body, REPO, {5})
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("#5", problems[0])
+
+    def test_each_issue_closed_or_named_as_left_open_passes(self):
+        body = ("| Closes | #5 (low) |\n\nCloses #5\nRefs #6\nPart of: #7\n"
+                "The rest of #8 waits on a later part, `Refs` **#8**.\n")
+        self.assertEqual([], check_body(body, REPO, {5, 6, 7, 8}))
+
+    def test_a_number_only_mentioned_is_not_named_as_left_open(self):
+        for body in ("Left #5 alone.\n", "Prefs #5\n", "Refs #51\n", "Refs other/repo#5\n"):
+            with self.subTest(body=body):
+                self.assertEqual(1, len(check_body(body, REPO, {5})), body)
+
+    def test_with_no_group_nothing_is_asked(self):
+        self.assertEqual([], check_body("No issue.\n", REPO))
+
+    def test_the_command_line_takes_the_group_only_beside_a_body(self):
+        gate = str(Path(__file__).with_name("closure_gate.py"))
+        with tempfile.TemporaryDirectory() as held:
+            body = Path(held, "body.md")
+            body.write_bytes(b"| Closes | #5 |\n\nCloses #5\n")
+            for group, code in (("5", 0), ("5 6", 1), ("6", 1), ("", 2), ("5,6", 2), ("#5", 2)):
+                with self.subTest(group=group):
+                    result = subprocess.run([sys.executable, gate, "--body", str(body), "--repository", REPO,
+                                             "--group", group], input=b"", capture_output=True)
+                    self.assertEqual(code, result.returncode, result.stderr)
+            self.assertEqual(2, subprocess.run([sys.executable, gate, "--group", "5"], input=b"{}",
+                                               capture_output=True).returncode)
 
 
 class FailsClosed(unittest.TestCase):

@@ -201,6 +201,68 @@ def declared_in_table(body: str, repository: str = "") -> set[int]:
     return table_references(body, repository)[0]
 
 
+def foreign_row_problems(foreign: list[str], repository: str) -> list[str]:
+    return [
+        f"the `| Closes |` row names `{reference}`, which is outside "
+        f"{repository} — this gate compares only this repository's issues, "
+        f"and its number may hide a local one, so take it out of the row"
+        for reference in foreign
+    ]
+
+
+def unreadable_body_problems(unreadable: list[str], repository: str) -> list[str]:
+    return [
+        f"the description carries `{phrase}`, which is keyword-shaped and "
+        f"names no issue in {repository} — this gate will not guess at it"
+        for phrase in unreadable
+    ]
+
+
+def row_problems(declared: set[int], linked: set[int]) -> list[str]:
+    """Where the `| Closes |` row and what the description closes name different issues."""
+    return [
+        f"the `| Closes |` row names #{number} and GitHub links nothing "
+        f"for it. A table pipe between the keyword and the reference means "
+        f"there is no keyword-reference pair to read: add a bare "
+        f"`Closes #{number}` line below the table"
+        for number in sorted(declared - linked)
+    ] + [
+        f"merging closes #{number} and the `| Closes |` row does not say "
+        f"so, so the summary a reader trusts understates what happens"
+        for number in sorted(linked - declared)
+    ]
+
+
+# What names an issue a pull request leaves open on purpose: `Refs #n` or `Part of #n`, one number each.
+LEFT_OPEN = re.compile(
+    rf"{_NOT_ALNUM_BEFORE}(?:refs|part\s+of){_MARKUP}(?:\s*:{_MARKUP}\s*|\s+)[`*_]*#(?P<number>\d+)(?!\d)",
+    re.IGNORECASE,
+)
+
+
+def group_problems(group: set[int], linked: set[int], body: str) -> list[str]:
+    """Each issue of a dispatched executor's group the description neither closes nor names as left open."""
+    named = {int(match.group("number")) for match in LEFT_OPEN.finditer(body)}
+    return [
+        f"this dispatched pull request's group holds #{number}, and the description neither closes it, with a "
+        f"`| Closes |` row naming it and a bare `Closes #{number}` line below the table, nor names it "
+        f"`Refs #{number}` or `Part of #{number}` where it stays open: a merge that closes nothing leaves the "
+        f"issue open behind a green check"
+        for number in sorted(group - linked - named)
+    ]
+
+
+def check_body(body: str, repository: str, group: set[int] = frozenset()) -> list[str]:
+    """What `check` would refuse in a description before GitHub has it, and each issue of a dispatched `group` it
+    passes over. With no `closingIssuesReferences` yet, this file's reading of the closing lines stands in for it,
+    and the commits are not read: `check` judges both once the pull request is open.
+    """
+    linked, unreadable = closing_references(body, repository)
+    declared, foreign = table_references(body, repository)
+    return (foreign_row_problems(foreign, repository) + unreadable_body_problems(unreadable, repository)
+            + row_problems(declared, linked) + group_problems(group, linked, body))
+
+
 def check(payload: dict) -> list[str]:
     problems: list[str] = []
 
@@ -275,12 +337,7 @@ def check(payload: dict) -> list[str]:
             f"so unlink it in the sidebar or its number may hide a local one"
         )
     declared, table_foreign = table_references(payload["body"] or "", repository)
-    for reference in table_foreign:
-        problems.append(
-            f"the `| Closes |` row names `{reference}`, which is outside "
-            f"{repository} — this gate compares only this repository's issues, "
-            f"and its number may hide a local one, so take it out of the row"
-        )
+    problems += foreign_row_problems(table_foreign, repository)
 
     from_commits: dict[int, list[str]] = {}
     for commit in commits:
@@ -312,11 +369,7 @@ def check(payload: dict) -> list[str]:
     # opinion to the authority. For the Dependabot bot `body` is cut of
     # its release notes above.
     _, body_unreadable = closing_references(body, repository)
-    for phrase in body_unreadable:
-        problems.append(
-            f"the description carries `{phrase}`, which is keyword-shaped and "
-            f"names no issue in {repository} — this gate will not guess at it"
-        )
+    problems += unreadable_body_problems(body_unreadable, repository)
 
     for number in sorted(from_commits.keys() - linked):
         oids = ", ".join(sorted(from_commits[number]))
@@ -324,25 +377,12 @@ def check(payload: dict) -> list[str]:
             f"#{number} is closed by commit {oids} and the description does not "
             f"name it (`closingIssuesReferences` reports "
             f"{sorted(linked) or 'nothing'}). The merge will close it either "
-            f"way — a merged commit message cannot be edited — so reconcile the "
-            f"description to the commits, not the commits to the description"
+            f"way, and a merged commit message cannot be edited, so name it in "
+            f"the description or, where it should stay open, reword the commit "
+            f"before the merge with .claude/scripts/git-reword-pr.sh"
         )
 
-    for number in sorted(declared - linked):
-        problems.append(
-            f"the `| Closes |` row names #{number} and GitHub linked nothing "
-            f"for it. A table pipe between the keyword and the reference means "
-            f"there is no keyword-reference pair to read: add a bare "
-            f"`Closes #{number}` line below the table"
-        )
-
-    for number in sorted(linked - declared):
-        problems.append(
-            f"merging closes #{number} and the `| Closes |` row does not say "
-            f"so, so the summary a reader trusts understates what happens"
-        )
-
-    return problems
+    return problems + row_problems(declared, linked)
 
 
 def main(argv: list[str]) -> int:
@@ -354,7 +394,30 @@ def main(argv: list[str]) -> int:
         default=None,
         help="`gh pr view --json ...` output; stdin by default",
     )
+    parser.add_argument(
+        "--body",
+        type=argparse.FileType("rb"),
+        help="judge this description alone, before any pull request has it; with --repository",
+    )
+    parser.add_argument("--repository", help="the `owner/name` a --body is to be published in")
+    parser.add_argument("--group", help="with --body: a dispatched executor's issue numbers, space-separated")
     args = parser.parse_args(argv[1:])
+    if (args.body is None) != (args.repository is None) or (args.body and args.payload):
+        parser.error("--body and --repository go together, and with no payload")
+    if args.group is not None and (args.body is None or not re.fullmatch(r"\s*\d+(?:\s+\d+)*\s*", args.group)):
+        parser.error("--group goes with --body, and holds issue numbers alone")
+
+    if args.body is not None:
+        try:
+            body = args.body.read().decode("utf-8")
+        except UnicodeDecodeError as error:
+            print(f"closure-gate: the description is not UTF-8: {error}", file=sys.stderr)
+            return 2
+        group = {int(number) for number in (args.group or "").split()}
+        problems = check_body(body, args.repository, group)
+        for problem in problems:
+            print(f"closure-gate: {problem}", file=sys.stderr)
+        return 1 if problems else 0
 
     # Bytes, decoded here: argparse never passes a default through `type`, so
     # stdin would otherwise be read in the locale's encoding, which is not
