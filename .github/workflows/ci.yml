@@ -297,8 +297,8 @@ jobs:
           fetch-depth: 2
       # `lint=false` only when the change names paths and none is a workflow, an action or the
       # lint's own fixture: a pull request read from its merge commit, a push from the range it
-      # pushed, and anything unread lints. The pattern must match a workflow and miss a source
-      # file before it decides, so a pattern that stopped matching fails here, not silently.
+      # pushed, and anything unread lints. Before it decides, `skips` is held to the tree: each
+      # tracked file the lint reads must run it, alone or beside `src/`, and `src/` alone must not.
       - name: Decide whether workflow-lint runs
         id: lint
         env:
@@ -306,9 +306,19 @@ jobs:
         run: |
           set -euo pipefail
           lints() { grep -qE '^\.github/(workflows|actions|workflow-lint)/'; }
-          lints <<< .github/workflows/ci.yml
-          lints <<< .github/actions/setup/action.yml
-          if lints <<< src/main.ts; then exit 1; fi
+          skips() { [ -n "$1" ] && ! lints <<< "$1"; }
+          src=$(git ls-files src)
+          linted=$(git ls-files .github/workflows .github/actions .github/workflow-lint)
+          if [ -z "$linted" ] || ! skips "$src"; then
+            echo "::error::the tree has nothing the lint reads, or src/ alone runs it"
+            exit 1
+          fi
+          while IFS= read -r path; do
+            if skips "$path" || skips "$src"$'\n'"$path"; then
+              echo "::error::a change to $path would skip workflow-lint"
+              exit 1
+            fi
+          done <<< "$linted"
           changed() {
             case "$GITHUB_EVENT_NAME" in
               pull_request)
@@ -323,7 +333,7 @@ jobs:
             esac
           }
           lint=true
-          if paths=$(changed) && [ -n "$paths" ] && ! lints <<< "$paths"; then lint=false; fi
+          if paths=$(changed) && skips "$paths"; then lint=false; fi
           echo "lint=$lint" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
