@@ -88,12 +88,11 @@ of two things: inside the class's tree set, in which case it is **added to the
 row with its reason beside it** — a review found it, a test needed it — and
 the widening is on the record rather than rewritten out; or outside the
 class's tree set, in which case the class is wrong, so change the class, not
-the set. **Once the pull request is open the class is final and the touch set
-only grows**: a fix the PR needs in a file its class admits appends the file
-to the row with its reason, and any other file outside the row, a review
+the set. **Once the pull request is open the class is final**, and whether the
+touch set row may still grow, and for what, is `.claude/commands/pr.md`'s,
+*The class and the touch set*: a file outside what that admits, a review
 finding's fix included, is answered by a narrower diff, or the fix is filed
-rather than made (`.claude/commands/pr.md`, *The class and the touch set*).
-That reason goes in
+rather than made. A widened token's reason goes in
 parentheses after a backticked token, as `/pr` writes it,
 `` `docs/x.md` (added: why) ``, and `pr-locality.sh` refuses one anywhere else
 or holding a backtick or a nested parenthesis
