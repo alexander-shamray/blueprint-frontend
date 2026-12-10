@@ -76,10 +76,10 @@ one 503 on page two ended pagination for the session, and no retry window
 closing could bring it back. Now the failure is recorded as an error,
 `ProductsPage.canLoadMore` keeps the scroll quiet while one stands —
 `PagedList.canLoadMore` holds each reason it stops — and a
-**Try again** control resumes from the cursor that failed (on a first-page failure that cursor is null, so resuming
-and restarting are the same request). The control is itself disabled for the
-length of a 429's window, which is the other half of spec §6's 429 row — see
-§10.
+**Try again** control resumes from the cursor that failed (on a first-page
+failure that cursor is null, so resuming and restarting are the same request).
+The control is itself disabled for the length of a 429's window, which is the
+other half of spec §6's 429 row — see §10.
 
 ## 2. Five minutes, and no refresh token in the browser
 
@@ -125,11 +125,11 @@ client release — the number 300 appears nowhere in this repository. Only a
 failed exchange keeps a still-valid one and tries again at 75% of the life left,
 as the native strategy does for an unreachable realm (#661).
 
-*A reload signs you out, and the account page says so.* `AccountPage.tokenPosture`
-renders "Session ends on reload, no refresh token." from
-`AuthService.sessionEndsOnReload`. It is one sentence about a realm decision
-rather than reassurance, and it is more useful than a silent sign-out the user
-is left to explain to themselves.
+*A reload signs you out, and the account page says so.*
+`AccountPage.tokenPosture` renders "Session ends on reload, no refresh token."
+from `AuthService.sessionEndsOnReload`. It is one sentence about a realm
+decision rather than reassurance, and it is more useful than a silent sign-out
+the user is left to explain to themselves.
 
 ## 3. Permissions are claims, not roles
 
@@ -512,7 +512,8 @@ This client reads the body. `core/errors/problem-details.ts` documents
 Every response this client shows an id for is a problem response by definition,
 so the body is always there, and reading it depends on nothing but the response
 being JSON. (The id itself is minted by the gateway's correlation middleware for
-any request that arrives without one, so the client sends no such header either.)
+any request that arrives without one, so the client sends no such header
+either.)
 
 The id outlives the banner in the client's own log (#93). `ClientLog` is a
 port in `core/log/` with one adapter, the console, and no network: it is the
@@ -1073,9 +1074,9 @@ the basket can change from a screen that has never heard of quotes:
 `ProductsPage.addToCart()` calls `CartStore.add()` directly. Invalidation that
 hung off the cart page's own steppers and currency select therefore missed it,
 and `quoteGuard` went on admitting `/tabs/cart/checkout` with a total priced for
-a basket the customer no longer had. So `CartStore` carries a `version` bumped by
-every mutation that changes the lines — the same shape as `CatalogRefresh` — and
-both holders of a quote (`CheckoutHandoff`, which the guard reads, and
+a basket the customer no longer had. So `CartStore` carries a `version` bumped
+by every mutation that changes the lines — the same shape as `CatalogRefresh` —
+and both holders of a quote (`CheckoutHandoff`, which the guard reads, and
 `CartPage`, which decides whether Checkout is enabled) record the version they
 were quoted at and report nothing once it moves. They compare against one
 counter, so they cannot disagree. The version is captured when the request is
@@ -1193,11 +1194,11 @@ projection and nothing pushes", and §7's paragraph on the lag said the polling
 is deleted when a stream exists.
 
 *What was true.* blueprint-backend `8c04435` serves
-`GET /bff/v1/orders/{id}/events` (`OrderEndpoints`, `OrderEventStream`, ADR-108):
-`text/event-stream`, an `order` event carrying the whole `OrderDetail` with the
-row's `AsOf` as its `id:`, a `retry:` hint, a `: keep-alive` comment, and resume
-from `Last-Event-ID`. The detail route's answer comes first, so a 404 is
-answered *before* a stream opens — the "not recorded yet" case is a failed
+`GET /bff/v1/orders/{id}/events` (`OrderEndpoints`, `OrderEventStream`,
+ADR-108): `text/event-stream`, an `order` event carrying the whole `OrderDetail`
+with the row's `AsOf` as its `id:`, a `retry:` hint, a `: keep-alive` comment,
+and resume from `Last-Event-ID`. The detail route's answer comes first, so a 404
+is answered *before* a stream opens — the "not recorded yet" case is a failed
 open, not an event. The server ends the stream on `delivered`, on its own
 lifetime and on an erasure, and the client opens it again.
 
@@ -1212,8 +1213,9 @@ the stream ends, which its lifetime bounds. A text response also keeps an
 error body as a string, so `OrdersApi.stream` parses it back into the object
 `mapError` reads.
 
-*What the client did.* `OrdersApi.stream` yields events, `core/api/order-events.ts`
-frames them, and `OrderPlacedPage` closes the stream on a terminal status, while
+*What the client did.* `OrdersApi.stream` yields events,
+`core/api/order-events.ts` frames them, and `OrderPlacedPage` closes the stream
+on a terminal status, while
 hidden and on leaving — the stops the polling had — and reopens it on
 `core/orders/order-stream.ts`'s back-off, which starts again after an event. The
 server's `retry:` hint is not read. When no stream can be opened the page says
