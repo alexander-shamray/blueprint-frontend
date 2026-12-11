@@ -113,17 +113,11 @@ worth less than no smoke.
 
 `docs/client-architecture.md` is the document to read after this one. It takes
 each backend decision the client can observe, cites the file or realm setting
-that forces it, and names where in this client it shows up. Its last section is
-the one worth your time if you already know the backend: the assumptions this
-client had to abandon, and what each cost.
-
-Two examples of the shape of that list. The catalogue's listing is anonymous, so
-Products is the landing tab and works signed out — which sounds obvious until
-you notice that a client demanding a token there would be refusing to show what
-the platform publishes. And a product may legally cost nothing, so a client that
-tested a price for truthiness would hide a free product; this one tests for
-`undefined`.
+that forces it, and names where in this client it shows up. Its §12 is the one
+worth your time if you already know the backend: the assumptions this client
+had to abandon, and what each cost.
 
 `docs/superpowers/plans/2026-09-10-blueprint-frontend.md` is the implementation
-plan, kept in sync with what shipped. Where the plan was wrong, the commit that
-corrected it says so.
+plan, a delivery record of what was built and in what order. It is never edited
+to match what the code became (`docs/change-locality.md` §1); §12 records where
+it was wrong.
