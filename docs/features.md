@@ -27,7 +27,7 @@ the authority, and this page restates no port, count or version.
   status read as a live stream and a cancel (§7, §12,
   `src/app/features/orders/`).
 - `Retry-After`, a timeout on every request, and the gateway's correlation
-  id on each failure the client logs (§10, §20).
+  id on each logged failure that carries a problem body (§10, §20).
 
 ## Identity
 
