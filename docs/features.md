@@ -60,8 +60,9 @@ the authority, and this page restates no port, count or version.
 
 ## Quality
 
-- Lint, unit tests, the production build, a dependency audit, the Playwright
-  smoke against the backend's stack and the native builds, each a CI job
+- Lint, unit tests and the production build in one CI job, and a dependency
+  audit, the Playwright smoke against the backend's stack and the native
+  builds in jobs of their own
   (§14, [`ci.yml`](../.github/workflows/ci.yml)).
 - Import boundaries are a lint failure, and a bundle budget set above the
   bundle (§13, `src/app/core/boundaries.spec.ts`).
