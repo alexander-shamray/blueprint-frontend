@@ -6,7 +6,7 @@ the `e2e` shards where `tools/e2e-reach/` says so, and the Windows and macOS
 `main` runs both whole, so a pull request whose checks passed can still turn
 `main` red, and the first to see it is `main-red`, after the merge. The guard
 runs that difference once at merge time instead, on the pull request's merge
-ref, and `/ship` step 6 lands only on its green.
+ref, and `/ship` step 6, once it starts the guard, lands only on its green.
 
 ```bash
 cd tools/main-red-guard && py -3.12 -m unittest      # its suite

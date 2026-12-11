@@ -1,10 +1,10 @@
 name: main-red-guard
 
-# What turns `main` red, run once at merge time: `/ship` step 6 starts it on `main` through
-# `main-red-guard.sh` for the reviewed head and lands only on its green. On the pull request's
-# merge ref it runs only what `main`'s push runs and that pull request's run skipped, and each
-# recurring cause in `.github/main-red-guard/causes.json` whose paths it touches.
-# tools/main-red-guard/README.md owns the rule, and its suite holds this file to it.
+# What turns `main` red, run once at merge time: once a sync renders `main-red-guard.sh`, `/ship`
+# step 6 starts it on `main` for the reviewed head and lands only on its green. On the merge ref
+# it runs only what `main`'s push runs and the pull request's run skipped, and each recurring cause
+# in `.github/main-red-guard/causes.json` whose paths it touches. tools/main-red-guard/README.md
+# owns the rule, and its suite holds this file to it.
 on:
   workflow_dispatch:
     inputs:
@@ -127,8 +127,8 @@ jobs:
           python-version: '3.12'
 
       # The e2e verdict asked as ci.yml asked it on this merge, by the base's copy; the guard
-      # decides by the base's copy too, so no pull request edits its own guard away. Nothing
-      # here runs the merge's code.
+      # decides by the base's copy too, so no pull request edits its own guard away. Once the
+      # base holds guard.py, nothing here runs the merge's code.
       - name: Decide what the pull request's own run skipped
         id: decide
         env:
