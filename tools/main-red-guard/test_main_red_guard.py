@@ -1,0 +1,225 @@
+"""The main-red guard's suite: the decision over a real merge read by git, the causes file's shape,
+and the two workflows held to the inputs the decision hands between them.
+
+    cd tools/main-red-guard && python -m unittest
+"""
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from guard import CAUSES, GuardError, decide, load_causes, main, outputs, parse_causes
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+
+class Repo:
+    """A throwaway repository whose HEAD is a pull request's merge: `main` at its first parent."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "guard@example.invalid")
+        self.git("config", "user.name", "guard")
+        self.git("config", "commit.gpgsign", "false")
+        self.write("README.md", "base\n")
+        self.commit("base")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def commit(self, message: str) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def causes(self, causes: list) -> None:
+        self.write(CAUSES, json.dumps({"causes": causes}))
+
+    def merge(self, *changes: dict[str, str]) -> list[str]:
+        """A branch of one commit per change, merged into `main`; returns each commit's oid."""
+        self.git("checkout", "-q", "-b", "topic")
+        heads = []
+        for change in changes:
+            for rel, text in change.items():
+                self.write(rel, text)
+            heads.append(self.commit("change"))
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "topic")
+        return heads
+
+
+class Decision(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+        self.repo.causes([])
+        self.repo.commit("causes")
+
+    def test_a_leg_the_pull_requests_run_skipped_runs(self) -> None:
+        self.repo.merge({"docs/x.md": "x\n"})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=False)
+        self.assertEqual({"e2e": True, "harness": True, "causes": []}, got)
+
+    def test_a_leg_the_pull_requests_run_tested_does_not_run_again(self) -> None:
+        self.repo.merge({"src/x.ts": "x\n"})
+        got = decide(self.repo.root, e2e_tested=True, harness_tested=False)
+        self.assertEqual({"e2e": False, "harness": True, "causes": []}, got)
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=True)
+        self.assertEqual({"e2e": True, "harness": False, "causes": []}, got)
+
+    def test_a_merge_changing_nothing_runs_nothing(self) -> None:
+        self.repo.merge({})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=False)
+        self.assertEqual({"e2e": False, "harness": False, "causes": []}, got)
+
+    def test_a_head_that_is_no_merge_is_refused(self) -> None:
+        with self.assertRaisesRegex(GuardError, "not a merge commit"):
+            decide(self.repo.root, e2e_tested=False, harness_tested=False)
+
+    def test_since_narrows_to_what_changed_after_it(self) -> None:
+        first, _ = self.repo.merge({"docs/x.md": "x\n"}, {})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=False, since=first)
+        self.assertEqual({"e2e": False, "harness": False, "causes": []}, got)
+
+    def test_since_with_a_later_change_runs_what_was_skipped(self) -> None:
+        first, _ = self.repo.merge({"docs/x.md": "x\n"}, {"docs/y.md": "y\n"})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=False, since=first)
+        self.assertEqual({"e2e": True, "harness": True, "causes": []}, got)
+
+    def test_a_since_that_is_not_here_reads_the_whole_merge(self) -> None:
+        self.repo.merge({"docs/x.md": "x\n"})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=True, since="f" * 40)
+        self.assertEqual({"e2e": True, "harness": False, "causes": []}, got)
+
+    def test_a_cause_runs_where_the_merge_touches_one_of_its_paths(self) -> None:
+        cause = {"issue": 7, "paths": ["src/app/core/"], "os": "ubuntu-latest", "run": "true"}
+        other = {"issue": 8, "paths": ["android/"], "os": "ubuntu-latest", "run": "true"}
+        self.repo.causes([cause, other])
+        self.repo.commit("causes")
+        self.repo.merge({"src/app/core/x.ts": "x\n"})
+        got = decide(self.repo.root, e2e_tested=True, harness_tested=True)
+        self.assertEqual({"e2e": False, "harness": False, "causes": [cause]}, got)
+
+    def test_a_cause_the_pull_request_adds_waits_until_it_lands(self) -> None:
+        cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
+        self.repo.merge({CAUSES: json.dumps({"causes": [cause]}), "src/x.ts": "x\n"})
+        got = decide(self.repo.root, e2e_tested=True, harness_tested=True)
+        self.assertEqual([], got["causes"])
+
+    def test_a_base_holding_no_causes_file_holds_no_cause(self) -> None:
+        self.repo.git("rm", "-q", CAUSES)
+        self.repo.commit("no causes")
+        self.repo.merge({"src/x.ts": "x\n"})
+        self.assertEqual([], load_causes(self.repo.root))
+
+
+class Causes(unittest.TestCase):
+    def load(self, data: object) -> list:
+        return parse_causes(json.dumps(data))
+
+    def test_the_committed_file_loads(self) -> None:
+        self.assertIsInstance(parse_causes((ROOT / CAUSES).read_text(encoding="utf-8")), list)
+
+    def test_a_well_formed_cause_loads(self) -> None:
+        cause = {"issue": 1, "paths": ["src/"], "os": "windows-latest", "run": "npm test"}
+        self.assertEqual([cause], self.load({"causes": [cause]}))
+
+    def test_each_malformed_file_is_refused_whole(self) -> None:
+        good = {"issue": 1, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
+        bad = [
+            [],
+            {},
+            {"causes": {}},
+            {"causes": [dict(good, extra=1)]},
+            {"causes": [{k: v for k, v in good.items() if k != "run"}]},
+            {"causes": [dict(good, issue=0)]},
+            {"causes": [dict(good, issue=True)]},
+            {"causes": [dict(good, issue="1")]},
+            {"causes": [dict(good, paths=[])]},
+            {"causes": [dict(good, paths="src/")]},
+            {"causes": [dict(good, paths=[""])]},
+            {"causes": [dict(good, os="ubuntu-22.04")]},
+            {"causes": [dict(good, run=" ")]},
+            {"causes": [good, dict(good, os="")]},
+        ]
+        for data in bad:
+            with self.subTest(data=data), self.assertRaises(GuardError):
+                self.load(data)
+
+    def test_a_file_that_is_no_json_is_refused(self) -> None:
+        with self.assertRaises(GuardError):
+            parse_causes("{")
+
+
+class Command(unittest.TestCase):
+    def run_main(self, *argv: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(["guard.py", *argv])
+            except SystemExit as exc:
+                code = int(exc.code or 0)
+        return code, out.getvalue()
+
+    def test_the_outputs_are_one_line_each(self) -> None:
+        cause = {"issue": 3, "paths": ["e2e/"], "os": "ubuntu-latest", "run": "true"}
+        text = outputs({"e2e": True, "harness": False, "causes": [cause]})
+        self.assertEqual(["e2e=true", "harness=false", "causes=" + json.dumps(
+            [cause], separators=(",", ":"))], text.splitlines())
+
+    def test_a_since_that_is_no_commit_oid_is_a_usage_error(self) -> None:
+        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true",
+                                          "--since", "HEAD")[0])
+
+    def test_a_verdict_other_than_true_or_false_is_a_usage_error(self) -> None:
+        self.assertEqual(2, self.run_main("--e2e-tested", "yes", "--harness-tested", "true")[0])
+
+    def test_a_refusal_exits_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            Repo(Path(tmp))
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                code, out = self.run_main("--e2e-tested", "false", "--harness-tested", "false")
+            finally:
+                os.chdir(cwd)
+        self.assertEqual((1, ""), (code, out))
+
+
+class Wiring(unittest.TestCase):
+    """The guard workflow hands ci.yml the inputs it declares, and asks the decision this file
+    tests, as the base holds it."""
+
+    def test_ci_declares_the_inputs_the_guard_passes(self) -> None:
+        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        self.assertIn("  workflow_call:\n    inputs:\n", ci)
+        for name in ("ref", "e2e", "harness"):
+            with self.subTest(input=name):
+                self.assertIn(f"\n      {name}:\n", ci.split("  workflow_call:", 1)[1])
+                self.assertIn(f"\n      {name}: ${{{{", guard)
+        self.assertIn("uses: ./.github/workflows/ci.yml\n", guard)
+
+    def test_the_guard_runs_this_decision(self) -> None:
+        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        self.assertIn('git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"', guard)
+        self.assertIn('python "$guard" --e2e-tested', guard)
+        self.assertIn("--harness-tested", guard)
+
+
+if __name__ == "__main__":
+    unittest.main()
