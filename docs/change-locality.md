@@ -278,9 +278,10 @@ the same PR. It waives nothing else. In particular:
   tracker*; the issue is closed on its cause once `main` is green, as
   `docs/harness/working-rules.md` *CI* says: a pull request closing it carries
   a `| Cause |` row, and a close by hand a `Cause:` line in its closing comment.
-  Before a pull request lands, `/ship` step 6 runs `main-red-guard.yml` once on
-  its merge ref, for the legs `main`'s push runs that its own run skipped and
-  each recurring cause it touches, as `tools/main-red-guard/README.md` says;
+  Once a harness sync renders `main-red-guard.sh`, `/ship` step 6 runs
+  `main-red-guard.yml` once on a pull request's merge ref before it lands, for
+  the legs `main`'s push runs that its own run skipped and each recurring cause
+  it touches, as `tools/main-red-guard/README.md` says;
 - every commit carries `PR: #<n>`, as `docs/harness/working-rules.md`
   *Commits* says, and every intermediate commit lints and builds as its pull
   request carried it: the `commits` job lints and builds each commit but the
