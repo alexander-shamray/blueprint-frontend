@@ -58,8 +58,11 @@ gate refuses an edit to that managed file. That job also pins the merge
 commit, once it merges the reviewed head, and every later job checks out that
 commit rather than the ref, which a push rebuilds. Called, `ci.yml` saves no
 npm or browser cache, since the run is `main`'s and a cache it saved would be
-`main`'s too. What is left runs the pull request's code in `main`'s scope:
-the reviewed head about to land, which `main`'s push runs there once it does.
+`main`'s too. A pull request whose head is not a branch of this repository is
+refused before anything is checked out. What is left runs the pull request's
+code in `main`'s scope on the word of whoever dispatched it, which takes write
+access: under `/ship`, the reviewed head about to land, which `main`'s push
+runs there once it does.
 
 **The model.** `blueprint-harness`'s `main-red-guard.yml`,
 `harness_sync/guard.py` and `causes.json` are the model; that one calls its
