@@ -45,6 +45,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       test: ${{ steps.legs.outputs.test }}
@@ -66,6 +67,21 @@ jobs:
           [[ -z "$SINCE" || "$SINCE" =~ ^[0-9a-f]{40}$ ]] ||
             { echo "::error::since is not a 40-hex commit"; exit 1; }
           echo "ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
+
+      # A dispatch may name any pull request, and one from a fork would run a stranger's code in
+      # main's scope, so only a branch of this repository is guarded.
+      - name: The pull request's head is a branch of this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.head.repo.full_name // ""')
+          [ "$head" = "$GITHUB_REPOSITORY" ] || {
+            echo "::error::pull request #$PR's head is in ${head:-no repository}," \
+              "not $GITHUB_REPOSITORY"
+            exit 1
+          }
 
       # Depth 2 keeps the merge commit's parents, which the decision compares.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
