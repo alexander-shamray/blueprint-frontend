@@ -17,6 +17,9 @@ auth strategy is unit-tested with no device attached, but nobody has signed in
 on a phone yet. `docs/client-architecture.md` §15 says so and carries the
 checklist for doing it.
 
+[`docs/features.md`](docs/features.md) lists what the client does, each line
+with its owner.
+
 ## Running it
 
 The client talks only to the gateway, and the gateway is in the backend
