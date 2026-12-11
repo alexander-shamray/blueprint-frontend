@@ -5,13 +5,10 @@ The reference client for [`blueprint-backend`](https://github.com/alexander-sham
 rather than demonstrating a framework.
 
 It exists to answer a question the backend cannot answer about itself: *what
-does a client that takes this platform seriously actually have to do?* Anonymous
-browsing, permissions as claims, idempotent commands held across a failure,
-three different 409s that mean three different things, and a quote whose total
-the client is forbidden to recompute.
-
-[`docs/FEATURES.md`](docs/FEATURES.md) is what the client does for its users, and
-[`docs/TECH-STACK.md`](docs/TECH-STACK.md) what it is built with and how it is checked.
+does a client that takes this platform seriously actually have to do?*
+[`docs/FEATURES.md`](docs/FEATURES.md) is the answer, feature by feature, and
+[`docs/TECH-STACK.md`](docs/TECH-STACK.md) what it is built with and how it is
+checked.
 
 **Phase A is the web client. Phase B adds Capacitor, native auth and the
 mobile projects** — both are here. What Phase B does NOT include is a round
