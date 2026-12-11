@@ -105,10 +105,11 @@ tab shell in [`src/app/tabs/`](src/app/tabs/).
   ([`error-mapper.ts`](src/app/core/errors/error-mapper.ts),
   [`not-sent-error.ts`](src/app/shared/not-sent-error.ts);
   `client-architecture.md` §5).
-- **Sign in and carry on.** A command refused for an expired session is sent
-  again once the user signs back in, rather than lost
-  ([`src/app/core/flows/`](src/app/core/flows/); `client-architecture.md`
-  §22).
+- **Sign in and carry on, on a phone.** In the native app, a command refused
+  for an expired session is sent again, once, after the user signs back in;
+  on the web the sign-in is a redirect the page does not survive
+  ([`replay-once.ts`](src/app/core/flows/replay-once.ts);
+  `client-architecture.md` §22).
 - **Rate limits and timeouts handled.** A rate-limited action waits for the
   window the server named, and a request that gets no answer ends with a
   message rather than hanging (`client-architecture.md` §10 and §20).
