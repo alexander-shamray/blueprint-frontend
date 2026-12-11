@@ -120,7 +120,8 @@ class TheLegs(unittest.TestCase):
         decision = _step(job, "Decide whether this leg tests")
         self.assertIn("if: runner.os != 'Linux'", decision)
         suite = _step(job, "The suite, whole or one slice")
-        self.assertIn("if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'", suite)
+        self.assertIn(
+            "runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n", suite)
 
 
 class TheWindowsCheck(unittest.TestCase):
@@ -130,8 +131,9 @@ class TheWindowsCheck(unittest.TestCase):
         job = _job("harness-windows")
         self.assertIn("    name: harness (windows-latest)\n", job)
         self.assertIn("    needs: harness\n", job)
-        # Skipped by its own condition, a job passes a required check, so it runs on every outcome.
-        self.assertIn("    if: always()\n", job)
+        # Skipped by its own condition, a job passes a required check, so it runs on every outcome
+        # but main-red-guard.yml's call, which reports no check.
+        self.assertIn("    if: ${{ always() && !inputs.ref }}\n", job)
         self.assertIn("RESULT: ${{ needs.harness.result }}", job)
         self.assertIn('[ "$RESULT" = success ]', job)
 
