@@ -377,9 +377,9 @@ jobs:
     runs-on: ubuntu-latest
     # Pulls the platform's images from the backend's registry, at the tag that follows each
     # image's newest signed build (blueprint-backend ADR-134), and builds only what the backend
-    # publishes nowhere, so an unpublished backend change is not under test. `up --wait` hangs on anything that
-    # never turns healthy, and six hours of that is a result nobody reads: the limit is
-    # several times a cold build, so it only ever fires on something stuck.
+    # publishes nowhere, so an unpublished backend change is not under test. `up --wait` hangs
+    # on anything that never turns healthy, and six hours of that is a result nobody reads: the
+    # limit is several times a cold build, so it only ever fires on something stuck.
     timeout-minutes: 45
     env:
       BLUEPRINT_REGISTRY: ghcr.io/alexander-shamray/blueprint-backend
