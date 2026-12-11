@@ -273,7 +273,11 @@ the same PR. It waives nothing else. In particular:
   `main-red` job opens an issue titled `main is red: ci`, or comments on the
   open one, as `main-red-rerun.yml` itself does for a rerun that never started,
   so a red run nobody watched still reaches the repository's watchers and every
-  `gh issue list`; it is closed by hand once `main` is green;
+  `gh issue list`. Each filing, not a comment on an open one, runs
+  `.github/main-red/record.sh`, which records it on the open *Red main
+  tracker*; the issue is closed on its cause once `main` is green, as
+  `docs/harness/working-rules.md` *CI* says: a pull request closing it carries
+  a `| Cause |` row, and a close by hand a `Cause:` line in its closing comment;
 - every commit carries `PR: #<n>`, as `docs/harness/working-rules.md`
   *Commits* says, and every intermediate commit lints and builds as its pull
   request carried it: the `commits` job lints and builds each commit but the
