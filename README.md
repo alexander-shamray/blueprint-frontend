@@ -127,6 +127,6 @@ the platform publishes. And a product may legally cost nothing, so a client that
 tested a price for truthiness would hide a free product; this one tests for
 `undefined`.
 
-`docs/superpowers/plans/2026-09-10-blueprint-frontend.md` is the implementation
-plan, kept in sync with what shipped. Where the plan was wrong, the commit that
-corrected it says so.
+`docs/superpowers/plans/2026-09-10-blueprint-frontend.md` is the delivery
+record of what was built and in what order, never edited to match the code;
+`docs/client-architecture.md` §12 records where it was wrong.
