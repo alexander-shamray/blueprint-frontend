@@ -1021,9 +1021,9 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           WORKFLOW: ci
           ISSUE: ${{ steps.file.outputs.issue }}
-          # This repository's own suites, filed as `code`: those under tools/ that `web`, `audit`
-          # and `e2e-reach` run, and the harness slices' suite in `gate-suites-all`. Every other
-          # unittest suite here is the harness's.
+          # Filed as `code`: the suites under tools/ that `web`, `audit` and `e2e-reach` run, and
+          # the harness slices' suite in `gate-suites-all`. Every other suite is filed `harness`:
+          # the managed gates' and those under .claude/scripts, this repository's local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
           CODE_TESTS: test_harness_slices.*
         run: bash .github/main-red/record.sh "$ISSUE"
