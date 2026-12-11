@@ -10,8 +10,8 @@ browsing, permissions as claims, idempotent commands held across a failure,
 three different 409s that mean three different things, and a quote whose total
 the client is forbidden to recompute.
 
-[`FEATURES.md`](FEATURES.md) is what the client does for its users, and
-[`TECH-STACK.md`](TECH-STACK.md) what it is built with and how it is checked.
+[`docs/FEATURES.md`](docs/FEATURES.md) is what the client does for its users, and
+[`docs/TECH-STACK.md`](docs/TECH-STACK.md) what it is built with and how it is checked.
 
 **Phase A is the web client. Phase B adds Capacitor, native auth and the
 mobile projects** — both are here. What Phase B does NOT include is a round
