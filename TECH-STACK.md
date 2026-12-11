@@ -95,9 +95,9 @@ backend's. On the device it keeps only:
 
 ## Observability
 
-- **Client log interceptor** recording each request with the correlation id
-  the backend returns, so a failure on screen can be found in the platform's
-  traces ([`src/app/core/log/`](src/app/core/log/)).
+- **Client log interceptor** recording each gateway command's outcome and
+  every other gateway failure, with the correlation id the gateway returns
+  ([`client-log.interceptor.ts`](src/app/core/log/client-log.interceptor.ts)).
 
 ## Testing
 
