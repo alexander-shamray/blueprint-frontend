@@ -43,8 +43,10 @@ Each is a dependency in [`package.json`](package.json).
 
 ## Protocols
 
-- **HTTP/REST** through one gateway, the only host the client calls
-  ([`src/app/core/api/`](src/app/core/api/); `client-architecture.md` §11).
+- **HTTP/REST** to the platform through its gateway, beside the realm's
+  OpenID Connect calls and the image upload's signed `PUT` to the object
+  store ([`src/app/core/api/`](src/app/core/api/); `client-architecture.md`
+  §11).
 - **OAuth 2.0 and OpenID Connect** against Keycloak: authorisation code with
   PKCE on the web, the system browser and a custom-scheme redirect on native,
   bearer tokens attached by an interceptor
