@@ -42,7 +42,8 @@ claims model and the rule that the client never computes money are
 `docs/client-architecture.md` §2, §3 and §9.
 
 ```
-src/app/core/          api/ auth/ cart/ catalog/ commands/ config/ errors/ orders/ — shared, screen-agnostic
+src/app/core/          api/ assistant/ auth/ cart/ catalog/ commands/ config/ errors/ flows/ log/
+                       network/ orders/ theme/ — shared, screen-agnostic
 src/app/features/      account cart checkout order-placed orders products publish — one slice each
 src/app/shared/        components every feature may import
 src/app/tabs/          the shell; app.routes.ts and app.config.ts are the composition roots
