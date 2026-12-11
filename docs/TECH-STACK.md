@@ -127,16 +127,15 @@ backend's. On the device it keeps only:
 [`gates.yml`](../.github/workflows/gates.yml) hold the jobs;
 `client-architecture.md` §14 owns what each runs.
 
-- **GitHub Actions** for web, Android, iOS, e2e, audit and harness jobs, the
-  harness suite on Linux, macOS and sharded Windows runners
+- **GitHub Actions** for the web build, the native shells, the e2e suites,
+  the audit and the harness suite, whose jobs and runners §14 owns
   ([`tools/harness-slices/`](../tools/harness-slices/)).
 - **ESLint** with `angular-eslint` and `typescript-eslint`, including the
   import boundaries and the template accessibility set
   ([`eslint.config.js`](../eslint.config.js)); **Prettier** for layout
   ([`.prettierrc`](../.prettierrc)).
-- **Supply chain**: exact pins, `npm ci` with install scripts off, an audit
-  that admits no unlisted advisory or deprecation, lockfile entries held to
-  their registry, and Dependabot
+- **Supply chain**: the build policy [`CLAUDE.md`](../CLAUDE.md) states and
+  §14 argues, lockfile entries held to their registry, and Dependabot
   ([`tools/lockfile-check/`](../tools/lockfile-check/),
   [`.github/dependabot.yml`](../.github/dependabot.yml)).
 - **Release check** refusing a production bundle with placeholder hosts or
@@ -151,10 +150,12 @@ backend's. On the device it keeps only:
 
 ## Architecture and engineering practices
 
-- **Standalone, zoneless, signal-based Angular** with `OnPush` throughout and
-  `inject()` at field level ([`docs/style-guide.md`](style-guide.md)).
+- **Standalone, zoneless, signal-based Angular**, in the forms
+  [`docs/style-guide.md`](style-guide.md)'s *Settled choices* owns.
 - **Layered slices**: features never import each other and `core` knows no
-  screens, enforced by lint ([`CLAUDE.md`](../CLAUDE.md)).
+  screens, a lint failure rather than a review comment
+  ([`eslint.config.js`](../eslint.config.js),
+  [`boundaries.spec.ts`](../src/app/core/boundaries.spec.ts)).
 - **Strategy behind interfaces**: one `AuthService` over web and native
   strategies, chosen by a provider factory
   ([`auth.providers.ts`](../src/app/core/auth/auth.providers.ts)).
