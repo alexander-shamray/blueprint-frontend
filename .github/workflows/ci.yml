@@ -437,8 +437,8 @@ jobs:
           exit 1
 
       # The recipe is the backend's own (docs/backend-architecture/
-      # 14-local-development.md): pull what is published, build the one
-      # image that is not, and start without building anything else. If the
+      # 14-local-development.md): pull what is published, build each image
+      # that is not, and start without building anything else. If the
       # packages are ever made private, `pull` fails with "denied" and this
       # step needs a docker/login-action for ghcr.io before it.
       - name: Start the platform
@@ -459,7 +459,17 @@ jobs:
             return 1
           }
           retry docker compose -f "$compose" pull --quiet
-          retry docker compose -f "$compose" build rabbitmq
+          # A service with a `build:` and no `image:` is published nowhere, so `pull` skips it and
+          # `--no-build` finds no image; the list is read from the file, not named here, so the
+          # next one the backend adds is built too. Two assignments, not a pipe: the step runs
+          # without pipefail, and a `config` that fails must fail it. An empty list builds nothing.
+          config=$(docker compose -f "$compose" config --format json)
+          services=$(jq -r '.services | to_entries[]
+            | select(.value.build and (.value.image | not)) | .key' <<< "$config")
+          if [ -n "$services" ]; then
+            # shellcheck disable=SC2086 # one service name per word
+            retry docker compose -f "$compose" build $services
+          fi
           docker compose -f "$compose" up -d --wait --no-build
 
       - name: Wait for the gateway
