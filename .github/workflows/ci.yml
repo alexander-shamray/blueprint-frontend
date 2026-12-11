@@ -8,16 +8,36 @@ on:
   push:
     branches: [main]
   pull_request:
+  # main-red-guard.yml, dispatched on main, calls this file on a pull request's merge commit at
+  # merge time for the legs that pull request's run skipped. The event is then the caller's, so
+  # each job but those legs' is skipped by `!inputs.ref`, and so is `main-red`
+  # (tools/main-red-guard/README.md).
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test, a pull request's merge commit
+        required: true
+        type: string
+      e2e:
+        description: Whether the e2e shards run
+        required: true
+        type: boolean
+      harness:
+        description: Whether the off-Linux harness legs run
+        required: true
+        type: boolean
 
 # A second push to a pull request cancels the first one's run, which would otherwise hold its
 # runners to the end, the Windows `harness` leg among them. On main each commit has a group of its
 # own, so no push cancels an earlier one and `main-red` sees every result; a rerun has one too, so
-# rerunning a stale head cannot cancel the required checks of a newer head on the same ref.
+# rerunning a stale head cannot cancel the required checks of a newer head on the same ref. A
+# guard's call is grouped by the merge ref it tests, so it never queues behind main's push run.
 concurrency:
   group: >-
-    ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || '' }}${{
+    ci-${{ inputs.ref && format('guard-{0}', inputs.ref) || github.ref }}-${{
+    !inputs.ref && github.ref == 'refs/heads/main' && github.sha || '' }}${{
     github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ inputs.ref && true || github.ref != 'refs/heads/main' }}
 
 # Every job reads the checkout and nothing more unless it grants itself more, as `issue-form`
 # and `main-red` do, and no checkout leaves its token in .git/config for a later step to read.
@@ -26,6 +46,7 @@ permissions:
 
 jobs:
   web:
+    if: ${{ !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -163,6 +184,7 @@ jobs:
   # `<GHSA id> <YYYY-MM-DD expiry> <reason>`, or the job fails. `npm audit` failing to answer
   # is not a clean tree, so a document with no `metadata` fails the job.
   audit:
+    if: ${{ !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -291,8 +313,10 @@ jobs:
       test: ${{ steps.reach.outputs.test }}
       lint: ${{ steps.lint.outputs.lint }}
     steps:
+      # Empty but under main-red-guard.yml's call, which leaves the event's own ref.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           fetch-depth: 2
       # `lint=false` only when the change names paths and none is one the workflow-lint README
@@ -344,13 +368,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # Under main-red-guard.yml's call the guard has decided already, as the pull request's run.
       - name: Decide whether e2e tests
         id: reach
+        env:
+          GUARD: ${{ inputs.ref && format('{0}', inputs.e2e) || '' }}
         run: |
           set -euo pipefail
           script=tools/e2e-reach/e2e_reach.py
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git cat-file -e "HEAD^1:$script" 2>/dev/null
-          then
+          if [ -n "$GUARD" ]; then
+            verdict="test=$GUARD"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git cat-file -e "HEAD^1:$script" 2>/dev/null; then
             git show "HEAD^1:$script" > "$RUNNER_TEMP/e2e_reach.py"
             echo "judging with the decision as of $(git rev-parse HEAD^1)"
             verdict=$(python "$RUNNER_TEMP/e2e_reach.py")
@@ -389,6 +418,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # The backend is a separate public repository. If it is ever made
       # private this step needs a token with read access to it; the failure
@@ -398,10 +428,11 @@ jobs:
           persist-credentials: false
           repository: alexander-shamray/blueprint-backend
           path: blueprint-backend
+      # A guard's call runs a pull request's code in main's cache scope, so it saves no cache.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: ${{ !inputs.ref && 'npm' || '' }}
       - name: The npm package.json declares
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
@@ -415,7 +446,8 @@ jobs:
         run: |
           version=$(node -p 'require("@playwright/test/package.json").version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: ${{ !inputs.ref }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
@@ -545,6 +577,7 @@ jobs:
     name: >-
       harness (${{ matrix.os }}${{
       matrix.slice && format(', slice {0} of {1}', matrix.slice, matrix.slices) || '' }})
+    if: ${{ !inputs.ref || inputs.harness }}
     strategy:
       fail-fast: false
       # Windows runs the suite as legs of `--slice <slice>/<slices>`, since it was the slowest
@@ -570,9 +603,10 @@ jobs:
     timeout-minutes: 45
     steps:
       # Depth 2 keeps the merge commit's parents, which the decision below
-      # compares.
+      # compares. `ref` is empty but under main-red-guard.yml's call.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -582,11 +616,19 @@ jobs:
       # *The harness legs decision*). A pull request that reaches none of it still reports each
       # leg, with jq's install and the suite skipped. Linux runs the suite on every event, and a
       # push runs the install on the Windows and macOS legs and the suite on every leg.
+      # Called by main-red-guard.yml, the guard has decided, and Linux runs no suite.
       - name: Decide whether this leg tests
         id: reach
         if: runner.os != 'Linux'
         shell: bash
-        run: python .claude/scripts/harness-legs.py >> "$GITHUB_OUTPUT"
+        env:
+          GUARD: ${{ inputs.ref && format('{0}', inputs.harness) || '' }}
+        run: |
+          if [ -n "$GUARD" ]; then
+            echo "test=$GUARD"
+          else
+            python .claude/scripts/harness-legs.py
+          fi >> "$GITHUB_OUTPUT"
       # `setUpModule` FAILS rather than skips on a missing tool, so jq has to
       # be present on every runner rather than only where it happens to ship.
       # It is on the ubuntu image already; the other two need a step, retried and bounded as the
@@ -620,7 +662,9 @@ jobs:
       # harness's own `payload-suites` job runs it. The version line shows
       # which bash read the helpers, since macOS's is 3.2.
       - name: The suite, whole or one slice
-        if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'
+        if: >-
+          runner.os == 'Linux' && !inputs.ref ||
+          runner.os != 'Linux' && steps.reach.outputs.test != 'false'
         shell: bash
         env:
           SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}
@@ -631,11 +675,11 @@ jobs:
   # The ruleset requires `harness (windows-latest)`, which no slice reports, so this job does:
   # green only when the whole `harness` matrix passed, a red Linux or macOS leg included. It
   # runs on every outcome, since a job its own condition skips passes a required check, so a
-  # cancelled or unstarted slice fails here rather than vanishing.
+  # cancelled or unstarted slice fails here rather than vanishing. A guard's call reports no check.
   harness-windows:
     name: harness (windows-latest)
     needs: harness
-    if: always()
+    if: ${{ always() && !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -654,6 +698,7 @@ jobs:
   # owns the claim. The labels are the one input read over the network, so
   # the token reads the checkout and the issues, and nothing more.
   issue-form:
+    if: ${{ !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -686,6 +731,7 @@ jobs:
   # and finding none fails. Each suite runs from its own directory, as gates.yml runs it. Named
   # apart from gates.yml's `gates` and `gate-suites`, so a pull request shows one check of each.
   gate-suites-all:
+    if: ${{ !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -717,6 +763,10 @@ jobs:
       - name: Test the harness job's slices
         working-directory: tools/harness-slices
         run: python -m unittest
+      # tools/main-red-guard/README.md owns what main-red-guard.yml runs at merge time.
+      - name: Test the main-red guard's decision
+        working-directory: tools/main-red-guard
+        run: python -m unittest
 
   # actionlint reads what the text gates do not: expression syntax, step-output references, action
   # input names and, through the runner's shellcheck, the shell in a `run:` block;
@@ -725,7 +775,7 @@ jobs:
   # unless `e2e-reach` said the change touches nothing it lints; skipped, the check still reports.
   workflow-lint:
     needs: e2e-reach
-    if: ${{ !cancelled() && needs.e2e-reach.outputs.lint != 'false' }}
+    if: ${{ !cancelled() && !inputs.ref && needs.e2e-reach.outputs.lint != 'false' }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -763,6 +813,7 @@ jobs:
   # time and quietly drop the blueprint:// intent filter, which is the one
   # part of it that is not generated.
   android:
+    if: ${{ !inputs.ref }}
     # Pinned because this job depends on the IMAGE and not just on Linux: it uses the
     # Android SDK the runner ships (variables.gradle compiles against android-36) instead of
     # installing one, and `ubuntu-latest` is a moving label, so an image migration could drop
@@ -884,6 +935,7 @@ jobs:
   # or a config that no longer parses, and nothing about whether the app
   # builds. The compile is ios-build, below.
   ios-config:
+    if: ${{ !inputs.ref }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
@@ -910,6 +962,7 @@ jobs:
   # would be a separate piece of work. The repository is public, so the macOS
   # minutes are free.
   ios-build:
+    if: ${{ !inputs.ref }}
     # Pinned, not macos-latest: this job claims a compile against an Xcode
     # and a simulator SDK, and a moving label can change both with no change
     # to the project. Bumping the pin is a deliberate act with one thing to
@@ -1032,8 +1085,8 @@ jobs:
           WORKFLOW: ci
           ISSUE: ${{ steps.file.outputs.issue }}
           # Filed as `code`: the suites under tools/ that `web`, `audit` and `e2e-reach` run, and
-          # the harness slices' suite in `gate-suites-all`. Every other suite is filed `harness`:
-          # the managed gates' and those under .claude/scripts, this repository's local ones too.
+          # the harness slices' and main-red guard's in `gate-suites-all`. Every other suite is
+          # filed `harness`: the managed gates' and those under .claude/scripts, local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: test_harness_slices.*
+          CODE_TESTS: '@(test_harness_slices|test_main_red_guard).*'
         run: bash .github/main-red/record.sh "$ISSUE"

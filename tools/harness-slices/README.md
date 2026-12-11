@@ -24,7 +24,7 @@ counts in it, passes every leg over tests no leg ran. Beside that it holds:
 | a whole leg keeps its name | `harness (ubuntu-latest)` and `harness (macos-latest)` are required checks, matched by name, so the job's `name` expression adds a slice only to a sliced leg |
 | each leg runs its own slice | the suite step passes `--slice` from the leg's matrix entry, and nothing on a whole leg |
 | every slice asks the decision | each slice is a Windows leg, so it runs `harness-legs.py` and skips the suite only on its answer (`docs/harness-boundaries.md`, *The harness legs decision*) |
-| `harness (windows-latest)` still reports | no slice carries that name, so the `harness-windows` job does: it needs the whole `harness` matrix, runs under `if: always()` and passes only when that matrix passed |
+| `harness (windows-latest)` still reports | no slice carries that name, so the `harness-windows` job does: it needs the whole `harness` matrix, runs under `if: always()` but for `main-red-guard.yml`'s call, which reports no check, and passes only when that matrix passed |
 | `main-red` reads it | a red Windows check on `main` files the issue as any other red job does |
 
 **The required check is the aggregator, not a ruleset change.** The ruleset
