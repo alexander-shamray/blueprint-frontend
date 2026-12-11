@@ -295,11 +295,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # `lint=false` only when the change names paths and none is a workflow, an action, the
-      # lint's own fixture or a config actionlint or shellcheck reads: a pull request read from its
-      # merge commit, a push from the range it pushed, and anything unread lints. Before it decides,
-      # `skips` is held to the tree: each tracked file the lint reads must run it, alone or beside
-      # `src/`, and `src/` alone must not. Names are read NUL-separated, so git quotes none.
+      # `lint=false` only when the change names paths and none is what the workflow-lint README
+      # says the lint reads, a `.shellcheckrc` not among them: a pull request read from its merge
+      # commit, a push from its range, and anything unread lints. First `skips` is held to the
+      # tree: each tracked file the lint reads must run it, alone or beside `src/`, and `src/`
+      # alone must not. Names are read NUL-separated, so git quotes none.
       - name: Decide whether workflow-lint runs
         id: lint
         env:
@@ -308,13 +308,13 @@ jobs:
           set -euo pipefail
           lints() {
             grep -qE -e '^\.github/(workflows|actions|workflow-lint)/' \
-              -e '^\.github/actionlint\.ya?ml$' -e '^\.shellcheckrc$'
+              -e '^\.github/actionlint\.ya?ml$'
           }
           skips() { [ -n "$1" ] && ! lints <<< "$1"; }
           lines() { tr '\0' '\n'; }
           src=$(git ls-files -z src | lines)
           linted=$(git ls-files -z .github/workflows .github/actions .github/workflow-lint \
-            .github/actionlint.yaml .github/actionlint.yml .shellcheckrc | lines)
+            .github/actionlint.yaml .github/actionlint.yml | lines)
           if [ -z "$linted" ] || ! skips "$src"; then
             echo "::error::the tree has nothing the lint reads, or src/ alone runs it"
             exit 1

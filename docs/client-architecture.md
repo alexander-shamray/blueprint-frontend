@@ -1884,14 +1884,13 @@ gate that is no step of `gates.yml` still needs a step for its own script, as
 `.github/workflows/`, after requiring it to fail the fixture beside its README,
 `.github/workflow-lint/README.md`, which owns what it reads and claims. Since
 #851 it runs only on a change that touches `.github/workflows/`,
-`.github/actions/`, that fixture's directory, `.github/actionlint.yaml` (or
-`.yml`) or `.shellcheckrc`: a step of `e2e-reach` reads the paths on that
-job's runner, a pull request's from its merge commit and a push's from the range
-it pushed, and a change it cannot read lints. Skipped, the check still reports,
-and the step fails before deciding if a tracked file the lint reads would not
-run it; the README says what a filter like this one may skip, though not yet
-the two configs, which `blueprint-harness#1070` tracks since the file is
-managed.
+`.github/actions/`, that fixture's directory or `.github/actionlint.yaml` (or
+`.yml`), the paths the README says a filter like this one must still lint on: a
+step of `e2e-reach` reads the paths on that job's runner, a pull request's from
+its merge commit and a push's from the range it pushed, and a change it cannot
+read lints. Skipped, the check still reports, and the step fails before
+deciding if a tracked file the lint reads would not run it. A `.shellcheckrc`
+does not run it, since the README says the lint reads none.
 Neither job is yet among the checks `docs/harness-local.md` *Ship checks* says
 `/ship` step 6's wait must find, so one that never reports does not fail that
 wait, while a red one still stops the merge.
