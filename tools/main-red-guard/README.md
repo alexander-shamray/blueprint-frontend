@@ -29,12 +29,14 @@ renders that script here, nothing starts it.
 
 The two verdicts are asked on the merge ref as that run asked them: the e2e
 decision as the base holds it, and the legs decision as the merge does. With
-either true, the workflow calls `main`'s own `ci.yml` on the merge ref with
-`ref`, `e2e` and `harness`; called, `ci.yml` skips every job but `e2e-reach`,
-the shards and `e2e` where `e2e` is true, and the `harness` legs where
-`harness` is true, its Linux leg running no suite, since the pull request's
-run ran it. Each cause runs its `run` line on its `os`. A merge changing
-nothing, or neither skipped and no cause touched, passes at once.
+either true, the workflow calls `main`'s own `ci.yml` on the merge commit
+with `ref`, `e2e` and `harness`. Called, `ci.yml` runs `e2e-reach` and `e2e`
+on every call, the shards only where `e2e` is true, and the `harness` legs
+only where `harness` is true, its Linux leg running no suite, since the pull
+request's run ran it; `!inputs.ref` skips every other job, and `commits` and
+`main-red` are skipped by their own event conditions. Each cause runs its
+`run` line on its `os`. A merge changing nothing, or neither skipped and no
+cause touched, passes at once.
 
 **`since` narrows what runs, never whether a leg was skipped.** It is the
 head the guard last passed on: only what the head changed after it counts, and
