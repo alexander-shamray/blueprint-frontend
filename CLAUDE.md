@@ -44,7 +44,7 @@ claims model and the rule that the client never computes money are
 ```
 src/app/core/          api/ assistant/ auth/ cart/ catalog/ commands/ config/ errors/ flows/ log/
                        network/ orders/ theme/ — shared, screen-agnostic
-src/app/features/      account cart checkout order-placed orders products publish — one slice each
+src/app/features/      account assistant cart checkout order-placed orders products publish — one slice each
 src/app/shared/        components every feature may import
 src/app/tabs/          the shell; app.routes.ts and app.config.ts are the composition roots
 src/theme/, src/styles.css   Ionic's variables and the global sheet
