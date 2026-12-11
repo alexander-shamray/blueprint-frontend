@@ -1971,7 +1971,8 @@ attempt on `main` is rerun once before anything is filed (#519), as
 `docs/change-locality.md` §6 says. The `workflow-lint` job's `curl` retries
 every error, and the checksum line after it already refuses a truncated file.
 `playwright install`, the Gradle wrapper's download, the Compose `pull` and
-broker `build` in `e2e`, and the `harness` job's package-manager installs of
+the `build` of each unpublished image in `e2e`, and the `harness` job's
+package-manager installs of
 `jq` on Windows and macOS run in a loop. `playwright install` is also bounded,
 per attempt and by its step, well under the job's limit, so a
 download that hangs on runner DNS fails in minutes and is tried again rather
