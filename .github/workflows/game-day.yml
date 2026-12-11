@@ -150,7 +150,15 @@ jobs:
             return 1
           }
           retry docker compose -f "$compose" pull --quiet
-          retry docker compose -f "$compose" build rabbitmq
+          # Each service with a `build:` and no `image:`, as ci.yml's e2e job builds them; two
+          # assignments, not a pipe, so a `config` that fails fails the step.
+          config=$(docker compose -f "$compose" config --format json)
+          services=$(jq -r '.services | to_entries[]
+            | select(.value.build and (.value.image | not)) | .key' <<< "$config")
+          if [ -n "$services" ]; then
+            # shellcheck disable=SC2086 # one service name per word
+            retry docker compose -f "$compose" build $services
+          fi
           docker compose -f "$compose" up -d --wait --no-build
 
       - name: Start the dev server and wait for it and the gateway
