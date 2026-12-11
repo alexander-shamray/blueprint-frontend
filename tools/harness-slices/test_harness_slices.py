@@ -115,13 +115,18 @@ class TheLegs(unittest.TestCase):
         self.assertIn(runner, step)
 
     def test_every_slice_asks_the_decision_before_it_skips(self) -> None:
-        # The slices are Windows legs, so each one runs the decision and skips only on its answer.
+        # The slices are Windows legs, so each one runs the decision and skips only on its answer,
+        # which under main-red-guard.yml's call is the guard's verdict.
         job = _job("harness")
         decision = _step(job, "Decide whether this leg tests")
         self.assertIn("if: runner.os != 'Linux'", decision)
         suite = _step(job, "The suite, whole or one slice")
+        # Linux runs no decision, so its clause alone keeps its suite running on a push and a pull
+        # request.
         self.assertIn(
-            "runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n", suite)
+            "if: >-\n"
+            "          runner.os == 'Linux' && !inputs.ref ||\n"
+            "          runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n", suite)
 
 
 class TheWindowsCheck(unittest.TestCase):
