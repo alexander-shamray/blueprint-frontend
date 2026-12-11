@@ -19,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
+def _code(name: str) -> str:
+    """A workflow without its comment lines, so a commented-out step is no step."""
+    lines = (WORKFLOWS / name).read_text(encoding="utf-8").splitlines()
+    return "\n".join(line for line in lines if not line.lstrip().startswith("#")) + "\n"
+
+
 class Repo:
     """A throwaway repository whose HEAD is a pull request's merge: `main` at its first parent."""
 
@@ -205,8 +211,8 @@ class Wiring(unittest.TestCase):
     tests, as the base holds it."""
 
     def test_ci_declares_the_inputs_the_guard_passes(self) -> None:
-        ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        ci = _code("ci.yml")
+        guard = _code("main-red-guard.yml")
         self.assertIn("  workflow_call:\n    inputs:\n", ci)
         for name in ("ref", "e2e", "harness"):
             with self.subTest(input=name):
@@ -215,13 +221,13 @@ class Wiring(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/ci.yml\n", guard)
 
     def test_the_guard_runs_this_decision(self) -> None:
-        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        guard = _code("main-red-guard.yml")
         self.assertIn('git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"', guard)
         self.assertIn('python "$guard" --e2e-tested', guard)
         self.assertIn("--harness-tested", guard)
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
-        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        guard = _code("main-red-guard.yml")
         legs = guard.split("\n  legs:\n", 1)[1].split("\n  decide:\n", 1)[0]
         refusal = legs.find("- name: The pull request's head is a branch of this repository\n")
         self.assertNotEqual(-1, refusal, "the legs job reads no pull request's head repository")
