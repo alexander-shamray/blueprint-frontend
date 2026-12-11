@@ -11,8 +11,9 @@ and why each piece is shaped as it is lives in
 
 - **TypeScript** for the application, its packages and the e2e suites
   ([`src/`](src/), [`projects/`](projects/), [`e2e/`](e2e/)).
-- **HTML and CSS** in inline Angular templates and Ionic's theme variables
-  ([`src/theme/`](src/theme/), [`src/styles.css`](src/styles.css)).
+- **HTML and CSS** in Angular templates, inline in every component but the
+  root shell, and Ionic's theme variables ([`src/theme/`](src/theme/),
+  [`src/styles.css`](src/styles.css); [`docs/style-guide.md`](docs/style-guide.md)).
 - **Python** for the CI gates and repository tools
   ([`.github/`](.github/), [`tools/`](tools/)), and **Bash** for the
   harness scripts ([`.claude/scripts/`](.claude/scripts/)).
