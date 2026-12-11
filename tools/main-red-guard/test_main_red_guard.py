@@ -220,6 +220,17 @@ class Wiring(unittest.TestCase):
         self.assertIn('python "$guard" --e2e-tested', guard)
         self.assertIn("--harness-tested", guard)
 
+    def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
+        guard = (WORKFLOWS / "main-red-guard.yml").read_text(encoding="utf-8")
+        legs = guard.split("\n  legs:\n", 1)[1].split("\n  decide:\n", 1)[0]
+        refusal = legs.find("- name: The pull request's head is a branch of this repository\n")
+        self.assertNotEqual(-1, refusal, "the legs job reads no pull request's head repository")
+        self.assertLess(refusal, legs.index("uses: actions/checkout@"))
+        step = legs[refusal:].split("\n      - ", 1)[0]
+        self.assertIn(".head.repo.full_name", step)
+        self.assertIn('[ "$head" = "$GITHUB_REPOSITORY" ] ||', step)
+        self.assertIn("      pull-requests: read\n", legs)
+
 
 if __name__ == "__main__":
     unittest.main()
