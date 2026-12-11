@@ -14,7 +14,7 @@ cited from here by name, never restated.
 | [`docs/client-architecture.md`](docs/client-architecture.md) | Why this client is shaped the way it is — one numbered argument each; §12 is where the spec turned out wrong |
 | [`docs/superpowers/specs/2026-09-10-blueprint-frontend-design.md`](docs/superpowers/specs/2026-09-10-blueprint-frontend-design.md) | The design spec, §1–§11 — outranked by §12 above wherever the two disagree |
 | [`docs/superpowers/plans/2026-09-10-blueprint-frontend.md`](docs/superpowers/plans/2026-09-10-blueprint-frontend.md) | The delivery record, Tasks 0–20 — complete; cited for a task's title and order, never as current truth |
-| [`docs/FEATURES.md`](docs/FEATURES.md), [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | What the client does for its users, and what it is built with; each item cites the file or section that owns it, so add an item when a feature lands rather than restate one elsewhere |
+| [`docs/FEATURES.md`](docs/FEATURES.md), [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | What the client does for its users, and what it is built with; an item cites the file or section that owns a rule rather than restate it, so add an item when a feature lands rather than restate one elsewhere |
 | [`.harness/agent-rules.md`](.harness/agent-rules.md) | The working rules every repository on the harness shares, imported below; managed |
 | [`docs/harness/working-rules.md`](docs/harness/working-rules.md) | Their detail for commits, pull requests, review, CI, tests and issues, and the review bar; managed |
 | [`docs/harness/token-rules.md`](docs/harness/token-rules.md) | The reasons behind the subagent, review-round and plan rules; managed |
