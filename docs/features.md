@@ -26,8 +26,8 @@ the authority, and this page restates no port, count or version.
 - The order-placed screen, order history and an order's detail, with its
   status read as a live stream and a cancel (§7, §12,
   `src/app/features/orders/`).
-- `Retry-After`, a timeout on every request and a correlation id on every log
-  line (§10, §20).
+- `Retry-After`, a timeout on every request, and the gateway's correlation
+  id on each failure the client logs (§10, §20).
 
 ## Identity
 
