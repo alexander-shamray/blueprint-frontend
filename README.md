@@ -7,7 +7,7 @@ rather than demonstrating a framework.
 It exists to answer a question the backend cannot answer about itself: *what
 does a client that takes this platform seriously actually have to do?* Anonymous
 browsing, permissions as claims, idempotent commands held across a failure,
-three different 409s that mean three different things, and a quote whose total
+four different 409s that mean four different things, and a quote whose total
 the client is forbidden to recompute.
 
 **Phase A is the web client. Phase B adds Capacitor, native auth and the
