@@ -118,7 +118,7 @@ backend's. On the device it keeps only:
   and the Content-Security-Policy are specs
   ([`boundaries.spec.ts`](src/app/core/boundaries.spec.ts),
   [`csp.spec.ts`](src/app/core/config/csp.spec.ts)).
-- **Python `unittest`** suites for every gate and tool.
+- **Python `unittest`** suites for the gates and tools that carry one.
 
 ## CI/CD and quality gates
 
