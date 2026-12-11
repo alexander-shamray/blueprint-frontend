@@ -996,8 +996,8 @@ jobs:
               '' \
               'Revert the pull request that turned it red first, then fix forward' \
               '(docs/change-locality.md §6). Close this issue once main is green, on its cause:' \
-              'a pull request closing it carries a `| Cause |` row, and a close by hand a' \
-              '`Cause:` line in its closing comment.' \
+              "a pull request closing it carries a \`| Cause |\` row, and a close by hand a" \
+              "\`Cause:\` line in its closing comment." \
               '' \
               'Filed by the main-red job in ci.yml, not by hand or by a sweep.' |
               gh issue create --title "$title" --label bug --label high --body-file - |
