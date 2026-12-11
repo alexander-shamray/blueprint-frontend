@@ -205,8 +205,8 @@ sibling repositories and synced from `blueprint-harness`.
   drift and game days, each stating what a pass proves.
 - **Library design**: core cut into npm packages with injected configuration
   and a consumer check ([`tools/packages/`](../tools/packages/)).
-- **CI/CD and supply-chain hygiene**: exact pins, an audited clean install,
-  lockfile provenance and gates that each defend one claim.
+- **CI/CD and supply-chain hygiene**: the policy *CI/CD and quality gates*
+  cites, and gates that each defend one claim.
 - **Engineering process**: decision records, a written change contract and
   guarded, reviewable AI-agent automation.
 - **Accessibility and internationalisation**: automated axe scans and every
