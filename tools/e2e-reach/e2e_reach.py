@@ -22,7 +22,8 @@ TREES = (
     "tools/lockfile-check/",
     "tools/token-usage/",
 )
-FILES = ("AGENTS.md", "CLAUDE.md", "README.md", ".codeindexignore", ".mcp.json")
+FILES = ("AGENTS.md", "CLAUDE.md", "FEATURES.md", "README.md", "TECH-STACK.md", ".codeindexignore",
+         ".mcp.json")
 KEPT = (".github/workflows/ci.yml",)
 
 
