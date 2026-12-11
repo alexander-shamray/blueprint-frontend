@@ -24,6 +24,9 @@ tab shell in [`src/app/tabs/`](../src/app/tabs/).
 - **Stock shown as the server states it.** The listing carries stock, and an
   unknown figure is never shown as none
   ([`stock.ts`](../src/app/features/products/stock.ts)).
+- **A free product is a product.** A price of zero is shown as a price, not
+  hidden as missing (`client-architecture.md` §12, *A product may cost
+  nothing*).
 - **Product detail at its own address.** A link to one product opens it,
   signed out, and an id the backend could not route is refused before any
   request ([`product.page.ts`](../src/app/features/products/product.page.ts)).
@@ -41,7 +44,7 @@ tab shell in [`src/app/tabs/`](../src/app/tabs/).
   [`quote.guard.ts`](../src/app/core/cart/quote.guard.ts);
   `client-architecture.md` §9).
 - **Orders that are placed once.** A retry after a failure sends the same
-  order rather than a second one, so a flaky network cannot double-charge
+  order rather than a second one, so a flaky network cannot place it twice
   ([`src/app/core/commands/`](../src/app/core/commands/);
   `client-architecture.md` §4).
 - **Live order status.** After placing an order, the confirmation page
