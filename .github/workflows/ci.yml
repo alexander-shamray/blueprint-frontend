@@ -9,9 +9,9 @@ on:
     branches: [main]
   pull_request:
   # main-red-guard.yml, dispatched on main, calls this file on a pull request's merge commit at
-  # merge time for the legs that pull request's run skipped. The event is then the caller's, so
-  # each job but those legs' is skipped by `!inputs.ref`, and so is `main-red`
-  # (tools/main-red-guard/README.md).
+  # merge time for the legs that pull request's run skipped. Called, `!inputs.ref` skips each job
+  # but those legs' and `e2e-reach`'s and `e2e`'s, and the caller's event skips `commits` and
+  # `main-red` (tools/main-red-guard/README.md).
   workflow_call:
     inputs:
       ref:
