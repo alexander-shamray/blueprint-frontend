@@ -1,0 +1,239 @@
+name: main-red-guard
+
+# What turns `main` red, run once at merge time: once a sync renders `main-red-guard.sh`, `/ship`
+# step 6 starts it on `main` for the reviewed head and lands only on its green. On the merge ref
+# it runs only what `main`'s push runs and the pull request's run skipped, and each recurring cause
+# in `.github/main-red-guard/causes.json` whose paths it touches. tools/main-red-guard/README.md
+# owns the rule, and its suite holds this file to it.
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request's number
+        required: true
+        type: string
+      head:
+        description: The reviewed head, which the merge ref's second parent must be
+        required: true
+        type: string
+      since:
+        description: The head the guard last passed on, so only what changed after it runs
+        required: false
+        type: string
+        default: ''
+      nonce:
+        description: The caller's token, in the run's name, by which it finds this run
+        required: true
+        type: string
+
+# The nonce is how `main-red-guard.sh` finds the run it started among the workflow's runs.
+run-name: >-
+  main-red-guard for pull request ${{ inputs.pr }} at ${{ inputs.head }} (${{ inputs.nonce }})
+
+permissions: {}
+
+jobs:
+  # The harness legs decision is the merge's own copy, as the pull request's run read it, so it
+  # runs here, apart from the guard's decision: only `sha`, set before it, and its `test`, which
+  # guard.py refuses unless true or false, leave this job. Every later job checks out that `sha`,
+  # so a push that rebuilds the merge ref meanwhile changes nothing they test.
+  legs:
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      test: ${{ steps.legs.outputs.test }}
+    steps:
+      # The inputs are anyone-with-write's text, so they reach the shell through the environment
+      # and are held to their shapes before anything reads them.
+      - name: The inputs are a number and commits
+        id: ref
+        env:
+          PR: ${{ inputs.pr }}
+          HEAD_OID: ${{ inputs.head }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]] ||
+            { echo "::error::pr is not a pull request number"; exit 1; }
+          [[ "$HEAD_OID" =~ ^[0-9a-f]{40}$ ]] ||
+            { echo "::error::head is not a 40-hex commit"; exit 1; }
+          [[ -z "$SINCE" || "$SINCE" =~ ^[0-9a-f]{40}$ ]] ||
+            { echo "::error::since is not a 40-hex commit"; exit 1; }
+          echo "ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
+
+      # A dispatch may name any pull request, and one from a fork would run a stranger's code in
+      # main's scope, so only a branch of this repository is guarded.
+      - name: The pull request's head is a branch of this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.head.repo.full_name // ""')
+          [ "$head" = "$GITHUB_REPOSITORY" ] || {
+            echo "::error::pull request #$PR's head is in ${head:-no repository}," \
+              "not $GITHUB_REPOSITORY"
+            exit 1
+          }
+
+      # Depth 2 keeps the merge commit's parents, which the decision compares.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # A merge ref GitHub has not rebuilt since the last push merges an older head, whose green
+      # says nothing of this one.
+      - name: The merge ref merges the reviewed head
+        env:
+          HEAD_OID: ${{ inputs.head }}
+        run: |
+          set -euo pipefail
+          merged=$(git rev-parse HEAD^2)
+          [ "$merged" = "$HEAD_OID" ] || {
+            echo "::error::the merge ref merges $merged, not the reviewed head $HEAD_OID"
+            exit 1
+          }
+
+      - name: The merge commit every later job tests
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Whether the pull request's run tested the off-Linux harness legs
+        id: legs
+        run: |
+          GITHUB_EVENT_NAME=pull_request python .claude/scripts/harness-legs.py >> "$GITHUB_OUTPUT"
+
+  decide:
+    needs: legs
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ needs.legs.outputs.sha }}
+      e2e: ${{ steps.decide.outputs.e2e }}
+      harness: ${{ steps.decide.outputs.harness }}
+      causes: ${{ steps.decide.outputs.causes }}
+    steps:
+      # Whole history, so the merge's parents and `since` are both here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.legs.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # The e2e verdict asked as ci.yml asked it on this merge, by the base's copy; the guard
+      # decides by the base's copy too, so no pull request edits its own guard away. Once the
+      # base holds guard.py, nothing here runs the merge's code.
+      - name: Decide what the pull request's own run skipped
+        id: decide
+        env:
+          LEGS: ${{ needs.legs.outputs.test }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          script=tools/e2e-reach/e2e_reach.py
+          e2e=test=true
+          if git cat-file -e "HEAD^1:$script" 2>/dev/null; then
+            git show "HEAD^1:$script" > "$RUNNER_TEMP/e2e_reach.py"
+            e2e=$(GITHUB_EVENT_NAME=pull_request python "$RUNNER_TEMP/e2e_reach.py")
+          fi
+          echo "the pull request's run: e2e $e2e, off-Linux harness legs test=$LEGS"
+          guard=tools/main-red-guard/guard.py
+          if git cat-file -e "HEAD^1:$guard" 2>/dev/null; then
+            git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"
+            guard=$RUNNER_TEMP/guard.py
+          fi
+          python "$guard" --e2e-tested "${e2e#test=}" \
+            --harness-tested "$LEGS" --since "$SINCE" | tee -a "$GITHUB_OUTPUT"
+
+  # `main`'s own `ci.yml`, the run being dispatched there, called for the legs the decision names;
+  # tools/main-red-guard/README.md says which of its jobs a call runs.
+  ci:
+    needs: decide
+    if: needs.decide.outputs.e2e == 'true' || needs.decide.outputs.harness == 'true'
+    # A called job may ask for no more than its caller grants, or the run fails to start, so this
+    # is the union of `ci.yml`'s jobs' grants. `main-red`'s `issues: write` is never used here.
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.decide.outputs.sha }}
+      e2e: ${{ needs.decide.outputs.e2e == 'true' }}
+      harness: ${{ needs.decide.outputs.harness == 'true' }}
+
+  cause:
+    needs: decide
+    if: needs.decide.outputs.causes != '[]'
+    name: 'cause #${{ matrix.issue }} (${{ matrix.os }})'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.decide.outputs.causes) }}
+    runs-on: ${{ matrix.os }}
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.decide.outputs.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: The cause's own check
+        env:
+          CHECK: ${{ matrix.run }}
+        run: bash -c "$CHECK"
+
+  # One verdict for the caller to read: a job its condition skipped is no failure, and one that
+  # failed or was cancelled is.
+  verdict:
+    needs: [legs, decide, ci, cause]
+    if: always()
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Everything the guard ran passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          jq -e 'all(. == "success" or . == "skipped")' <<<"$RESULTS"

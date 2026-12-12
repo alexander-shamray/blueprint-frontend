@@ -115,12 +115,18 @@ class TheLegs(unittest.TestCase):
         self.assertIn(runner, step)
 
     def test_every_slice_asks_the_decision_before_it_skips(self) -> None:
-        # The slices are Windows legs, so each one runs the decision and skips only on its answer.
+        # The slices are Windows legs, so each one runs the decision and skips only on its answer,
+        # which under main-red-guard.yml's call is the guard's verdict.
         job = _job("harness")
         decision = _step(job, "Decide whether this leg tests")
         self.assertIn("if: runner.os != 'Linux'", decision)
         suite = _step(job, "The suite, whole or one slice")
-        self.assertIn("if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'", suite)
+        # Linux runs no decision, so its clause alone keeps its suite running on a push and a pull
+        # request.
+        self.assertIn(
+            "if: >-\n"
+            "          runner.os == 'Linux' && !inputs.ref ||\n"
+            "          runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n", suite)
 
 
 class TheWindowsCheck(unittest.TestCase):
@@ -130,8 +136,9 @@ class TheWindowsCheck(unittest.TestCase):
         job = _job("harness-windows")
         self.assertIn("    name: harness (windows-latest)\n", job)
         self.assertIn("    needs: harness\n", job)
-        # Skipped by its own condition, a job passes a required check, so it runs on every outcome.
-        self.assertIn("    if: always()\n", job)
+        # Skipped by its own condition, a job passes a required check, so it runs on every outcome
+        # but main-red-guard.yml's call, which reports no check.
+        self.assertIn("    if: ${{ always() && !inputs.ref }}\n", job)
         self.assertIn("RESULT: ${{ needs.harness.result }}", job)
         self.assertIn('[ "$RESULT" = success ]', job)
 
