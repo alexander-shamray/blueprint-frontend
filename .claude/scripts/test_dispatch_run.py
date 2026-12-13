@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -97,7 +98,8 @@ seen = {"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.buffer.read
         "no_cwd_search": [value for name, value in os.environ.items()
                           if name.upper() == "NODEFAULTCURRENTDIRECTORYINEXEPATH"],
         "limits": {name: os.environ.get(name) for name in ("BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS")},
-        "notice": os.environ.get("HARNESS_HANG_NOTICE"), "issues": os.environ.get("HARNESS_DISPATCH_ISSUES")}
+        "notice": os.environ.get("HARNESS_HANG_NOTICE"), "issues": os.environ.get("HARNESS_DISPATCH_ISSUES"),
+        "result": os.environ.get("HARNESS_RESULT"), "session": os.environ.get("HARNESS_EXECUTOR_SESSION")}
 with open(os.path.join(here, "seen.json"), "w", encoding="utf-8") as handle:
     json.dump(seen, handle)
 with open(os.path.join(here, "reply.bin"), "rb") as handle:
@@ -791,7 +793,8 @@ class LaunchTests(InRoot):
         settings.write_text('{"enabledPlugins": {}}', encoding="utf-8")
         run_fake_claude(stdout=json.dumps(SUCCESS).encode("utf-8"))
         seen = json.loads(Path("fake/seen.json").read_text(encoding="utf-8"))
-        self.assertEqual(["-p", "--output-format", "json", "--model", "opus", "--settings", str(settings)], seen["argv"])
+        self.assertEqual(["-p", "--output-format", "json", "--model", "opus", "--session-id", seen["session"],
+                          "--settings", str(settings)], seen["argv"])
 
     def test_run_passes_the_prompt_on_stdin_and_no_skip_permissions_flag(self):
         record(RUN, "S1", status="running", branch=BRANCH, worktree=WORKTREE)
@@ -804,7 +807,8 @@ class LaunchTests(InRoot):
         raw = run_fake_claude(stdout=json.dumps(SUCCESS).encode("utf-8"))
         self.assertFalse(earlier.exists())
         seen = json.loads(Path("fake/seen.json").read_text(encoding="utf-8"))
-        self.assertEqual(["-p", "--output-format", "json", "--model", "opus"], seen["argv"])
+        self.assertEqual(["-p", "--output-format", "json", "--model", "opus", "--session-id", seen["session"]],
+                         seen["argv"])
         for flag in ("--dangerously-skip-permissions", "--permission-mode"):
             self.assertNotIn(flag, " ".join(seen["argv"]))
         self.assertEqual(os.path.normcase(os.path.realpath(WORKTREE)), os.path.normcase(os.path.realpath(seen["cwd"])))
@@ -923,6 +927,19 @@ class LaunchTests(InRoot):
         run_fake_claude(stdout=json.dumps(SUCCESS).encode("utf-8"))
         seen = json.loads(Path("fake/seen.json").read_text(encoding="utf-8"))
         self.assertEqual("1", seen["dispatched"])
+
+    def test_run_names_the_result_owed_and_a_session_of_the_launchs_own(self):
+        # `.claude/hooks/result-owed.sh` holds that session's turn until that file is written.
+        seen = []
+        for _ in range(2):
+            record(RUN, "S1", status="running", branch=BRANCH, worktree=WORKTREE)
+            (state_dir() / "S1.pid").unlink(missing_ok=True)
+            with mock.patch.dict(os.environ, {"HARNESS_RESULT": "x", "HARNESS_EXECUTOR_SESSION": "x"}):
+                run_fake_claude(stdout=json.dumps(SUCCESS).encode("utf-8"))
+            seen.append(json.loads(Path("fake/seen.json").read_text(encoding="utf-8")))
+        self.assertEqual(Path(WORKTREE, "artifacts", "dispatch", RUN, "S1.json").resolve().as_posix(), seen[0]["result"])
+        self.assertEqual(str(uuid.UUID(seen[0]["session"])), seen[0]["session"])
+        self.assertNotEqual(seen[0]["session"], seen[1]["session"], "claude refuses a session id already used")
 
     def test_run_hands_the_executor_its_groups_issues_for_the_closure_gate(self):
         # A dispatched description that closed nothing merged green and left its issue open.
@@ -2417,8 +2434,8 @@ class WakeTests(InRoot):
             handle.write(text)
         with mock.patch.object(dr, "PROJECTS", self.root / "projects"):
             return run_cli(["wake", RUN, "--tasks", "todo.md", "--today", "2026-11-01"],
-                           body_source=lambda n: self.BODIES.get(n, ""), open_source=lambda: {1440},
-                           branch_source=NO_BRANCH, **sources).splitlines()
+                           **{"body_source": lambda n: self.BODIES.get(n, ""), "open_source": lambda: {1440},
+                              "branch_source": NO_BRANCH, **sources}).splitlines()
 
     def test_the_night_takes_the_rest_of_a_landed_part_and_the_merged_group_holds_no_file(self):
         # A1 merged 1 and 2 and left 2 open; B1 takes 2's rest, so A1's `a.cs` is free while B1 runs.
@@ -2472,6 +2489,28 @@ class WakeTests(InRoot):
         (state_dir() / "STOP").write_text("", encoding="utf-8")
         self.assertEqual("end: stop-file", self.wake(tasks_of(a5, beside))[-1])
         self.assertEqual({}, dr.load_state(state_dir())["held_back"])
+
+    def test_a_small_batch_waits_for_the_ready_work_and_says_so(self):
+        a1 = line(number=1685, gid="A1", task="Do `a.cs`", labels="medium")
+        low = line(number=1686, gid="L1", task="Low findings batch", labels="bug, low")
+
+        def listed(count):
+            return {"open_source": lambda: db.OpenIssues({1685, 1686}, batches={1686},
+                                                         items=lambda n: [db.date(2026, 11, 1)] * count)}
+        held = "a low findings batch of 1 open item, held while other work is ready"
+        self.assertEqual("launch: A1", self.wake(tasks_of(a1, low), **listed(1))[-1])
+        self.assertEqual({"L1": held}, dr.load_state(state_dir())["held_back"])
+        for command in (["report", RUN], ["result", "--run", RUN]):
+            with self.subTest(command=command):
+                said = run_cli([*command, "--tasks", "todo.md", "--today", "2026-11-01"], **listed(1))
+                self.assertIn(held, said if command[0] == "report"
+                              else (state_dir() / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual("launch: A1 L1", self.wake(tasks_of(a1, low), **listed(5))[-1])
+        # Alone on the list it launches whatever it holds, so the night never ends drained over it.
+        self.assertEqual("launch: L1", self.wake(tasks_of(low), **listed(1))[-1])
+        # The hold is a group's, so step 0 is told to give the batch one of its own.
+        runbook = (Path(dr.__file__).parent.parent / "commands" / "dispatch.md").read_text(encoding="utf-8")
+        self.assertIn("a `Low findings batch` issue in a group of its own", " ".join(runbook.split()))
 
     def test_a_recurring_red_mains_cause_launches_ahead_of_the_nights_other_work(self):
         # A cause that turns `main` red again is removed before the rest of the night.
@@ -2923,9 +2962,9 @@ class WakeTests(InRoot):
         committed[branch] = frozenset({"src/a/x.cs"})
         tree = self.root / ".claude" / "worktrees" / "dispatch-a1"
         state = dr.load_state(state_dir())
-        # The launch records what the text it launches on names, from the run's copy, and nothing without one.
+        # The launch records what its row and the text it launches on name, from the run's copy; nothing without one.
         group = dr._entry_group("A1", state["groups"]["A1"])
-        self.assertEqual([], dr.launch_paths(state_dir(), group))
+        self.assertEqual(["src/a/x.cs"], dr.launch_paths(state_dir(), group))
         self.assertIsNone(dr.launch_paths(self.root / "elsewhere", group))
         state["groups"]["A1"].update(status="running", worktree=".claude/worktrees/dispatch-a1", launch_paths=[])
         dr.save_state(state_dir(), state)
@@ -2967,6 +3006,27 @@ class WakeTests(InRoot):
         (tree / "artifacts" / "pr" / "body.md").write_text("| Touch set | `src/a/**`, `*.md` |\n", encoding="utf-8")
         self.assertEqual("launch: none", wake())
         self.assertIn("B1 | wave 1 | ready | taken by A1", board())
+
+    def test_a_running_group_whose_issue_names_a_top_level_directory_and_a_file_holds_the_file_alone(self):
+        a1 = "| 1 | A1 | 1711 | Think hard | code | none | Opus | none |"
+        b1 = "| 1 | B1 | 1712 | Fix `.claude/scripts/b.py` | code | none | Opus | none |"
+        for body, launched, last in (
+                ("in `.claude/`, as `.claude/scripts/a.py`", [".claude/scripts/a.py"], "launch: B1"),
+                ("in `.claude/` alone", [".claude"], "launch: none")):
+            with self.subTest(body=body):
+                self.BODIES = {1711: body}
+                if (state_dir() / "bodies").is_dir():
+                    shutil.rmtree(state_dir() / "bodies")
+                dr.save_state(state_dir(), {"run": RUN, "pairs": 2, "lang": "en", "groups": {}})
+                first = self.wake(tasks_of(a1, b1))[-1]
+                self.assertEqual("launch: A1 B1" if last == "launch: B1" else "launch: A1", first)
+                self.assertEqual("", run_cli(["tasks", "move", "--tasks", "todo.md", "--run", RUN, "A1"]))
+                state = dr.load_state(state_dir())
+                self.assertEqual(launched, dr.launch_paths(state_dir(), dr._entry_group("A1", state["groups"]["A1"])))
+                state["groups"]["A1"].update(status="running", worktree=".claude/worktrees/dispatch-a1")
+                dr.save_state(state_dir(), state)
+                make_worktree(".claude/worktrees/dispatch-a1")
+                self.assertEqual(last, self.wake(Path("todo.md").read_text("utf-8"))[-1])
 
     def test_a_dispatched_widening_is_refused_a_path_another_executor_holds_uncommitted(self):
         quiet = {"capture_output": True, "check": True}
