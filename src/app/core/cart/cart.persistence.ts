@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Preferences } from '@capacitor/preferences';
+import { PIECE_UNIT } from '@core/api/types';
 import type { CartLine } from './cart.store';
 
 /**
@@ -12,8 +13,21 @@ const FIELDS: { readonly [K in keyof CartLine]-?: (value: unknown) => boolean } 
   name: (value) => typeof value === 'string',
   amount: (value) => typeof value === 'number' && Number.isFinite(value),
   currency: (value) => typeof value === 'string',
-  quantity: (value) => typeof value === 'number' && Number.isFinite(value) && value > 0,
+  quantity: isPositive,
+  unit: (value) => typeof value === 'string',
+  quantityStep: isPositive,
 };
+
+/**
+ * What a line says that was stored before lines named their unit: a piece, as the
+ * platform reads a price with none. Refusing it would empty every cart already on a
+ * device; `CartStore.add` puts the product's own in place.
+ */
+const BEFORE_UNITS = { unit: PIECE_UNIT, quantityStep: 1 } as const;
+
+function isPositive(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
 
 /**
  * A stored element as a `CartLine` holding only `CartLine`'s fields, or null
@@ -22,7 +36,7 @@ const FIELDS: { readonly [K in keyof CartLine]-?: (value: unknown) => boolean } 
  */
 function toCartLine(element: unknown): CartLine | null {
   if (typeof element !== 'object' || element === null) return null;
-  const record = element as Record<string, unknown>;
+  const record: Record<string, unknown> = { ...BEFORE_UNITS, ...element };
   const line: Record<string, unknown> = {};
   for (const [field, isValid] of Object.entries(FIELDS)) {
     if (!isValid(record[field])) return null;

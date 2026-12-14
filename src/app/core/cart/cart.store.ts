@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { ProductSummary } from '@core/api/types';
 import { CartPersistence } from './cart.persistence';
+import { stepQuantity } from './quantity-step';
 
 /**
  * The backend has no cart, so the cart is client state (spec §3). `amount` is
@@ -20,7 +21,10 @@ export interface CartLine {
   readonly name: string;
   readonly amount: number;
   readonly currency: string;
+  /** In `unit`, and a multiple of `quantityStep`. */
   readonly quantity: number;
+  readonly unit: string;
+  readonly quantityStep: number;
 }
 
 /**
@@ -153,10 +157,12 @@ export class CartStore {
    * over a stored cart not yet read. `app.config.ts` rules that out: it returns
    * the restore's promise from an initializer, and bootstrap waits for it.
    */
-  add(product: ProductSummary, quantity = 1): void {
+  add(product: ProductSummary, quantity = product.quantityStep): void {
     // Nought or less could leave a line with no quantity, and `CartPersistence`
     // reads a cart holding one back as empty.
-    if (quantity < 1) return;
+    if (quantity < product.quantityStep) return;
+
+    const { unit, quantityStep } = product;
 
     this.mutate((lines) => {
       const existing = lines.find((line) => line.productId === product.productId);
@@ -164,7 +170,12 @@ export class CartStore {
       return existing
         ? lines.map((line) =>
             line.productId === product.productId
-              ? { ...line, quantity: line.quantity + quantity }
+              ? {
+                  ...line,
+                  quantity: stepQuantity(line.quantity + quantity, quantityStep, 0),
+                  unit,
+                  quantityStep,
+                }
               : line,
           )
         : [
@@ -175,6 +186,8 @@ export class CartStore {
               amount: product.amount,
               currency: product.currency,
               quantity,
+              unit,
+              quantityStep,
             },
           ];
     });

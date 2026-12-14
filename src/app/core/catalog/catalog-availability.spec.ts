@@ -6,6 +6,7 @@ import { CatalogAvailability } from './catalog-availability';
 const product = (productId: string, quantityAvailable: number | null): ProductSummary => ({
   productId, name: productId, thumbnailUrl: null, amount: 1, currency: 'EUR',
   publishedAt: '2026-09-10T00:00:00Z', quantityAvailable,
+  unit: 'C62', quantityStep: 1,
 });
 
 describe('CatalogAvailability', () => {

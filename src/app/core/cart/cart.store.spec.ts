@@ -12,6 +12,8 @@ const product = (id: string, name = 'Thing', amount = 10): ProductSummary => ({
   currency: 'EUR',
   publishedAt: '2026-09-10T00:00:00Z',
   quantityAvailable: null,
+  unit: 'C62',
+  quantityStep: 1,
 });
 
 describe('CartStore', () => {
@@ -82,7 +84,15 @@ describe('CartStore', () => {
     store.add(product('p1', 'Widget', 12.5));
 
     expect(store.lines()).toEqual([
-      { productId: 'p1', name: 'Widget', amount: 12.5, currency: 'EUR', quantity: 1 },
+      {
+        productId: 'p1',
+        name: 'Widget',
+        amount: 12.5,
+        currency: 'EUR',
+        quantity: 1,
+        unit: 'C62',
+        quantityStep: 1,
+      },
     ]);
   });
 
@@ -140,7 +150,15 @@ describe('CartStore', () => {
     TestBed.tick();
 
     expect(store.lines()).toEqual([
-      { productId: 'p1', name: 'Thing', amount: 10, currency: 'EUR', quantity: 1 },
+      {
+        productId: 'p1',
+        name: 'Thing',
+        amount: 10,
+        currency: 'EUR',
+        quantity: 1,
+        unit: 'C62',
+        quantityStep: 1,
+      },
     ]);
     expect(write).not.toHaveBeenCalled();
   });
@@ -153,7 +171,15 @@ describe('CartStore', () => {
     TestBed.tick();
 
     expect(write).toHaveBeenCalledWith([
-      { productId: 'p1', name: 'Thing', amount: 10, currency: 'EUR', quantity: 1 },
+      {
+        productId: 'p1',
+        name: 'Thing',
+        amount: 10,
+        currency: 'EUR',
+        quantity: 1,
+        unit: 'C62',
+        quantityStep: 1,
+      },
     ]);
   });
 
@@ -242,7 +268,15 @@ describe('CartStore', () => {
     const before = here.version();
 
     await persistence.write([
-      { productId: 'p1', name: 'Thing', amount: 10, currency: 'EUR', quantity: 1 },
+      {
+        productId: 'p1',
+        name: 'Thing',
+        amount: 10,
+        currency: 'EUR',
+        quantity: 1,
+        unit: 'C62',
+        quantityStep: 1,
+      },
     ]);
     window.dispatchEvent(new StorageEvent('storage', { key: localStorage.key(0) }));
 
@@ -379,6 +413,38 @@ describe('CartStore', () => {
 
       expect(read).not.toHaveBeenCalled();
       expect(store.count()).toBe(1);
+    });
+  });
+
+  describe('a product sold by measure', () => {
+    const apples = { ...product('p1', 'Apples', 3), unit: 'KGM', quantityStep: 0.1 };
+
+    it('is added by one of its steps, with its unit and step on the line', () => {
+      store.add(apples);
+
+      expect(store.lines()[0]).toMatchObject({ quantity: 0.1, unit: 'KGM', quantityStep: 0.1 });
+    });
+
+    it('stays an exact multiple of the step as it is added to', () => {
+      store.add(apples);
+      store.add(apples, 0.2);
+
+      // Binary addition makes this 0.30000000000000004, which the platform refuses.
+      expect(store.lines()[0].quantity).toBe(0.3);
+    });
+
+    it('adds nothing below one step', () => {
+      store.add(apples, 0.05);
+
+      expect(store.lines()).toEqual([]);
+    });
+
+    it("takes the product's own unit and step onto a line stored before lines had them", () => {
+      store.add(product('p1', 'Apples', 3));
+      store.add(apples);
+
+      expect(store.lines()).toHaveLength(1);
+      expect(store.lines()[0]).toMatchObject({ quantity: 1.1, unit: 'KGM', quantityStep: 0.1 });
     });
   });
 });

@@ -20,6 +20,8 @@ const page = (n: number, nextCursor: string | null) => ({
     currency: 'EUR',
     publishedAt: '2026-09-10T00:00:00Z',
     quantityAvailable: null,
+    unit: 'C62',
+    quantityStep: 1,
   })),
   nextCursor,
 });
@@ -815,6 +817,19 @@ describe('ProductsPage', () => {
 
       expect(note()).toBeNull();
     });
+  });
+
+  it('prices a measured product per unit, and adds one of its steps', async () => {
+    const [first] = page(1, null).items;
+    controller
+      .expectOne((r) => r.url.endsWith('/catalog/products'))
+      .flush({ items: [{ ...first, unit: 'KGM', quantityStep: 0.5 }], nextCursor: null });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('ion-item')?.textContent).toContain('€10.00 / kg');
+
+    fixture.componentInstance.addToCart(fixture.componentInstance.products()[0]);
+    expect(TestBed.inject(CartStore).lines()[0].quantity).toBe(0.5);
   });
 });
 
