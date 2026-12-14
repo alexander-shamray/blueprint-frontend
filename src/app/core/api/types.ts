@@ -198,6 +198,12 @@ export interface Address {
 }
 
 /**
+ * Ordering.Application/Orders/SubstitutionPolicies.cs: what may be done about a product
+ * that has run out. A union and not a list, so `e2e/wire-drift.ts` can read its values.
+ */
+export type SubstitutionPolicy = 'allow' | 'ask' | 'refuse';
+
+/**
  * Ordering.Application/Orders/PlaceOrder/PlaceOrderCommand.cs — `PlaceOrderCommand`.
  * There is no customerId on purpose: the backend binds the subject of a write
  * from the principal and never from the request.
@@ -207,6 +213,7 @@ export interface PlaceOrderCommand {
   readonly items: readonly PlaceOrderItem[];
   readonly shippingAddress: Address;
   readonly currency: string;
+  readonly substitution: SubstitutionPolicy;
 }
 
 /** Ordering.Api/Endpoints/OrderEndpoints.cs — `CancelOrderRequest`. */

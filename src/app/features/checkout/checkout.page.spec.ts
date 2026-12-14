@@ -1221,4 +1221,81 @@ describe('CheckoutPage', () => {
     stranded.flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
     await fixture.whenStable();
   });
+
+  describe('what may change after the order is placed', () => {
+    const ORDERS = 'http://localhost:5000/api/v1/orders';
+    const select = (): HTMLSelectElement =>
+      fixture.nativeElement.querySelector('#checkout-substitution');
+    const choose = (policy: string): void => {
+      select().value = policy;
+      select().dispatchEvent(new Event('change'));
+    };
+    const place = () => {
+      fixture.componentInstance.placeOrder();
+      return controller.expectOne(ORDERS);
+    };
+
+    it('asks before replacing a product unless the buyer says otherwise', () => {
+      expect(select().value).toBe('ask');
+      expect(place().request.body.substitution).toBe('ask');
+    });
+
+    it.each(['allow', 'refuse'])('sends the policy the buyer chose: %s', (policy) => {
+      choose(policy);
+
+      expect(place().request.body.substitution).toBe(policy);
+    });
+
+    it('takes a changed policy for an edit, so a refused order goes out under a new id', async () => {
+      const first = place();
+      first.flush(
+        { status: 400, errors: { Substitution: ['Not a known substitution policy.'] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await fixture.whenStable();
+
+      choose('refuse');
+
+      expect(place().request.body.commandId).not.toBe(first.request.body.commandId);
+    });
+
+    it('does not hold back the saved address when it was chosen first', async () => {
+      fixture.componentInstance.form.reset();
+      choose('allow');
+
+      controller.expectOne(SAVED).flush(savedAddress);
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.form.controls.city.value).toBe('Leeds');
+    });
+
+    it("starts again at the default for a different buyer", async () => {
+      choose('allow');
+
+      user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.substitution.value).toBe('ask');
+    });
+
+    it('says the most the order may come to, only where that is above the total', () => {
+      const upTo = (): HTMLElement | null =>
+        fixture.nativeElement.querySelector('[data-testid="up-to"]');
+      expect(upTo()).toBeNull();
+
+      TestBed.inject(CheckoutHandoff).set({
+        currency: 'GBP',
+        lines: [{
+          productId: 'p1', name: 'Apples', amount: 3, quantity: 1.2, lineTotal: 3.6,
+          unit: 'KGM', quantityStep: 0.1,
+        }],
+        total: 3.6, authorisationAmount: 3.96, unpriced: [],
+      });
+      fixture.detectChanges();
+
+      expect(upTo()?.textContent).toContain('£3.96');
+      const summary = fixture.nativeElement.querySelector('[data-testid="order-summary"]');
+      expect(summary.textContent.replace(/\s+/g, ' ')).toContain('1.2 kg × £3.00 = £3.60');
+    });
+  });
 });
