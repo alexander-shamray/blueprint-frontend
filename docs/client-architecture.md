@@ -3143,6 +3143,8 @@ opens while the buyer does nothing and ends within minutes, and nothing else on
 this page would tell them. `AMENDABLE_READ_MS` owns the interval. The timer runs
 only while the order can be amended and the page is entered; it skips a hidden
 page, a read already out and an open rate-limit window; and its failure raises
-no banner, because nobody asked for that read. The alternative was to open the
-order stream here too, as Order placed does. That would have brought its
-reconnect rules to a second page for a change the buyer has minutes to answer.
+no banner of its own, because nobody asked for that read. A 429 is the
+exception, since it opens the window every page of the bucket shares, and the
+countdown shows here as it does there. The alternative was to open the order
+stream here too, as Order placed does. That would have brought its reconnect
+rules to a second page for a change the buyer has minutes to answer.
