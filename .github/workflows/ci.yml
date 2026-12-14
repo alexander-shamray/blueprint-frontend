@@ -495,14 +495,21 @@ jobs:
           retry docker compose -f "$compose" pull --quiet
           # A service with a `build:` and no `image:` is published nowhere, so `pull` skips it and
           # `--no-build` finds no image; the list is read from the file, not named here, so the
-          # next one the backend adds is built too. Two assignments, not a pipe: the step runs
+          # next one the backend adds is built too. Assignments, not a pipe: the step runs
           # without pipefail, and a `config` that fails must fail it. An empty list builds nothing.
           config=$(docker compose -f "$compose" config --format json)
-          services=$(jq -r '.services | to_entries[]
-            | select(.value.build and (.value.image | not)) | .key' <<< "$config")
+          caches=$(jq --arg cache "$BLUEPRINT_REGISTRY/compose-cache" '{services: (.services
+            | with_entries(select(.value.build and (.value.image | not))
+              | .value = {build: {cache_from: ["type=registry,ref=\($cache):\(.key)"]}}))}' \
+            <<< "$config")
+          services=$(jq -r '.services | keys[]' <<< "$caches")
           if [ -n "$services" ]; then
+            # The backend's CI writes each such image's layers to its registry from `main`, so a
+            # build asks Maven Central only for what that cache lacks. A service with no tag there
+            # is a warning and a cold build.
+            printf '%s\n' "$caches" > "$RUNNER_TEMP/layer-caches.json"
             # shellcheck disable=SC2086 # one service name per word
-            retry docker compose -f "$compose" build $services
+            retry docker compose -f "$compose" -f "$RUNNER_TEMP/layer-caches.json" build $services
           fi
           docker compose -f "$compose" up -d --wait --no-build
 
