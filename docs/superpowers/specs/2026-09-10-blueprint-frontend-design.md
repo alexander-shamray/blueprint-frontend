@@ -231,9 +231,9 @@ appears only while signed in, and **Publish**, which appears only when
 tab's stack; an order's tracking detail is pushed onto History's. The
 assistant (§5.8) is a sheet over every tab, not a tab of its own.
 
-> **Amended on 2026-12-14.** A quantity is in the product's own unit and moves
-> by the product's own step, on §5.1's, §5.2's and §5.3's screens alike; the
-> quote's upper amount is shown before payment; checkout asks for a
+> **Amended on 2026-12-14.** A quantity is in the product's own unit on §5.1's,
+> §5.2's and §5.3's screens, and is added and moved by the product's own step;
+> the quote's upper amount is shown before payment; checkout asks for a
 > substitution policy; and the tracking detail (§5.7) shows ordered beside
 > packed quantities, takes an answer to a proposed change, and is read again on
 > a timer while the order can still change. `docs/client-architecture.md` §23
