@@ -2268,8 +2268,9 @@ runs a suite, as the paragraph on `unittest discover` below says, and
 `gh` calls are `pr list` with a fixed field set, `gh api` reads of the harness
 repository's `git/trees` and `compare` and of this repository's rules for
 `main`, and `pr-checks.sh` on the pull request's head, which reads its Actions
-jobs and commit statuses; it spells each itself, so no caller chooses a field,
-a repository or a method. A pull request's body is text anyone
+jobs, commit statuses and other apps' check runs; it spells each itself, so no
+caller chooses a field, a repository or a method. A pull request's body is
+text anyone
 can post, so `list` reads only whether its last line is the sync footer and
 never passes the body on. `verify` is what a branch name is not: it fetches the
 listed head and fails closed on anything it could not read, a truncated tree, a
@@ -2392,15 +2393,18 @@ through `gh-issue-harness.sh` or `gh-issue-hand.sh`, whose checks and
 trailer then hold. Otherwise it reads the batch's body, refuses with exit 5
 an item naming a private target where the batch's repository is not
 private, as `gh-issue-harness.sh` does, and with exit 4
-an item whose file and line the body already holds, ticked or not, and
+an item whose file and line the body already holds, ticked or not and
+written by hand or not, and
 writes the body back with the item, the day it was added at its end, before
 the trailer and the area's labels added, by `gh issue edit` under a timeout;
 its own `gh` calls are bounded,
 and those of the helpers it calls are as bounded as those helpers make them.
-Its other form, `tick <batch> [<issue>]` with one `file:line` a line on stdin,
-edits only the owner's open issue under that title in the checkout's
-repository, refuses an item the body does not hold before it ticks any, and
-closes the issue when, read again after the edit, it holds no open item.
+Its other form, `tick <batch> [<issue>]` with one `file:line`, or one whole
+item line, a line on stdin, edits only the owner's open issue under that title
+in the checkout's repository, refuses an item neither the body nor a comment of
+the owner's holds before it ticks any, and closes the issue when, read again
+after the edit, it holds no open item. An item held by a comment alone is
+written into the body ticked. No comment is edited, and nobody else's is read.
 `/ship`'s frontmatter names it, the settings do not allow it, and both
 sweeps deny it, as they deny `gh-issue-harness.sh`. Residual: the
 read and the write are two calls, so two sessions adding to one batch at once

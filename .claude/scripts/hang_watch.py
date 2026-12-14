@@ -4,11 +4,14 @@
 judges once a JUDGE, at no token cost. Why each sign and limit is what it is: docs/commands/dispatch.md, *A hung command*.
 """
 
+import contextlib
+import ctypes
 import json
 import os
 import re
 import signal
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,16 +27,26 @@ TOLD = ".told"
 
 COMMAND_TOOLS = ("Bash", "PowerShell")
 # A command is hung only when all three hold: it has stood this long, nothing the session or a subagent of it wrote
-# moved for QUIET, and its process tree used under IDLE_SHARE of one core over the last IDLE_SPAN.
+# moved for QUIET, and it was idle over the last IDLE_SPAN: its processes, as read, used under IDLE_SHARE of one core,
+# and by the system's own total, which also holds those that exited between two reads, under TOTAL_SHARE.
 HANG_AFTER = 30 * 60
 QUIET = 15 * 60
 IDLE_SPAN = 10 * 60
 IDLE_SHARE = 0.10
+# Measured: above a loop that polls once a second, each pass starting processes, and below a working suite's least.
+TOTAL_SHARE = 0.20
 # A wait a runbook names stands past COMMAND_MAX_MS before it is judged, so Claude Code's own limit always ends it
 # first: a silent wait on CI is never ended here.
 WAIT_HANG_AFTER = COMMAND_MAX_MS / 1000 + 15 * 60
 NAMED_WAITS = re.compile(r"\bgh\s+pr\s+checks\b|\bpr-checks\.sh\b|\bgh\s+run\s+watch\b|\brun-local-suites\b"
                          r"|--watch\b")
+# A background wait on one pull request's checks, the runbook's and the read it replaced, its number first. It is ended
+# once it has outlived every run of that pull request by this long: nothing it could still wait for is coming.
+CHECKS_WAIT = re.compile(r"(?:\bgh\s+pr\s+checks|\bpr-checks\.sh)\s+([1-9][0-9]{0,8})\b")
+CHECKS_OVER = 15 * 60
+# What may stand beside that wait in one command line and is no work of its own: it shows or keeps the wait's answer.
+STEPS = re.compile(r"&&|\|\|?|;|\n|(?<!>)&(?!>)")
+SHOWS = re.compile(r"\s*(?:(?:echo|printf|cat|sort|uniq|cut|head|tail|grep|tee|exit|true|:)(?:\s|$)|\w+=\S*\s*$|$)")
 # An executor that hangs this often, or writes nothing for SILENT_AFTER once its command was ended, is ended itself,
 # and `absorb` reads its session as a crash.
 EXECUTOR_HANGS = 3
@@ -58,6 +71,9 @@ SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "pwsh", "powershell"})
 SHIMS = frozenset({"cmd"})
 TAIL = 4 << 20
 TOOL_USE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+MOVED = re.compile(r"^Command (?:did not complete within its \d+s timeout and )?was moved to the background \(ID: ",
+                   re.M)
+NOTIFIED = re.compile(r"<tool-use-id>([A-Za-z0-9_-]{1,128})</tool-use-id>")
 
 
 @dataclass(frozen=True)
@@ -84,7 +100,6 @@ def _filetime(value):
 
 
 def _kernel():
-    import ctypes
     from ctypes import wintypes
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenProcess.restype = wintypes.HANDLE
@@ -92,6 +107,11 @@ def _kernel():
     kernel.GetProcessTimes.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4)
     kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+    kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
+                                                 wintypes.LPVOID)
     kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     kernel.CreateToolhelp32Snapshot.argtypes = (wintypes.DWORD, wintypes.DWORD)
     return kernel
@@ -99,7 +119,6 @@ def _kernel():
 
 def _times(kernel, handle):
     """(started in epoch seconds, CPU seconds) of an open process handle, or None."""
-    import ctypes
     from ctypes import wintypes
     created, exited, system, user = (wintypes.FILETIME() for _ in range(4))
     if not kernel.GetProcessTimes(handle, *map(ctypes.byref, (created, exited, system, user))):
@@ -109,7 +128,6 @@ def _times(kernel, handle):
 
 
 def _windows_processes():
-    import ctypes
     from ctypes import wintypes
 
     class Entry(ctypes.Structure):
@@ -202,18 +220,25 @@ def _kind(name):
     return Path(name.replace("\\", "/")).name.lower().lstrip("-").removesuffix(".exe")
 
 
-def command_tree(procs, executor, pending, calls=()):
-    """The processes of `pending`'s command: each shell Claude Code started within seconds of its tool call, and
-    everything under it. Claude Code is the executor, or the one process its Windows shim started; the executor, its
-    MCP servers, what those start and every earlier command are left out. A shell nearer another of `calls`, the
-    session's command calls with their start times, is that call's: a parallel or background command is not this."""
-    under = descendants(procs, executor)
+def _host(under, executor):
+    """Claude Code among the processes `under` the executor: it, or the one process its Windows shim started."""
     host = executor
     while host in under and _kind(under[host].name) in SHIMS:
         children = [proc.pid for proc in under.values() if proc.ppid == host and proc.pid != host]
         if len(children) != 1:
             break
         host = children[0]
+    return host
+
+
+def command_tree(procs, executor, pending, calls=()):
+    """The processes of `pending`'s command: each shell Claude Code started within seconds of its tool call, and
+    everything under it. Claude Code is the executor, or the one process its Windows shim started; the executor, its
+    MCP servers, what those start and every earlier command are left out. A shell nearer another of `calls`, the
+    session's standing calls with their start times, is that call's: a parallel or background command is not this."""
+    under = descendants(procs, executor)
+    host = _host(under, executor)
+
     def nearest(proc):
         gap = abs(pending.started - proc.started)
         return not any(call.id != pending.id and abs(call.started - proc.started) < gap for call in calls)
@@ -223,6 +248,23 @@ def command_tree(procs, executor, pending, calls=()):
     tree = {}
     for pid in roots:
         tree.update(descendants(under, pid))
+    return tree
+
+
+def background_tree(procs, executor, pending, answered, job):
+    """The processes of a background call: each shell Claude Code started between the call and its answer, which
+    comes as the shell starts, and everything under it. A shell starts only once the whole message has streamed, so
+    nearness to the call would give it to a later one of the same message. An msys `exec` leaves the script such a
+    shell runs an orphan, so a shell of `job`, the executor's own processes, started just after one is its too."""
+    under = descendants(procs, executor)
+    host, until = _host(under, executor), (answered or pending.started + SPAWN_AFTER) + START_TOLERANCE
+    roots = [proc for pid, proc in under.items() if proc.ppid == host and pid != host and _kind(proc.name) in SHELLS
+             and pending.started - SPAWN_BEFORE <= proc.started <= until]
+    roots += [proc for proc in job.values() if proc.ppid not in procs and _kind(proc.name) in SHELLS
+              and any(0 <= proc.started - root.started <= SPAWN_BEFORE for root in roots)]
+    tree = {}
+    for proc in roots:
+        tree.update(descendants(procs, proc.pid))
     return tree
 
 
@@ -247,19 +289,23 @@ def orphans(procs, pending, seen, lineage=None):
             if proc.ppid not in procs and proc.started >= pending.started - SPAWN_BEFORE and tied(proc)}
 
 
+@contextlib.contextmanager
+def _opened(kernel, proc, access):
+    """A handle to `proc` with `access`, or None where it cannot be had or the pid is another process's by now. The
+    handle holds the process, so the one whose start time matched is the one acted on."""
+    handle = kernel.OpenProcess(access | 0x1000, False, proc.pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    try:
+        times = _times(kernel, handle) if handle else None
+        yield handle if times and abs(times[0] - proc.started) <= START_TOLERANCE else None
+    finally:
+        if handle:
+            kernel.CloseHandle(handle)
+
+
 def _end_windows(proc):
     kernel = _kernel()
-    handle = kernel.OpenProcess(0x1001, False, proc.pid)  # PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION
-    if not handle:
-        return False
-    try:
-        # The handle holds the process, so the one whose start time matched is the one terminated.
-        times = _times(kernel, handle)
-        if not times or abs(times[0] - proc.started) > START_TOLERANCE:
-            return False
-        return bool(kernel.TerminateProcess(handle, 1))
-    finally:
-        kernel.CloseHandle(handle)
+    with _opened(kernel, proc, 0x1) as handle:  # PROCESS_TERMINATE
+        return bool(handle and kernel.TerminateProcess(handle, 1))
 
 
 def _signal(proc, number):
@@ -308,6 +354,78 @@ def end_tree(tree, read=processes):
     return ended + [proc for proc in late if _end_windows(proc)]
 
 
+# What the system counts, exited processes included
+
+class Job:
+    """A Windows job object `executor` is put in as it starts: whatever it starts after that is in it too, and its
+    total keeps what each used once it has exited. A command's own processes would join too late, since `py.exe` puts
+    its Python in a job of its own, and a process in another job is refused; one made inside this job is not. It sets
+    no limit, breakaway included, since an msys process leaves a job that lets it, and its end ends nothing."""
+
+    class Pids(ctypes.Structure):
+        _fields_ = [("assigned", ctypes.c_uint32), ("listed", ctypes.c_uint32), ("pids", ctypes.c_size_t * 8192)]
+
+    def __init__(self, executor):
+        self.kernel = _kernel()
+        self.handle = self.kernel.CreateJobObjectW(None, None)
+        found = processes().get(executor)
+        self.held = found is not None and self._take(found)
+        # What it started before it joined.
+        for proc in descendants(processes(), executor).values():
+            self._take(proc)
+
+    def _take(self, proc):
+        with _opened(self.kernel, proc, 0x101) as handle:  # PROCESS_SET_QUOTA | PROCESS_TERMINATE
+            return bool(handle and self.kernel.AssignProcessToJobObject(self.handle, handle))
+
+    def _ask(self, number, answer):
+        return self.kernel.QueryInformationJobObject(self.handle, number, ctypes.byref(answer), ctypes.sizeof(answer),
+                                                     None)
+
+    def spent(self, procs, tree):
+        """(CPU seconds of every process ever in the job, those of `procs` in it now), or None where it holds no
+        executor. The command's are the total's less the live others'."""
+        # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, user and kernel time in 100 ns first, then the process id list.
+        times, members = (ctypes.c_longlong * 6)(), self.Pids()
+        if not self.held or not self._ask(1, times) or not self._ask(3, members):
+            return None
+        held = members.pids[:members.listed]
+        return (times[0] + times[1]) / 1e7, {pid: procs[pid] for pid in held if pid in procs}
+
+
+def _linux_spent(pid):
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()
+    except OSError:
+        return 0.0
+    # utime, stime, cutime and cstime, the 14th to the 17th; the name before the last ")" may hold spaces.
+    return sum(map(int, fields[11:15])) / os.sysconf("SC_CLK_TCK")
+
+
+def _macos_spent(pid):
+    system = ctypes.CDLL(None)
+    # rusage_info_v1 in 64-bit words: a uuid of two, then its user and system time; its children's are at 12 and 13.
+    # They count the machine's own ticks.
+    words, base = (ctypes.c_uint64 * 18)(), (ctypes.c_uint32 * 2)()
+    if system.proc_pid_rusage(pid, 1, words) or system.mach_timebase_info(base):
+        return 0.0
+    return (words[2] + words[3] + words[12] + words[13]) * base[0] / base[1] / 1e9
+
+
+class Waited:
+    """Linux's and macOS's own total: each process holds what the children it waited for used, theirs included, so a
+    command's tree holds the command's and nobody else's."""
+
+    def __init__(self, executor):
+        pass
+
+    def spent(self, procs, tree):
+        return sum(map(_macos_spent if sys.platform == "darwin" else _linux_spent, tree)), {}
+
+
+Account = Job if os.name == "nt" else Waited
+
+
 # The session's own record
 
 def _stamp(value):
@@ -337,9 +455,20 @@ def pending_commands(path, tail=TAIL):
     return [call for key, call in calls.items() if key not in answered and key not in background]
 
 
+def _moved(result, content):
+    """Whether a foreground call past its limit was answered and goes on in the background. The session's own record
+    has a field for it; a subagent's has none, so its text is read, which a command's output may hold too."""
+    if result is not None:
+        return isinstance(result, dict) and bool(result.get("backgroundTaskId"))
+    parts = content if isinstance(content, list) else [{"text": content}]
+    return any(MOVED.search(part["text"]) for part in parts
+               if isinstance(part, dict) and isinstance(part.get("text"), str))
+
+
 def command_calls(path, tail=TAIL):
-    """Every command call in the transcript's tail by id, the ids answered, and the ids run in the background."""
-    calls, answered, background = {}, set(), set()
+    """Every command call in the transcript's tail by id, when each answered id was, None where its record gives no
+    time, and the ids run in the background, from the start or once moved there."""
+    calls, answered, background = {}, {}, set()
     for line in _tail_lines(path, tail):
         try:
             record = json.loads(line)
@@ -350,7 +479,9 @@ def command_calls(path, tail=TAIL):
             if not isinstance(part, dict):
                 continue
             if part.get("type") == "tool_result" and isinstance(part.get("tool_use_id"), str):
-                answered.add(part["tool_use_id"])
+                answered[part["tool_use_id"]] = _stamp(record.get("timestamp"))
+                if _moved(record.get("toolUseResult"), part.get("content")):
+                    background.add(part["tool_use_id"])
                 continue
             given = part.get("input")
             if (part.get("type") != "tool_use" or part.get("name") not in COMMAND_TOOLS or not isinstance(given, dict)
@@ -362,6 +493,30 @@ def command_calls(path, tail=TAIL):
                 if given.get("run_in_background") is True:
                     background.add(part["id"])
     return calls, answered, background
+
+
+def notified(path, tail=TAIL):
+    """The ids of the background calls the transcript's tail says are over: each ends with a notification, queued and
+    then given to the session, as text no tool result or assistant's message is read for."""
+    found = set()
+    for line in _tail_lines(path, tail):
+        try:
+            record = json.loads(line)
+            given = record["content"] if record.get("type") == "queue-operation" else record["message"]["content"]
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            continue
+        if isinstance(given, str) and record.get("type") != "assistant" and "<task-notification>" in given:
+            found.update(NOTIFIED.findall(given))
+    return found
+
+
+def standing_calls(path, tail=TAIL):
+    """The calls that may still hold a shell. One that is over, answered and not in the background, holds none, so it
+    cannot take a shell nearer to it than to the standing call of the same message, whose shells all start once the
+    message has streamed."""
+    calls, answered, background = command_calls(path, tail)
+    over = (answered.keys() - background) | (notified(path, tail) if background else set())
+    return [call for key, call in calls.items() if key not in over]
 
 
 def turn_ended(path, tail=TAIL):
@@ -405,16 +560,24 @@ def last_write(paths):
     return max(stamps, default=None)
 
 
+def checks_waited(command):
+    """The pull request whose checks `command` does nothing but wait on, or None. A step not known to be idle, a guard
+    or a suite after the wait, makes it work; so does a spelling this cannot split, such as a quoted separator."""
+    waits = [step for step in STEPS.split(command) if not SHOWS.match(step)]
+    named = CHECKS_WAIT.search(waits[0]) if len(waits) == 1 else None
+    return int(named[1]) if named else None
+
+
 def limit_for(command):
     return WAIT_HANG_AFTER if NAMED_WAITS.search(command) else HANG_AFTER
 
 
 def notice_text(pending, stood):
     return (f"dispatch_run ended this {pending.tool} command as hung after {round(stood / 60)} min: it had stood "
-            f"past its limit, nothing in the session moved for {QUIET // 60} min and its processes used under "
-            f"{IDLE_SHARE:.0%} of one core over {IDLE_SPAN // 60} min. It did "
-            "not fail: it proves nothing, so do not count it as a result. Find why it hung, then fix the defect or "
-            "file it, as /ship says of a command ended as hung.")
+            f"past its limit, nothing in the session moved for {QUIET // 60} min and over {IDLE_SPAN // 60} min its "
+            f"processes used under {IDLE_SHARE:.0%} of one core, and under {TOTAL_SHARE:.0%} with those that exited "
+            "where the system counts them. It did not fail: it proves nothing, so do not count it as a result. Find why "
+            "it hung, then fix the defect or file it, as /ship says of a command ended as hung.")
 
 
 def write_notice(path, pending, stood):
@@ -434,26 +597,35 @@ def _told(path, key):
 
 
 class Watch:
-    """One executor's commands, read every step and judged once a JUDGE. `find` names the session's transcript, None
-    until there is one; `read` lists processes. A failure to read either judges nothing on that step. `done` says
-    whether the executor's result is written; with none given, an executor past its final turn is never ended."""
+    """One executor's commands, read every step and judged once a JUDGE. `find` names the session's transcript or None;
+    `read` lists processes; a step that fails to read either judges nothing. `done` says whether the executor's result
+    is written, and `over(pr, by)` whether every run of a pull request had completed by then; without the one no
+    executor past its final turn is ended, without the other no background wait. `account` makes, for the executor,
+    what totals a command's CPU with its exited processes' in."""
 
-    def __init__(self, executor, find, notice, read=processes, done=None):
+    def __init__(self, executor, find, notice, read=processes, done=None, account=Account, over=None):
         self.executor, self.find, self.notice, self.read, self.done = executor, find, notice, read, done
+        self.over = over
         self.samples, self.hangs, self.ended, self.lingered = {}, [], None, None
+        self.account = None
+        # Made here, as the executor starts. The reads alone judge without it, and the executor outweighs it.
+        with contextlib.suppress(Exception):
+            self.account = account(executor)
         # Each pending call's tree pids, as read at every judgement, which ties an orphan to its command.
         self.seen = {}
         # Every process read under the executor at any step, by pid: one that has exited still names its parent.
         self.lineage = {}
         self.last_end = self.judged = None
 
-    def _idle(self, key, current, measured):
-        """Whether the processes in `measured` used under IDLE_SHARE of a core since a reading at least IDLE_SPAN old.
-        Between each two readings a process counts what it used since the first, or all it used where it started
-        since: a sum over the tree would fall when a busy child exits, and read a working build as idle."""
+    def _idle(self, key, current, procs, measured):
+        """Whether the processes in `measured` used under IDLE_SHARE of a core since a reading at least IDLE_SPAN old,
+        and the system's total of the command under TOTAL_SHARE. Between each two readings a process counts what it
+        used since the first, or all it used where it started since: a sum over the tree would fall when a busy child
+        exits, and read a working build as idle. One that started and exited between them is in the total alone."""
         reading = dict(measured)
+        total = self.account and self.account.spent(procs, measured)
         samples = [sample for sample in self.samples.get(key, []) if current - sample[0] <= IDLE_SPAN * 2]
-        samples.append((current, reading))
+        samples.append((current, reading, total))
         self.samples[key] = samples
         start = max((at for at, sample in enumerate(samples) if current - sample[0] >= IDLE_SPAN), default=None)
         if start is None:
@@ -464,9 +636,16 @@ class Watch:
             same = was is not None and abs(was.started - proc.started) <= START_TOLERANCE
             return max(0.0, proc.cpu - was.cpu) if same else proc.cpu
 
-        used = sum(since(earlier, proc) for (_, earlier), (_, later) in zip(samples[start:], samples[start + 1:])
-                   for proc in later.values())
-        return used < IDLE_SHARE * (current - samples[start][0])
+        pairs = list(zip(samples[start:], samples[start + 1:]))
+        used = sum(since(earlier, proc) for (_, earlier, _), (_, later, _) in pairs for proc in later.values())
+        spent = 0.0
+        for (_, _, earlier), (_, reading, later) in pairs:
+            if earlier and later:
+                others = sum(since(earlier[1], proc) for pid, proc in later[1].items() if pid not in reading)
+                # It falls only where a process left a total uncounted, such as one handed to init.
+                spent += max(0.0, later[0] - earlier[0] - others)
+        span = current - samples[start][0]
+        return used < IDLE_SHARE * span and spent < TOTAL_SHARE * span
 
     def _end_executor(self, procs, why):
         tree = descendants(procs, self.executor)
@@ -508,7 +687,7 @@ class Watch:
                 return
         quiet = current - wrote >= QUIET
         transcripts = [path for path in files if path.suffix == ".jsonl"]
-        calls = [call for path in transcripts for call in command_calls(path)[0].values()]
+        calls = [call for path in transcripts for call in standing_calls(path)]
         for path in transcripts:
             for pending in pending_commands(path):
                 stood = current - pending.started
@@ -519,28 +698,60 @@ class Watch:
                     continue
                 seen = self.seen.setdefault(pending.id, set())
                 seen.update(tree)
-                idle = self._idle(pending.id, current, {**tree, **orphans(procs, pending, seen, self.lineage)})
+                idle = self._idle(pending.id, current, procs, {**tree, **orphans(procs, pending, seen, self.lineage)})
                 if stood < limit_for(pending.command) or not quiet or not idle:
                     continue
                 self._hung(procs, pending, stood, tree, current)
                 if self.ended:
                     return
+        if quiet and self.over is not None:
+            self._outlived(procs, transcripts, current)
 
-    def _hung(self, procs, pending, stood, tree, current):
+    def _outlived(self, procs, transcripts, current):
+        """End a background wait on checks that is the session's only open command and has outlived its runs."""
+        ended, found = {hang["id"] for hang in self.hangs}, []
+        for path in transcripts:
+            calls, answered, background = command_calls(path)
+            over = ended | notified(path)
+            for key, pending in calls.items():
+                if key not in background and key not in answered:
+                    return
+                if key in background and key not in over:
+                    tree = background_tree(procs, self.executor, pending, answered.get(key), self._job(procs))
+                    if tree:
+                        found.append((pending, tree))
+        if len(found) != 1:
+            return
+        pending, tree = found[0]
+        named = checks_waited(pending.command)
+        stood = current - pending.started
+        if named and stood >= CHECKS_OVER and self.over(named, current - CHECKS_OVER):
+            self._hung(procs, pending, stood, tree, current, "it was a background wait on checks, and every run of "
+                       f"pull request #{named} had been over for {CHECKS_OVER // 60} min")
+
+    def _job(self, procs):
+        """The processes the system counts as the executor's, orphans among them, where it says; else none."""
+        counted = self.account and self.account.spent(procs, {})
+        return counted[1] if counted else {}
+
+    def _hung(self, procs, pending, stood, tree, current, followed=None):
         """End the command, or the executor on its last allowed hang. Where nothing could be ended, nothing is
-        recorded, so the call is judged again at the next judgement."""
+        recorded, so the call is judged again at the next judgement. `followed` is a background wait's: its end wakes
+        the session, and no hook hands that a notice, so none is written."""
         if len(self.hangs) + 1 >= EXECUTOR_HANGS:
             why = f"its commands hung {EXECUTOR_HANGS} times"
             if self._end_executor(procs, why):
                 self.hangs.append(self._record(pending, stood, len(tree), current, "the executor was ended: " + why))
             return
         # Written first, so the notice is waiting when the ended call's result reaches the hook.
-        write_notice(self.notice, pending, stood)
+        if followed is None:
+            write_notice(self.notice, pending, stood)
         ended = end_tree(tree, self.read)
         if not ended:
-            Path(self.notice).unlink(missing_ok=True)
+            if followed is None:
+                Path(self.notice).unlink(missing_ok=True)
             return
-        self.hangs.append(self._record(pending, stood, len(ended), current, None))
+        self.hangs.append(self._record(pending, stood, len(ended), current, followed))
         self.last_end = current
 
     @staticmethod
