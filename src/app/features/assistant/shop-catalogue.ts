@@ -41,7 +41,7 @@ export function shopCatalogue(canPublish: boolean): CatalogueEntry[] {
       id: 'order',
       label: $localize`:@@detail.title:Order`,
       where: '/tabs/orders/{orderId}',
-      help: $localize`:@@assistant.page.order:One of the customer's orders as it stands: its lines, total, payment, shipment and tracking number, updated live while it moves. An order the platform still allows to be cancelled can be cancelled here.`,
+      help: $localize`:@@assistant.page.order:One of the customer's orders as it stands: its lines, total, payment, shipment and tracking number, updated live while it moves. An order the platform still allows to be cancelled can be cancelled here. Where the shop proposes a change to the order, the customer accepts or declines it here.`,
     },
     {
       id: 'account',

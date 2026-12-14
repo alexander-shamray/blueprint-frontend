@@ -332,8 +332,13 @@ export interface OrderSummary {
 
 /** Web.Bff/Orders/OrderResponses.cs — `OrderLineDetail`. */
 export interface OrderLineDetail extends OrderLineSummary {
+  /** What the line holds now: what was packed, once the order is. Zero on a line taken out. */
   readonly quantity: number;
   readonly unitPrice: Money;
+  /** Null, as `orderedQuantity` is, on a row older than the member. */
+  readonly unit: string | null;
+  /** What was asked for at checkout; zero on a line added while packing. */
+  readonly orderedQuantity: number | null;
 }
 
 /** Web.Bff/Orders/OrderResponses.cs — `PaymentFacts`. A decline has none; the status says so. */
@@ -350,11 +355,43 @@ export interface ShipmentFacts {
   readonly deliveredAt: string | null;
 }
 
+/** Web.Bff/Orders/OrderResponses.cs — `ProposalLine`: one line the proposal would change. */
+export interface ProposalLine {
+  readonly productId: string;
+  readonly productName: string | null;
+  readonly unit: string | null;
+  /** Zero on a line the proposal would add. */
+  readonly currentQuantity: number;
+  readonly quantity: number;
+  readonly unitPrice: Money;
+  readonly lineTotal: Money;
+  readonly replacesProductId: string | null;
+}
+
+/**
+ * Web.Bff/Orders/OrderResponses.cs — `ProposalFacts`: a change to a confirmed order that
+ * waits on the buyer. The projection lags its end, so Ordering's answer is what decides.
+ */
+export interface ProposalFacts {
+  readonly proposalId: string;
+  /** What the whole order would come to, the lines it leaves alone included. */
+  readonly total: Money;
+  readonly proposedAt: string;
+  readonly expiresAt: string;
+  readonly lines: readonly ProposalLine[];
+}
+
 /** Web.Bff/Orders/OrderResponses.cs — `OrderDetail`, the answer to `GET /bff/v1/orders/{id}`. */
 export interface OrderDetail extends Omit<OrderSummary, 'lines'> {
   readonly lines: readonly OrderLineDetail[];
   readonly payment: PaymentFacts | null;
   readonly shipment: ShipmentFacts | null;
+  /** `QuoteResponse.authorisationAmount` as the order fixed it; null on a row older than it. */
+  readonly authorisationAmount: Money | null;
+  /** When the content became final. Null until then, and on a row older than the member. */
+  readonly packedAt: string | null;
+  /** The one open proposal, if any. */
+  readonly proposal: ProposalFacts | null;
 }
 
 /**
