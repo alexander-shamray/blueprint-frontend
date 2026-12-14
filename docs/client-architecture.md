@@ -160,6 +160,11 @@ screen acts on an order the user does not own — but it is the sharpest
 illustration of what the `permission` claim is, which is why the count above
 has to be right.
 
+> **Superseded on 2026-12-14.** The vocabulary and `demo`'s share of it have
+> grown since, and the backend's `deploy/compose/keycloak/realm-export.json`
+> owns both lists. This client reads one of the newer roles, `orders:fulfil`,
+> which `demo` holds and §24 is about. The count above is kept as written.
+
 Roles go in; a claim comes out; the services read the claim. That is what
 `core/auth/current-user.ts` mirrors: `decodeUser()` reads `permission` and the
 three other claims this client actually uses, and nothing else. It does not
