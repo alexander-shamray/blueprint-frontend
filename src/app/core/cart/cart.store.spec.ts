@@ -16,6 +16,16 @@ const product = (id: string, name = 'Thing', amount = 10): ProductSummary => ({
   quantityStep: 1,
 });
 
+const RESTORED = {
+  productId: 'p9',
+  name: 'Restored',
+  amount: 3,
+  currency: 'GBP',
+  quantity: 4,
+  unit: 'C62',
+  quantityStep: 1,
+};
+
 describe('CartStore', () => {
   let store: CartStore;
   let write: ReturnType<typeof vi.fn>;
@@ -184,7 +194,7 @@ describe('CartStore', () => {
   });
 
   it('restores what was persisted', async () => {
-    const stored = [{ productId: 'p9', name: 'Restored', amount: 3, currency: 'GBP', quantity: 4 }];
+    const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -220,7 +230,7 @@ describe('CartStore', () => {
   });
 
   it('restoring does not write back what it just read', async () => {
-    const stored = [{ productId: 'p9', name: 'Restored', amount: 3, currency: 'GBP', quantity: 4 }];
+    const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -239,7 +249,7 @@ describe('CartStore', () => {
   it('a genuine change made after restore but before the effect flushes still persists', async () => {
     // The guard may suppress only the restore's own echo. A flag saying that a
     // restore is pending would swallow this change with it.
-    const stored = [{ productId: 'p9', name: 'Restored', amount: 3, currency: 'GBP', quantity: 4 }];
+    const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -431,6 +441,15 @@ describe('CartStore', () => {
 
       // Binary addition makes this 0.30000000000000004, which the platform refuses.
       expect(store.lines()[0].quantity).toBe(0.3);
+    });
+
+    it('counts as one thing whatever it weighs, beside pieces counted each', () => {
+      store.add(apples, 0.1);
+      store.add({ ...apples, productId: 'p2' }, 0.2);
+      expect(store.count()).toBe(2);
+
+      store.add(product('p3', 'Widget', 5), 3);
+      expect(store.count()).toBe(5);
     });
 
     it('adds nothing below one step', () => {

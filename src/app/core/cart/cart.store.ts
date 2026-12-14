@@ -7,7 +7,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ProductSummary } from '@core/api/types';
+import { PIECE_UNIT, ProductSummary } from '@core/api/types';
 import { CartPersistence } from './cart.persistence';
 import { stepQuantity } from './quantity-step';
 
@@ -64,7 +64,10 @@ export class CartStore {
   readonly lines = this.state.asReadonly();
   readonly version = this.versionState.asReadonly();
   readonly held = this.heldState.asReadonly();
-  readonly count = computed(() => this.state().reduce((total, line) => total + line.quantity, 0));
+  /** How many things the cart holds: each piece is one, and so is a measured line whole. */
+  readonly count = computed(() =>
+    this.state().reduce((total, line) => total + (line.unit === PIECE_UNIT ? line.quantity : 1), 0),
+  );
   readonly isEmpty = computed(() => this.state().length === 0);
 
   constructor() {
