@@ -349,7 +349,10 @@ export class PackingOrderPage {
 
   protected packed(): void {
     this.send('packed', (id) => this.api.packed(id), {
-      taken: () => void this.nav.navigateBack('/tabs/packing'),
+      // The packer may have left before the reply, and stays where they went.
+      taken: () => {
+        if (this.entered()) void this.nav.navigateBack('/tabs/packing');
+      },
       leaves: true,
       // Unsent changes typed since would be packed over.
       still: () => this.draft.isEmpty(),
