@@ -1234,7 +1234,7 @@
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.accepted" datatype="html">
-        <source> You accepted this. The items above change once the order read records it. </source>
+        <source> You accepted this. The items below change once the order read records it. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
           <context context-type="linenumber">92,93</context>

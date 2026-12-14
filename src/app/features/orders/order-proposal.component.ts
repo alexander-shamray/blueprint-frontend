@@ -89,7 +89,7 @@ import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
           @case ('accept') {
             <ion-item>
               <ion-note data-testid="proposal-answered" role="status" i18n="@@proposal.accepted">
-                You accepted this. The items above change once the order read records it.
+                You accepted this. The items below change once the order read records it.
               </ion-note>
             </ion-item>
           }
