@@ -20,6 +20,7 @@ describe('OrderingApi', () => {
       country: 'QA',
     },
     currency: 'EUR',
+    substitution: 'ask',
   };
 
   beforeEach(() => {
@@ -49,11 +50,11 @@ describe('OrderingApi', () => {
 
     const request = controller.expectOne('http://localhost:5000/api/v1/orders');
 
-    // Exactly four keys. A customerId here would be a field any authenticated
+    // Exactly five keys. A customerId here would be a field any authenticated
     // caller sets to somebody else's GUID; PlaceOrderCommand omits it on
     // purpose and the client must not offer one back.
     expect(Object.keys(request.request.body)).toEqual([
-      'commandId', 'items', 'shippingAddress', 'currency',
+      'commandId', 'items', 'shippingAddress', 'currency', 'substitution',
     ]);
 
     request.flush('33333333-3333-3333-3333-333333333333', { status: 200, statusText: 'OK' });
