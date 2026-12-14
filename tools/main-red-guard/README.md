@@ -6,7 +6,7 @@ the `e2e` shards where `tools/e2e-reach/` says so, and the Windows and macOS
 `main` runs both whole, so a pull request whose checks passed can still turn
 `main` red, and the first to see it is `main-red`, after the merge. The guard
 runs that difference once at merge time instead, on the pull request's merge
-ref, and `/ship` step 6, once it starts the guard, lands only on its green.
+ref, and `/ship` step 6 lands only on its green.
 
 ```bash
 cd tools/main-red-guard && py -3.12 -m unittest      # its suite
@@ -16,8 +16,7 @@ cd tools/main-red-guard && py -3.12 -m unittest      # its suite
 `workflow_dispatch` on `main`, with the pull request's number, the reviewed
 head, a nonce its `run-name` ends with and an optional `since`, by the
 harness's `.claude/scripts/main-red-guard.sh`, which `/ship` step 6 runs once.
-It is not a required check, and no review round runs it. Until a harness sync
-renders that script here, nothing starts it.
+It is not a required check, and no review round runs it.
 
 **What it runs.** `guard.py` prints three outputs, which the workflow hands on:
 

@@ -1,10 +1,10 @@
 name: main-red-guard
 
-# What turns `main` red, run once at merge time: once a sync renders `main-red-guard.sh`, `/ship`
-# step 6 starts it on `main` for the reviewed head and lands only on its green. On the merge ref
-# it runs only what `main`'s push runs and the pull request's run skipped, and each recurring cause
-# in `.github/main-red-guard/causes.json` whose paths it touches. tools/main-red-guard/README.md
-# owns the rule, and its suite holds this file to it.
+# What turns `main` red, run once at merge time: `/ship` step 6 starts it on `main` through
+# `main-red-guard.sh` for the reviewed head and lands only on its green. On the merge ref it runs
+# only what `main`'s push runs and the pull request's run skipped, and each recurring cause in
+# `.github/main-red-guard/causes.json` whose paths it touches. tools/main-red-guard/README.md owns
+# the rule, and its suite holds this file to it.
 on:
   workflow_dispatch:
     inputs:
