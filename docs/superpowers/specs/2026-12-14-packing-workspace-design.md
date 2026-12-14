@@ -139,8 +139,10 @@ many lines are not ticked. It waits until unsent changes are sent or undone. A
   same changes and replaced by any edit. The platform answers a repeated id with
   success and changes nothing, so an edited amendment under the old id would be
   reported as saved and never applied.
-- **After any answer but a 429 the order is read again**, because a refusal
-  usually means that it moved.
+- **After an answer the order is read again**, a refusal included, because that
+  usually means that it moved. Three answers are not followed by a read: a 429,
+  whose window would refuse it, a 401, which signs in and sends the command
+  again, and the 204 to Packed, which leaves the page.
 - **Unsent changes are dropped when the order moved under them**: its revision
   changed, somebody else holds it, or the amendment itself turns up as the
   proposal. A claim that merely lapsed keeps them, and taking it again carries on.
