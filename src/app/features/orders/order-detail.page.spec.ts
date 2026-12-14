@@ -15,6 +15,7 @@ import {
   REQUEST_TIMEOUT_MS,
   requestTimeoutInterceptor,
 } from '@core/errors/request-timeout.interceptor';
+import { notSentError } from '@shared/not-sent-error';
 import { AMENDABLE_READ_MS } from './order-changes';
 import { OrderDetailPage, timelineOf } from './order-detail.page';
 
@@ -1090,6 +1091,8 @@ describe('OrderDetailPage', () => {
       await mounted.fixture.whenStable();
 
       controller.expectNone((r) => r.url.startsWith(PROPOSALS));
+      // Signed in, so "Sign in to continue." may not stay.
+      expect(mounted.fixture.componentInstance.error()).toEqual(notSentError());
     });
 
     describe('read again on a timer', () => {
