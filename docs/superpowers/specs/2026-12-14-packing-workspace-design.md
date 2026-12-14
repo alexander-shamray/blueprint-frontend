@@ -129,7 +129,7 @@ has ended, one sentence says how: accepted, declined, expired or withdrawn.
 
 **Packed** asks for a second press, because nothing undoes it, and says then how
 many lines are not ticked. It waits until unsent changes are sent or undone. A
-204 goes back to the queue.
+204 goes back to the queue, unless the packer has left the page already.
 
 ## 6. Sending
 
