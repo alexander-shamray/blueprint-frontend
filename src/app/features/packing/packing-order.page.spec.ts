@@ -339,6 +339,17 @@ describe('PackingOrderPage', () => {
       expect(back).toHaveBeenCalledWith('/tabs/packing');
     });
 
+    it('leaves a packer who has gone elsewhere before the reply where they are', () => {
+      const back = vi.spyOn(TestBed.inject(NavController), 'navigateBack').mockResolvedValue(true);
+      answer();
+      press('Packed');
+      press('Yes, it is packed');
+      page.fixture.componentInstance.ionViewWillLeave();
+      take(sent('POST', '/packed'));
+
+      expect(back).not.toHaveBeenCalled();
+    });
+
     it('is put off by Not yet', () => {
       answer();
       press('Packed');
