@@ -3098,6 +3098,9 @@ is refused, would have emptied every cart on the day of the release. A line that
 is wrong by now is put right when the product is next added, and until then the
 quote may refuse it.
 
+**The cart's badge counts things, not amounts.** A sum over kilograms and pieces
+is a number of nothing, so `CartStore.count` takes a measured line as one.
+
 **One pipe writes a quantity**, `shared/quantity.pipe.ts`, as one writes money.
 A piece is the number alone, so an order of pieces reads as it did before there
 were units. A code the client has no name for is shown as sent: a new unit on
