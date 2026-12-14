@@ -31,7 +31,7 @@ on:
 # runners to the end, the Windows `harness` leg among them. On main each commit has a group of its
 # own, so no push cancels an earlier one and `main-red` sees every result; a rerun has one too, so
 # rerunning a stale head cannot cancel the required checks of a newer head on the same ref. A
-# guard's call is grouped by the merge ref it tests, so it never queues behind main's push run.
+# guard's call is grouped by the merge commit it tests, so it never queues behind main's push run.
 concurrency:
   group: >-
     ci-${{ inputs.ref && format('guard-{0}', inputs.ref) || github.ref }}-${{
