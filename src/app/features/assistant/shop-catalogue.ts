@@ -29,7 +29,7 @@ export function shopCatalogue(canPublish: boolean): CatalogueEntry[] {
       id: 'checkout',
       label: $localize`:@@checkout.title:Checkout`,
       where: '/tabs/cart/checkout',
-      help: $localize`:@@assistant.page.checkout:Where the customer gives a delivery address and places the order for the cart's quoted total. It opens only from the cart, once the cart has a quote.`,
+      help: $localize`:@@assistant.page.checkout:Where the customer gives a delivery address and places the order for the cart's quoted total, and says what may be done if a product runs out: ask first, replace it, or leave it out. It opens only from the cart, once the cart has a quote.`,
     },
     {
       id: 'orders',

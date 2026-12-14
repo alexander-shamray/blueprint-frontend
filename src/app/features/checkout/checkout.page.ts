@@ -13,7 +13,7 @@ import {
 import { OrderingApi } from '@core/api/ordering.api';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { AuthService } from '@core/auth/auth.service';
-import { Address, PERMISSIONS, PlaceOrderCommand } from '@core/api/types';
+import { Address, PERMISSIONS, PlaceOrderCommand, SubstitutionPolicy } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
@@ -23,6 +23,7 @@ import { FormSends } from '@core/flows/form-sends';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
+import { QuantityPipe } from '@shared/quantity.pipe';
 import { notSentError } from '@shared/not-sent-error';
 import { ADDRESS_FIELDS, AddressField, splitAddressErrors } from '@shared/address/address-errors';
 import { countryOptions } from '@shared/address/countries';
@@ -38,7 +39,7 @@ import { countryOptions } from '@shared/address/countries';
   imports: [
     IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel,
     IonList, IonListHeader, IonNote, IonSpinner, IonTitle, IonToolbar, ReactiveFormsModule,
-    ErrorBannerComponent, MoneyPipe,
+    ErrorBannerComponent, MoneyPipe, QuantityPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -109,6 +110,15 @@ import { countryOptions } from '@shared/address/countries';
             </label>
           </ion-item>
 
+          <ion-item>
+            <label class="country" for="checkout-substitution" i18n="@@checkout.substitution">If something runs out</label>
+            <select id="checkout-substitution" [formControl]="substitution">
+              <option value="ask" i18n="@@checkout.substitutionAsk">Ask me before replacing it</option>
+              <option value="allow" i18n="@@checkout.substitutionAllow">Replace it without asking</option>
+              <option value="refuse" i18n="@@checkout.substitutionRefuse">Leave it out</option>
+            </select>
+          </ion-item>
+
           <!-- A spent quote is cleared before the navigation away resolves, and this
                view renders once more with none, so it is read under a guard. -->
           @if (handoff.quote(); as quote) {
@@ -120,7 +130,7 @@ import { countryOptions } from '@shared/address/countries';
                 <ion-item>
                   <ion-label>{{ line.name }}</ion-label>
                   <ion-note slot="end">
-                    {{ line.quantity }} × {{ line.amount | money: quote.currency }} =
+                    {{ line.quantity | quantity: line.unit }} × {{ line.amount | money: quote.currency }} =
                     {{ line.lineTotal | money: quote.currency }}
                   </ion-note>
                 </ion-item>
@@ -129,6 +139,18 @@ import { countryOptions } from '@shared/address/countries';
                 <ion-label><strong i18n="@@detail.total">Total</strong></ion-label>
                 <ion-note slot="end"><strong>{{ quote.total | money: quote.currency }}</strong></ion-note>
               </ion-item>
+              @if (quote.authorisationAmount > quote.total) {
+                <ion-item data-testid="up-to">
+                  <ion-label>
+                    <h3 i18n="@@checkout.upTo">Up to</h3>
+                    <p i18n="@@checkout.upToNote">
+                      You pay for what is packed. It can weigh more than you asked for, and never
+                      costs more than this unless you agree.
+                    </p>
+                  </ion-label>
+                  <ion-note slot="end">{{ quote.authorisationAmount | money: quote.currency }}</ion-note>
+                </ion-item>
+              }
             </ion-list>
 
             <ion-item>
@@ -213,6 +235,13 @@ export class CheckoutPage {
    */
   readonly saveAddress = new FormControl(false, { nonNullable: true });
 
+  /**
+   * What the packer may do about a product that has run out; `ask` is the platform's
+   * default too. Apart from `form`, whose `dirty` says whether the buyer has touched
+   * the address, so that choosing here does not hold back the saved one.
+   */
+  readonly substitution = new FormControl<SubstitutionPolicy>('ask', { nonNullable: true });
+
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly fieldErrorsState = signal<Partial<Record<AddressField, readonly string[]>>>({});
   // A count, not a flag: placeOrder() lets a double-click send two requests,
@@ -254,6 +283,7 @@ export class CheckoutPage {
 
   constructor() {
     this.form.valueChanges.subscribe(() => this.identity.onEdit());
+    this.substitution.valueChanges.subscribe(() => this.identity.onEdit());
 
     for (const field of ADDRESS_FIELDS) {
       this.form.controls[field].valueChanges.subscribe(() => {
@@ -285,6 +315,7 @@ export class CheckoutPage {
         this.form.reset();
         this.prefilled = false;
         this.saveAddress.reset();
+        this.substitution.reset();
         this.errorState.set(null);
         this.fieldErrorsState.set({});
         this.replay.rearm();
@@ -405,6 +436,7 @@ export class CheckoutPage {
         country: address.country,
       },
       currency: quote.currency,
+      substitution: this.substitution.value,
     };
 
     this.inFlightState.update((count) => count + 1);
