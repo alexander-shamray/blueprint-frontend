@@ -403,4 +403,118 @@ export const PERMISSIONS = {
   catalogWrite: 'catalog:write',
   ordersWrite: 'orders:write',
   ordersCancel: 'orders:cancel',
+  ordersFulfil: 'orders:fulfil',
 } as const;
+
+/** Whose an order being packed is, and never who (Ordering's `PackingClaimColumns`). */
+export type PackingClaimant = 'caller' | 'another';
+
+/**
+ * Ordering.Application/Orders/Packing/GetPackingQueue/GetPackingQueueQuery.cs — `PackingQueueOrder`.
+ * Nothing of the customer's is in it, nor in any packing read (`client-architecture.md` §24).
+ */
+export interface PackingQueueOrder {
+  readonly orderId: string;
+  readonly placedAt: string;
+  /** Every line, one lowered to zero included. */
+  readonly lineCount: number;
+  readonly claimedBy: PackingClaimant | null;
+  readonly claimLapsesAt: string | null;
+  readonly proposalOpen: boolean;
+}
+
+/** Ordering.Application/Orders/Packing/GetPackingOrder/PackingOrder.cs — `PackingLine`. */
+export interface PackingLine {
+  readonly lineId: string;
+  readonly productId: string;
+  readonly productName: string | null;
+  readonly unit: string;
+  readonly quantityStep: number | null;
+  readonly orderedQuantity: number;
+  readonly quantity: number;
+  /** The most it may be packed as without asking the customer. */
+  readonly upperBound: number;
+  readonly replacesLineId: string | null;
+}
+
+/** Ordering.Application/Orders/Packing/GetPackingOrder/PackingOrder.cs — `PackingProposalLine`. */
+export interface PackingProposalLine {
+  readonly lineId: string;
+  readonly productId: string;
+  readonly productName: string | null;
+  readonly unit: string;
+  /** What the line would hold: zero for one taken out. */
+  readonly quantity: number;
+  readonly replacesLineId: string | null;
+}
+
+/**
+ * Ordering.Application/Orders/Packing/GetPackingOrder/PackingOrder.cs — `PackingProposal`.
+ * The last change put to the customer, open or ended; `state` is a `string` for the
+ * reason `OrderSummary.status` is.
+ */
+export interface PackingProposal {
+  /** The id of the amendment that was proposed. */
+  readonly proposalId: string;
+  readonly state: string;
+  readonly total: number;
+  readonly proposedAt: string;
+  readonly expiresAt: string;
+  readonly closedAt: string | null;
+  readonly lines: readonly PackingProposalLine[];
+}
+
+/** Ordering.Application/Orders/Packing/GetPackingOrder/PackingOrder.cs — `PackingOrder`. */
+export interface PackingOrder {
+  readonly orderId: string;
+  readonly placedAt: string;
+  readonly currency: string;
+  /** What no amended total may pass, with the customer's agreement or without it. */
+  readonly heldAmount: number;
+  readonly total: number;
+  /** Moved by every amendment applied. */
+  readonly revision: number;
+  readonly claimedBy: PackingClaimant | null;
+  readonly claimLapsesAt: string | null;
+  readonly substitution: SubstitutionPolicy;
+  readonly lines: readonly PackingLine[];
+  readonly proposal: PackingProposal | null;
+}
+
+/** Ordering.Application/Orders/Packing/FindPackingProducts/FindPackingProductsQuery.cs — `PackingPrice`. */
+export interface PackingPrice {
+  readonly amount: number;
+  readonly currency: string;
+}
+
+/** Ordering.Application/Orders/Packing/FindPackingProducts/FindPackingProductsQuery.cs — `PackingProduct`. */
+export interface PackingProduct {
+  readonly productId: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly quantityStep: number;
+  /** One for each currency the product can be ordered in, never empty. */
+  readonly prices: readonly PackingPrice[];
+}
+
+/** Ordering.Application/Orders/AmendOrder/AmendOrderCommand.cs — `AmendedQuantity`. */
+export interface AmendedQuantity {
+  readonly lineId: string;
+  readonly quantity: number;
+}
+
+/** Ordering.Application/Orders/AmendOrder/AmendOrderCommand.cs — `AddedProduct`. No price travels. */
+export interface AddedProduct {
+  readonly productId: string;
+  readonly quantity: number;
+  /** The line it goes in place of, which the amendment then does not name too. */
+  readonly replacesLineId: string | null;
+}
+
+/** Ordering.Api/Endpoints/PackingEndpoints.cs — `AmendOrderRequest`. */
+export interface AmendOrderRequest {
+  /** A repeat of one the order holds is a success that changes nothing. */
+  readonly amendmentId: string;
+  readonly lines: readonly AmendedQuantity[];
+  readonly added: readonly AddedProduct[];
+}
