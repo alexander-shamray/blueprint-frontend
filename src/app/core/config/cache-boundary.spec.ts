@@ -42,6 +42,7 @@ function matches(pattern: string, url: string): boolean {
 const NEVER_CACHED = [
   '/api/v1/catalog/products',
   '/api/v1/orders',
+  '/api/v1/packing/orders',
   '/silent-refresh.html',
   '/.well-known/openid-configuration',
 ];

@@ -63,6 +63,16 @@ export const CHECKED: Readonly<Record<string, Checked>> = {
   Address: { direction: 'sent', service: 'ordering', schema: 'AddressDto' },
   PlaceOrderCommand: { direction: 'sent', service: 'ordering', schema: 'PlaceOrderCommand' },
   CancelOrderRequest: { direction: 'sent', service: 'ordering', schema: 'CancelOrderRequest' },
+  PackingQueueOrder: { direction: 'read', service: 'ordering', schema: 'PackingQueueOrder' },
+  PackingLine: { direction: 'read', service: 'ordering', schema: 'PackingLine' },
+  PackingProposalLine: { direction: 'read', service: 'ordering', schema: 'PackingProposalLine' },
+  PackingProposal: { direction: 'read', service: 'ordering', schema: 'PackingProposal' },
+  PackingOrder: { direction: 'read', service: 'ordering', schema: 'PackingOrder' },
+  PackingPrice: { direction: 'read', service: 'ordering', schema: 'PackingPrice' },
+  PackingProduct: { direction: 'read', service: 'ordering', schema: 'PackingProduct' },
+  AmendedQuantity: { direction: 'sent', service: 'ordering', schema: 'AmendedQuantity' },
+  AddedProduct: { direction: 'sent', service: 'ordering', schema: 'AddedProduct' },
+  AmendOrderRequest: { direction: 'sent', service: 'ordering', schema: 'AmendOrderRequest' },
 };
 
 /**
