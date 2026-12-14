@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem, IonLabel,
@@ -18,6 +20,7 @@ import { OnlineStatus } from '@core/network/online-status';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
+import { PerUnitPipe } from '@shared/quantity.pipe';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { stockLabel, stockOf } from './stock';
 
@@ -33,7 +36,7 @@ import { stockLabel, stockOf } from './stock';
     IonButton, IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem,
     IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSearchbar, IonSegment,
     IonSegmentButton, IonThumbnail, IonTitle, IonToolbar, RouterLink, EmptyStateComponent,
-    ErrorBannerComponent, MoneyPipe, SkeletonListComponent,
+    ErrorBannerComponent, MoneyPipe, PerUnitPipe, SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -120,7 +123,7 @@ import { stockLabel, stockOf } from './stock';
             <a class="open" [routerLink]="['/tabs/products', product.productId]">
               <ion-label>
                 <h2>{{ product.name }}</h2>
-                <ion-note>{{ product.amount | money: product.currency }}</ion-note>
+                <ion-note>{{ product.amount | money: product.currency }}{{ product.unit | perUnit }}</ion-note>
                 @if (stockText(product); as text) {
                   <p class="stock" [class.out]="isOut(product)">{{ text }}</p>
                 }
@@ -159,6 +162,7 @@ export class ProductsPage {
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly availability = inject(CatalogAvailability);
   private readonly network = inject(OnlineStatus);
+  private readonly locale = inject(LOCALE_ID);
   /**
    * What every page of the listing is asked under, taken from the controls by a
    * restart and only there: the server refuses a cursor under any query but the
@@ -288,6 +292,6 @@ export class ProductsPage {
   }
 
   stockText(product: ProductSummary): string | null {
-    return stockLabel(stockOf(product.quantityAvailable));
+    return stockLabel(stockOf(product.quantityAvailable), product.unit, this.locale);
   }
 }

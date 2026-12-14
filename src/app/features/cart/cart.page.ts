@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
+  ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -12,12 +12,14 @@ import { QuoteLine, QuoteResponse } from '@core/api/types';
 import { AuthService } from '@core/auth/auth.service';
 import { CartLine, CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
+import { stepQuantity } from '@core/cart/quantity-step';
 import { CatalogAvailability } from '@core/catalog/catalog-availability';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
+import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe';
 
 /** Spec §5.2. */
 @Component({
@@ -26,7 +28,7 @@ import { MoneyPipe } from '@shared/money.pipe';
   imports: [
     IonButton, IonContent, IonHeader, IonItem, IonItemOption, IonItemOptions, IonItemSliding,
     IonLabel, IonList, IonNote, IonSelect, IonSelectOption, IonTitle, IonToolbar, RouterLink,
-    EmptyStateComponent, ErrorBannerComponent, MoneyPipe,
+    EmptyStateComponent, ErrorBannerComponent, MoneyPipe, PerUnitPipe, QuantityPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -55,11 +57,11 @@ import { MoneyPipe } from '@shared/money.pipe';
                 <ion-label>
                   <h2>{{ line.name }}</h2>
                   <ion-note i18n="@@cart.listingPrice">
-                    Listing price {{ line.amount | money: line.currency }} — the quote is the price that counts
+                    Listing price {{ line.amount | money: line.currency }}{{ line.unit | perUnit }} — the quote is the price that counts
                   </ion-note>
                   @if (quotedLines()[line.productId]; as quoted) {
                     <ion-note>
-                      {{ quoted.quantity }} × {{ quoted.amount | money: currency() }} =
+                      {{ quoted.quantity | quantity: quoted.unit }} × {{ quoted.amount | money: currency() }} =
                       {{ quoted.lineTotal | money: currency() }}
                     </ion-note>
                   }
@@ -76,11 +78,11 @@ import { MoneyPipe } from '@shared/money.pipe';
                      quote answers with a 400, shown with the quantity still on
                      screen. The floor is this page's own: a stepper that deletes
                      on its last tap removes a line nobody asked to remove. -->
-                <ion-button slot="end" fill="clear" [disabled]="line.quantity <= 1"
-                  (click)="setQuantity(line.productId, line.quantity - 1)">−</ion-button>
-                <ion-note slot="end">{{ line.quantity }}</ion-note>
+                <ion-button slot="end" fill="clear" [disabled]="line.quantity <= line.quantityStep"
+                  (click)="step(line, -1)">−</ion-button>
+                <ion-note slot="end">{{ line.quantity | quantity: line.unit }}</ion-note>
                 <ion-button slot="end" fill="clear"
-                  (click)="setQuantity(line.productId, line.quantity + 1)">+</ion-button>
+                  (click)="step(line, 1)">+</ion-button>
                 <ion-button slot="end" fill="clear" color="danger" class="remove-button"
                   (click)="remove(line.productId)" i18n="@@cart.remove">Remove</ion-button>
               </ion-item>
@@ -111,6 +113,11 @@ import { MoneyPipe } from '@shared/money.pipe';
           <ion-item>
             <ion-label>
               <strong i18n="@@cart.total">Total: {{ q.total | money: q.currency }}</strong>
+              <!-- The server's two numbers compared and neither computed
+                   (client-architecture.md §9, §23). -->
+              @if (q.authorisationAmount > q.total) {
+                <p data-testid="up-to" i18n="@@cart.upTo">Up to {{ q.authorisationAmount | money: q.currency }} once packed</p>
+              }
             </ion-label>
           </ion-item>
         }
@@ -132,6 +139,7 @@ export class CartPage {
   private readonly router = inject(Router);
   private readonly handoff = inject(CheckoutHandoff);
   private readonly availability = inject(CatalogAvailability);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly store = inject(CartStore);
   /**
@@ -222,12 +230,17 @@ export class CartPage {
     return Object.fromEntries(lines.map((line) => [line.productId, line]));
   });
 
+  /** One press of − or +, which moves the line by its product's own step. */
+  step(line: CartLine, by: number): void {
+    this.setQuantity(line.productId, stepQuantity(line.quantity, line.quantityStep, by));
+  }
+
   /**
-   * Floored at one: the store takes zero for a removal, and `remove()` is the
+   * Floored above zero: the store takes zero for a removal, and `remove()` is the
    * one path on this page that asks for that.
    */
   setQuantity(productId: string, quantity: number): void {
-    if (quantity < 1) return;
+    if (quantity <= 0) return;
     this.store.setQuantity(productId, quantity);
     this.invalidateQuote();
   }
@@ -248,7 +261,7 @@ export class CartPage {
 
     return available <= 0
       ? $localize`:@@cart.warnOut:Listed as out of stock. The order may be refused.`
-      : $localize`:@@cart.warnFew:Only ${available}:available: listed as available. The order may be refused for the rest.`;
+      : $localize`:@@cart.warnFew:Only ${formatQuantity(available, line.unit, this.locale)}:available: listed as available. The order may be refused for the rest.`;
   }
 
   setCurrency(currency: string): void {

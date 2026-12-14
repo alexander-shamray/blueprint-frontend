@@ -7,7 +7,13 @@ import { CheckoutApi } from './checkout.api';
 const URL = 'http://localhost:5000/bff/v1/checkout/quote';
 
 /** An empty priced reply — enough to let a request complete. */
-const EMPTY = (currency: string) => ({ currency, lines: [], total: 0, unpriced: [] });
+const EMPTY = (currency: string) => ({
+  currency,
+  lines: [],
+  total: 0,
+  authorisationAmount: 0,
+  unpriced: [],
+});
 
 describe('CheckoutApi', () => {
   let api: CheckoutApi;

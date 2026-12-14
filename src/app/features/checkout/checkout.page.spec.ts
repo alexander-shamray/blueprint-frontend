@@ -58,13 +58,17 @@ describe('CheckoutPage', () => {
     TestBed.inject(CartStore).add({
       productId: 'p1', name: 'Widget', thumbnailUrl: null,
       amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
+      unit: 'C62', quantityStep: 1,
     });
     // Quoted in GBP where the cart line is listed in EUR: with one currency for
     // both, a page that read the cart's, or had `'EUR'` written in, would pass.
     TestBed.inject(CheckoutHandoff).set({
       currency: 'GBP',
-      lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10 }],
-      total: 10, unpriced: [],
+      lines: [{
+        productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10,
+        unit: 'C62', quantityStep: 1,
+      }],
+      total: 10, authorisationAmount: 10, unpriced: [],
     });
 
     navigate = vi.fn(async () => true);
@@ -744,8 +748,11 @@ describe('CheckoutPage', () => {
     // Nothing was sent, so the one replay is still owed under the next quote.
     TestBed.inject(CheckoutHandoff).set({
       currency: 'GBP',
-      lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 20 }],
-      total: 20, unpriced: [],
+      lines: [{
+        productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 20,
+        unit: 'C62', quantityStep: 1,
+      }],
+      total: 20, authorisationAmount: 20, unpriced: [],
     });
     fixture.componentInstance.placeOrder();
     controller.expectOne(url).flush({ title: 'Unauthorized', status: 401 }, unauthorized);
@@ -877,8 +884,11 @@ describe('CheckoutPage', () => {
       // the client added up, pass unseen.
       TestBed.inject(CheckoutHandoff).set({
         currency: 'GBP',
-        lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 7 }],
-        total: 99, unpriced: [],
+        lines: [{
+          productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 7,
+          unit: 'C62', quantityStep: 1,
+        }],
+        total: 99, authorisationAmount: 99, unpriced: [],
       });
       fixture.detectChanges();
       const list: HTMLElement =

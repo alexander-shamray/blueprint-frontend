@@ -24,6 +24,8 @@ const product = (quantityAvailable: number | null, productId = GUID_A): ProductS
   currency: 'EUR',
   publishedAt: '2026-09-10T00:00:00Z',
   quantityAvailable,
+  unit: 'C62',
+  quantityStep: 1,
 });
 
 describe('ProductPage', () => {
@@ -236,5 +238,31 @@ describe('ProductPage', () => {
     await settle();
 
     controller.expectOne(url(GUID_A)).flush(product(5));
+  });
+
+  it('steps and adds a measured product by its own step, in its own unit', async () => {
+    await mount(GUID_A);
+    controller
+      .expectOne(url(GUID_A))
+      .flush({ ...product(0.25), unit: 'KGM', quantityStep: 0.1 });
+    await settle();
+
+    const quantity = () => query('[data-testid="product-quantity"]')?.textContent;
+    expect(query('[data-testid="product-price"]')?.textContent).toContain('€12.50 / kg');
+    expect(query('[data-testid="product-stock"]')?.textContent).toContain('Only 0.25 kg left');
+    expect(quantity()).toBe('0.1 kg');
+    expect(button('−').disabled).toBe(true);
+
+    button('+').click();
+    button('+').click();
+    await settle();
+    expect(quantity()).toBe('0.3 kg');
+    expect(query('[data-testid="product-exceeds"]')?.textContent).toContain('0.25 kg listed');
+
+    button('Add to cart').click();
+    await settle();
+    expect(TestBed.inject(CartStore).lines()[0]).toMatchObject({ quantity: 0.3, unit: 'KGM' });
+    expect(query('[data-testid="product-added"]')?.textContent).toContain('Added 0.3 kg to the cart.');
+    expect(quantity()).toBe('0.1 kg');
   });
 });

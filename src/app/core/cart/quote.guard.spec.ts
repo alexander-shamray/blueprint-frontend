@@ -10,6 +10,7 @@ import { quoteGuard } from './quote.guard';
 const product = (id: string): ProductSummary => ({
   productId: id, name: `Product ${id}`, thumbnailUrl: null,
   amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
+  unit: 'C62', quantityStep: 1,
 });
 
 describe('quoteGuard', () => {
@@ -36,8 +37,11 @@ describe('quoteGuard', () => {
   it('lets a checkout with a quote through', () => {
     TestBed.inject(CheckoutHandoff).set({
       currency: 'GBP',
-      lines: [{ productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10 }],
-      total: 10, unpriced: [],
+      lines: [{
+        productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10,
+        unit: 'C62', quantityStep: 1,
+      }],
+      total: 10, authorisationAmount: 10, unpriced: [],
     });
 
     expect(run()).toBe(true);
@@ -49,8 +53,11 @@ describe('quoteGuard', () => {
 
     TestBed.inject(CheckoutHandoff).set({
       currency: 'GBP',
-      lines: [{ productId: 'p1', name: 'Product p1', amount: 10, quantity: 1, lineTotal: 10 }],
-      total: 10, unpriced: [],
+      lines: [{
+        productId: 'p1', name: 'Product p1', amount: 10, quantity: 1, lineTotal: 10,
+        unit: 'C62', quantityStep: 1,
+      }],
+      total: 10, authorisationAmount: 10, unpriced: [],
     });
     expect(run()).toBe(true);
 

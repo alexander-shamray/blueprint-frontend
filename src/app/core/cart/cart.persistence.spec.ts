@@ -17,6 +17,8 @@ const line = (productId: string, quantity = 1): CartLine => ({
   amount: 10,
   currency: 'EUR',
   quantity,
+  unit: 'C62',
+  quantityStep: 1,
 });
 
 describe('CartPersistence', () => {
@@ -126,6 +128,8 @@ describe('CartPersistence', () => {
     ['a line whose name is not a string', { ...line('p1'), name: 42 }],
     ['a line whose quantity is zero', { ...line('p1'), quantity: 0 }],
     ['a line whose quantity is negative', { ...line('p1'), quantity: -1 }],
+    ['a line whose step is zero', { ...line('p1'), quantityStep: 0 }],
+    ['a line whose unit is null', { ...line('p1'), unit: null }],
   ])('treats a stored array holding %s as an empty cart', async (_, element) => {
     await Preferences.set({ key: STORED_KEY, value: JSON.stringify([element]) });
 
@@ -162,5 +166,15 @@ describe('CartPersistence', () => {
     });
 
     await expect(persistence.read()).resolves.toEqual([line('p1')]);
+  });
+
+  it('reads a line stored before lines named their unit as a piece, and keeps the cart', async () => {
+    const { productId, name, amount, currency, quantity } = line('p1', 2);
+    await Preferences.set({
+      key: STORED_KEY,
+      value: JSON.stringify([{ productId, name, amount, currency, quantity }]),
+    });
+
+    await expect(persistence.read()).resolves.toEqual([line('p1', 2)]);
   });
 });

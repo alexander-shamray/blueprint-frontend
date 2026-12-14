@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
+  ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -12,12 +12,14 @@ import {
 import { CatalogApi } from '@core/api/catalog.api';
 import { ProductSummary } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
+import { stepQuantity } from '@core/cart/quantity-step';
 import { CatalogAvailability } from '@core/catalog/catalog-availability';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
+import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { stockLabel, stockOf } from './stock';
 
@@ -39,7 +41,7 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
   imports: [
     IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonNote, IonText, IonTitle,
     IonToolbar, RouterLink, EmptyStateComponent, ErrorBannerComponent, MoneyPipe,
-    SkeletonListComponent,
+    PerUnitPipe, QuantityPipe, SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -72,7 +74,7 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
         }
 
         <ion-text><h2 data-testid="product-name">{{ p.name }}</h2></ion-text>
-        <ion-text><p class="price" data-testid="product-price">{{ p.amount | money: p.currency }}</p></ion-text>
+        <ion-text><p class="price" data-testid="product-price">{{ p.amount | money: p.currency }}{{ p.unit | perUnit }}</p></ion-text>
 
         @if (label(); as text) {
           <ion-note data-testid="product-stock" [color]="stock().kind === 'out' ? 'danger' : 'medium'">
@@ -81,15 +83,15 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
         }
 
         <div class="stepper">
-          <ion-button fill="outline" aria-label="One fewer" i18n-aria-label="@@product.fewer" [disabled]="quantity() <= 1"
+          <ion-button fill="outline" aria-label="Less" i18n-aria-label="@@product.fewer" [disabled]="quantity() <= p.quantityStep"
             (click)="step(-1)">−</ion-button>
-          <span data-testid="product-quantity" aria-live="polite">{{ quantity() }}</span>
-          <ion-button fill="outline" aria-label="One more" i18n-aria-label="@@product.more" (click)="step(1)">+</ion-button>
+          <span data-testid="product-quantity" aria-live="polite">{{ quantity() | quantity: p.unit }}</span>
+          <ion-button fill="outline" aria-label="More" i18n-aria-label="@@product.more" (click)="step(1)">+</ion-button>
         </div>
 
         @if (exceeds()) {
           <ion-note color="warning" data-testid="product-exceeds" i18n="@@product.exceeds">
-            More than the {{ p.quantityAvailable }} listed. Inventory decides at checkout.
+            More than the {{ p.quantityAvailable ?? 0 | quantity: p.unit }} listed. Inventory decides at checkout.
           </ion-note>
         }
 
@@ -100,7 +102,7 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
         <p role="status" class="added" data-testid="product-added">
           @if (added(); as n) {
-            <ng-container i18n="@@product.added">Added {{ n }} to the cart.</ng-container>
+            <ng-container i18n="@@product.added">Added {{ n | quantity: p.unit }} to the cart.</ng-container>
           }
         </p>
       } @else if (loading()) {
@@ -120,6 +122,7 @@ export class ProductPage {
   private readonly cart = inject(CartStore);
   private readonly availability = inject(CatalogAvailability);
   private readonly route = inject(ActivatedRoute);
+  private readonly locale = inject(LOCALE_ID);
 
   /** Not the snapshot alone: a reused route hands the same instance its next id. */
   readonly productId = toSignal(
@@ -131,7 +134,8 @@ export class ProductPage {
   private readonly loadingState = signal(false);
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly notAvailableState = signal(false);
-  private readonly quantityState = signal(1);
+  /** What the stepper was moved to for the product on screen; null is untouched, at one step. */
+  private readonly chosenState = signal<number | null>(null);
   private readonly addedState = signal<number | null>(null);
 
   readonly product = this.productState.asReadonly();
@@ -139,12 +143,15 @@ export class ProductPage {
   readonly error = this.errorState.asReadonly();
   /** The platform has no such product to show: a 404, or an id that cannot name one. */
   readonly notAvailable = this.notAvailableState.asReadonly();
-  readonly quantity = this.quantityState.asReadonly();
+  readonly quantity = computed(() => this.chosenState() ?? this.productState()?.quantityStep ?? 1);
   /** The quantity the last Add to cart put in the cart, for the status line. */
   readonly added = this.addedState.asReadonly();
 
   protected readonly stock = computed(() => stockOf(this.productState()?.quantityAvailable ?? null));
-  protected readonly label = computed(() => stockLabel(this.stock()));
+  protected readonly label = computed(() => {
+    const unit = this.productState()?.unit;
+    return unit === undefined ? null : stockLabel(this.stock(), unit, this.locale);
+  });
 
   /**
    * A warning only, and the stepper has no ceiling: the level is Catalog's
@@ -152,7 +159,7 @@ export class ProductPage {
    */
   protected readonly exceeds = computed(() => {
     const available = this.productState()?.quantityAvailable ?? null;
-    return available !== null && available > 0 && this.quantityState() > available;
+    return available !== null && available > 0 && this.quantity() > available;
   });
 
   /** Spec §6's 429 row: the anonymous bucket the listing draws on (`ProductsPage.rateLimit`). */
@@ -176,7 +183,7 @@ export class ProductPage {
         if (id === this.readFor) return;
         this.readFor = id;
         this.productState.set(null);
-        this.quantityState.set(1);
+        this.chosenState.set(null);
         this.addedState.set(null);
         this.load();
       });
@@ -216,8 +223,11 @@ export class ProductPage {
     });
   }
 
+  /** By so many of the product's own steps, and never below one of them. */
   step(by: number): void {
-    this.quantityState.update((n) => Math.max(1, n + by));
+    const step = this.productState()?.quantityStep;
+    if (step === undefined) return;
+    this.chosenState.set(Math.max(step, stepQuantity(this.quantity(), step, by)));
   }
 
   addToCart(): void {
@@ -226,8 +236,9 @@ export class ProductPage {
     const product = this.productState();
     if (product === null || stockOf(product.quantityAvailable).kind === 'out') return;
 
-    this.cart.add(product, this.quantityState());
-    this.addedState.set(this.quantityState());
-    this.quantityState.set(1);
+    const quantity = this.quantity();
+    this.cart.add(product, quantity);
+    this.addedState.set(quantity);
+    this.chosenState.set(null);
   }
 }
