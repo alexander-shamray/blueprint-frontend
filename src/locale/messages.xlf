@@ -1168,7 +1168,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">152</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/orders.page.ts</context>
@@ -1186,86 +1186,86 @@
         <source>Do you agree to this change?</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">38,39</context>
+          <context context-type="linenumber">39,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.inPlaceOf" datatype="html">
         <source>In place of <x id="INTERPOLATION" equiv-text="{{ replaced }}"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">46,47</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.lineRemoved" datatype="html">
         <source> <x id="INTERPOLATION" equiv-text="{{ line.currentQuantity | quantity: line.unit }}"/> taken out of the order </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">50,51</context>
+          <context context-type="linenumber">51,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.lineAdded" datatype="html">
         <source> <x id="INTERPOLATION" equiv-text="{{ line.quantity | quantity: line.unit }}"/> × <x id="INTERPOLATION_1" equiv-text="{{ line.unitPrice.amount | money: line.unitPrice.currency
-                }}"/><x id="INTERPOLATION_2" equiv-text="{{ line.unit | perUnit }}"/> </source>
+                  }}"/><x id="INTERPOLATION_2" equiv-text="{{ line.unit | perUnit }}"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">54,58</context>
+          <context context-type="linenumber">55,58</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.lineChanged" datatype="html">
         <source> <x id="INTERPOLATION" equiv-text="{{ line.quantity | quantity: line.unit }}"/> instead of <x id="INTERPOLATION_1" equiv-text="{{ line.currentQuantity | quantity: line.unit }}"/>, at <x id="INTERPOLATION_2" equiv-text="{{ line.unitPrice.amount | money: line.unitPrice.currency
-                }}"/><x id="INTERPOLATION_3" equiv-text="{{ line.unit | perUnit }}"/> </source>
+                  }}"/><x id="INTERPOLATION_3" equiv-text="{{ line.unit | perUnit }}"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">60,65</context>
+          <context context-type="linenumber">61,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.total" datatype="html">
         <source>The order would come to</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.totalNow" datatype="html">
         <source>It is <x id="INTERPOLATION" equiv-text="{{ now.amount | money: now.currency }}"/> now</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">77,79</context>
+          <context context-type="linenumber">78,79</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.accepted" datatype="html">
         <source> You accepted this. The items above change once the order read records it. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">91,92</context>
+          <context context-type="linenumber">92,93</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.declined" datatype="html">
         <source> You declined this. The order stays as it is. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">98,99</context>
+          <context context-type="linenumber">99,100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.expiry" datatype="html">
         <source> Answer by <x id="INTERPOLATION" equiv-text="{{ proposal().expiresAt | date: &apos;medium&apos; }}"/>. With no answer, the order stays as it is. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">105,107</context>
+          <context context-type="linenumber">106,108</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.accept" datatype="html">
         <source>Accept</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">115,117</context>
+          <context context-type="linenumber">116,118</context>
         </context-group>
       </trans-unit>
       <trans-unit id="proposal.decline" datatype="html">
         <source>Decline</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
-          <context context-type="linenumber">123,125</context>
+          <context context-type="linenumber">124,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="orders.emptyHeading" datatype="html">
