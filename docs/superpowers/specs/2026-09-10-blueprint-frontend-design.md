@@ -238,6 +238,11 @@ assistant (§5.8) is a sheet over every tab, not a tab of its own.
 > packed quantities, takes an answer to a proposed change, and is read again on
 > a timer while the order can still change. `docs/client-architecture.md` §23
 > owns all of it. The subsections below are kept as written.
+>
+> The tabs gain **Packing**, after Publish, which appears only when
+> `orders:fulfil` is held; the demo user holds that as well. Its screens are
+> `2026-12-14-packing-workspace-design.md`'s, and
+> `docs/client-architecture.md` §24 owns the reasons.
 
 ### 5.1 Products
 
