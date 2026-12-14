@@ -39,7 +39,7 @@ cause touched, passes at once.
 
 **`since` narrows what runs, never whether a leg was skipped.** It is the
 head the guard last passed on: only what the head changed after it counts, and
-a `since` that is not in the history, as after a rebase, counts the whole
+a `since` that is not in its history, as after a rebase, counts the whole
 merge. The pull request's run decided over the whole merge, so its verdicts
 stand.
 

@@ -44,9 +44,9 @@ def merge_paths(root: Path) -> list[str]:
 
 
 def since_paths(root: Path, since: str) -> list[str] | None:
-    """What the head changed after `since`, or None where that commit is not here, as after a
-    rebase."""
-    if _git(root, "cat-file", "-e", f"{since}^{{commit}}") is None:
+    """What the head changed after `since`, or None where that commit is not in the head's
+    history, as after a rebase."""
+    if _git(root, "merge-base", "--is-ancestor", since, "HEAD^2") is None:
         return None
     out = _git(root, "diff", "--name-only", "--no-renames", "-z", since, "HEAD^2")
     return None if out is None else _names(out)

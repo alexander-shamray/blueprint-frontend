@@ -111,6 +111,15 @@ class Decision(unittest.TestCase):
         got = decide(self.repo.root, e2e_tested=False, harness_tested=True, since="f" * 40)
         self.assertEqual({"e2e": True, "harness": False, "causes": []}, got)
 
+    def test_a_since_the_head_does_not_hold_reads_the_whole_merge(self) -> None:
+        self.repo.git("checkout", "-q", "-b", "sibling")
+        self.repo.write("docs/x.md", "x\n")
+        sibling = self.repo.commit("the same change elsewhere")
+        self.repo.git("checkout", "-q", "main")
+        self.repo.merge({"docs/x.md": "x\n"})
+        got = decide(self.repo.root, e2e_tested=False, harness_tested=False, since=sibling)
+        self.assertEqual({"e2e": True, "harness": True, "causes": []}, got)
+
     def test_a_cause_runs_where_the_merge_touches_one_of_its_paths(self) -> None:
         cause = {"issue": 7, "paths": ["src/app/core/"], "os": "ubuntu-latest", "run": "true"}
         other = {"issue": 8, "paths": ["android/"], "os": "ubuntu-latest", "run": "true"}
