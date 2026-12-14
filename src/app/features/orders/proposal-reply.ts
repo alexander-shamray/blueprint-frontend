@@ -51,9 +51,13 @@ export class ProposalReply {
 
   /** Whether an answer was sent; a sign-in's one replay is spent only on true. */
   send(answer: ProposalAnswer): boolean {
-    const order = this.page.order();
     const proposalId = this.openId();
-    if (order === null || proposalId === null) return false;
+    return proposalId !== null && this.sendTo(proposalId, answer);
+  }
+
+  private sendTo(proposalId: string, answer: ProposalAnswer): boolean {
+    const order = this.page.order();
+    if (order === null || this.openId() !== proposalId) return false;
     if (this.sendingState() || this.answered() !== null) return false;
 
     this.sendingState.set(true);
@@ -74,7 +78,7 @@ export class ProposalReply {
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
         this.page.error.set(displayed);
 
-        if (displayed.kind === 'signIn') this.signInAndReplay(proposalId, answer);
+        if (displayed.kind === 'signIn') this.signInAndReplay(order.orderId, proposalId, answer);
         // A read inside the window it opened would only be refused as well.
         else if (displayed.kind !== 'rateLimited') this.page.reread();
       },
@@ -82,13 +86,16 @@ export class ProposalReply {
     return true;
   }
 
-  /** Only to the proposal the buyer was looking at: what they agreed to is that one's lines. */
-  private signInAndReplay(proposalId: string, answer: ProposalAnswer): void {
+  /**
+   * Only to the proposal the buyer was looking at: what they agreed to is that one's
+   * lines. `sendTo` refuses any other, so that the page then says nothing was sent.
+   */
+  private signInAndReplay(orderId: string, proposalId: string, answer: ProposalAnswer): void {
     this.page.replay.signInAndReplay({
       key: ProposalReply.REPLAY,
       error: this.page.error,
-      still: () => this.openId() === proposalId,
-      send: () => this.send(answer),
+      still: () => this.page.order()?.orderId === orderId,
+      send: () => this.sendTo(proposalId, answer),
       unsent: () => (this.sendingState() ? null : notSentError()),
     });
   }
