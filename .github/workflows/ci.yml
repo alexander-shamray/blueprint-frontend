@@ -428,11 +428,13 @@ jobs:
           persist-credentials: false
           repository: alexander-shamray/blueprint-backend
           path: blueprint-backend
-      # A guard's call runs a pull request's code in main's cache scope, so it saves no cache.
+      # A guard's call runs a pull request's code in main's cache scope, so it saves no cache, and
+      # setup-node left to itself would cache npm by package.json's packageManager.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.ref && 'npm' || '' }}
+          package-manager-cache: ${{ !inputs.ref }}
       - name: The npm package.json declares
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')

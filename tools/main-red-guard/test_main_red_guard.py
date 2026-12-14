@@ -232,6 +232,15 @@ class Wiring(unittest.TestCase):
                 self.assertIn(f"\n      {name}: ${{{{ {value} }}}}\n", call)
         self.assertIn("uses: ./.github/workflows/ci.yml\n", call)
 
+    def test_a_called_e2e_shard_saves_no_cache(self) -> None:
+        e2e = _code("ci.yml").split("\n  e2e-shard:\n", 1)[1].split("\n  e2e:\n", 1)[0]
+        node = e2e.split("uses: actions/setup-node@", 1)[1].split("\n      - ", 1)[0]
+        # An empty `cache` alone leaves setup-node to cache npm by package.json's packageManager.
+        self.assertIn("\n          cache: ${{ !inputs.ref && 'npm' || '' }}\n", node + "\n")
+        self.assertIn("\n          package-manager-cache: ${{ !inputs.ref }}\n", node + "\n")
+        self.assertEqual(1, e2e.count("uses: actions/cache@"))
+        self.assertIn("      - if: ${{ !inputs.ref }}\n        uses: actions/cache@", e2e)
+
     def test_the_guard_runs_this_decision(self) -> None:
         guard = _code("main-red-guard.yml")
         self.assertIn('git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"', guard)
