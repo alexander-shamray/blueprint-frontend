@@ -150,14 +150,19 @@ jobs:
             return 1
           }
           retry docker compose -f "$compose" pull --quiet
-          # Each service with a `build:` and no `image:`, as ci.yml's e2e job builds them; two
-          # assignments, not a pipe, so a `config` that fails fails the step.
+          # Each service with a `build:` and no `image:`, from the layers the backend caches, as
+          # ci.yml's e2e job builds them; assignments, not a pipe, so a `config` that fails fails
+          # the step.
           config=$(docker compose -f "$compose" config --format json)
-          services=$(jq -r '.services | to_entries[]
-            | select(.value.build and (.value.image | not)) | .key' <<< "$config")
+          caches=$(jq --arg cache "$BLUEPRINT_REGISTRY/compose-cache" '{services: (.services
+            | with_entries(select(.value.build and (.value.image | not))
+              | .value = {build: {cache_from: ["type=registry,ref=\($cache):\(.key)"]}}))}' \
+            <<< "$config")
+          services=$(jq -r '.services | keys[]' <<< "$caches")
           if [ -n "$services" ]; then
+            printf '%s\n' "$caches" > "$RUNNER_TEMP/layer-caches.json"
             # shellcheck disable=SC2086 # one service name per word
-            retry docker compose -f "$compose" build $services
+            retry docker compose -f "$compose" -f "$RUNNER_TEMP/layer-caches.json" build $services
           fi
           docker compose -f "$compose" up -d --wait --no-build
 
