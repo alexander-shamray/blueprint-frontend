@@ -94,4 +94,27 @@ describe('OrderingApi', () => {
     api.cancel('33333333-3333-3333-3333-333333333333', 'out_of_stock').subscribe({ error: () => undefined });
     controller.expectOne(() => true).flush(null, { status: 400, statusText: 'Bad Request' });
   });
+
+  it.each(['accept', 'decline'] as const)('posts an %s to the proposal it names', (answer) => {
+    const done = vi.fn();
+    api.answerProposal('o1', 'q1', answer).subscribe({ complete: done });
+
+    const request = controller.expectOne(
+      `http://localhost:5000/api/v1/orders/o1/proposals/q1/${answer}`,
+    );
+    expect(request.request.method).toBe('POST');
+
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('answers nothing for an order or a proposal id that is not one path segment', () => {
+    for (const [order, proposal] of [['..', 'q1'], ['o1', '..'], ['o1', '']]) {
+      const failed = vi.fn();
+      api.answerProposal(order, proposal, 'accept').subscribe({ error: failed });
+
+      expect(failed.mock.calls[0][0]).toMatchObject({ status: 404 });
+    }
+    controller.expectNone(() => true);
+  });
 });

@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DOCUMENT, DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -22,6 +22,10 @@ import { MoneyPipe } from '@shared/money.pipe';
 import { notSentError } from '@shared/not-sent-error';
 import { OrderStatusComponent, statusLabel } from '@shared/order-status.component';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
+import { AMENDABLE_READ_MS, canBeAmended } from './order-changes';
+import { OrderLinesComponent } from './order-lines.component';
+import { OrderProposalComponent } from './order-proposal.component';
+import { ProposalReply } from './proposal-reply';
 
 /** One row of the timeline: a fact the BFF supplied, or a step it has not reached. */
 export interface TimelineStep {
@@ -79,7 +83,8 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
   imports: [
     DatePipe, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel,
     IonList, IonListHeader, IonNote, IonRefresher, IonRefresherContent, IonText, IonTitle,
-    IonToolbar, ErrorBannerComponent, MoneyPipe, OrderStatusComponent, SkeletonListComponent,
+    IonToolbar, ErrorBannerComponent, MoneyPipe, OrderLinesComponent, OrderProposalComponent,
+    OrderStatusComponent, SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -111,6 +116,11 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
           <app-order-status slot="end" [status]="o.status" />
         </ion-item>
 
+        @if (o.proposal; as proposal) {
+          <app-order-proposal [order]="o" [proposal]="proposal" [answered]="reply.answered()"
+            [disabled]="reply.sending() || rateLimit.blocked()" (answer)="reply.send($event)" />
+        }
+
         <ion-list data-testid="timeline">
           <ion-list-header><ion-label i18n="@@detail.progress">Progress</ion-label></ion-list-header>
           @for (step of timeline(); track step.key) {
@@ -138,28 +148,7 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
           </ion-item>
         }
 
-        <ion-list>
-          <ion-list-header><ion-label i18n="@@detail.items">Items</ion-label></ion-list-header>
-          @for (line of o.lines; track $index) {
-            <ion-item>
-              <ion-label>
-                <h3>{{ line.productName ?? unnamedProduct }}</h3>
-                <p>{{ line.quantity }} × {{ line.unitPrice.amount | money: line.unitPrice.currency }}</p>
-              </ion-label>
-              <ion-note slot="end">{{ line.lineTotal.amount | money: line.lineTotal.currency }}</ion-note>
-            </ion-item>
-          } @empty {
-            <ion-item>
-              <ion-note i18n="@@detail.noItems">The platform has not recorded this order's items yet.</ion-note>
-            </ion-item>
-          }
-          @if (o.total; as total) {
-            <ion-item>
-              <ion-label><strong i18n="@@detail.total">Total</strong></ion-label>
-              <ion-note slot="end"><strong>{{ total.amount | money: total.currency }}</strong></ion-note>
-            </ion-item>
-          }
-        </ion-list>
+        <app-order-lines [order]="o" />
 
         @if (o.payment; as payment) {
           <ion-list>
@@ -228,6 +217,7 @@ export class OrderDetailPage {
   private readonly ordering = inject(OrderingApi);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly document = inject(DOCUMENT);
   private readonly user = this.auth.user();
 
   /**
@@ -245,24 +235,21 @@ export class OrderDetailPage {
 
   private readonly orderState = signal<OrderDetail | null>(null);
   private readonly loadingState = signal(false);
-  /** The read's failure, apart from a cancel's: only the read's offers Try again. */
+  /** The read's failure, apart from a command's: only the read's offers Try again. */
   private readonly loadErrorState = signal<DisplayError | null>(null);
-  private readonly cancelErrorState = signal<DisplayError | null>(null);
+  private readonly commandErrorState = signal<DisplayError | null>(null);
   private readonly cancelledState = signal(false);
 
   readonly order = this.orderState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   readonly loadError = this.loadErrorState.asReadonly();
   readonly cancelled = this.cancelledState.asReadonly();
-  readonly error = computed(() => this.cancelErrorState() ?? this.loadErrorState());
+  readonly error = computed(() => this.commandErrorState() ?? this.loadErrorState());
 
   readonly timeline = computed(() => {
     const order = this.orderState();
     return order === null ? [] : timelineOf(order);
   });
-
-  /** The name a line shows when the read carries none. */
-  protected readonly unnamedProduct = $localize`:@@orders.unnamed:Unnamed product`;
 
   /**
    * Why there is no Cancel button. Only the two shipping statuses need a
@@ -283,6 +270,22 @@ export class OrderDetailPage {
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
   private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
+
+  protected readonly reply = new ProposalReply({
+    ordering: this.ordering,
+    replay: this.replay,
+    order: this.orderState,
+    error: this.commandErrorState,
+    reread: () => this.load(),
+  });
+
+  /** Between Ionic's enter and leave hooks. Construction counts as entering. */
+  private readonly entered = signal(true);
+
+  private readonly watching = computed(() => {
+    const order = this.orderState();
+    return this.entered() && order !== null && canBeAmended(order);
+  });
 
   /** A cancel is out, and the page will still read its reply. */
   private readonly cancelling = signal(false);
@@ -316,12 +319,7 @@ export class OrderDetailPage {
     effect(() => {
       this.orderId();
       untracked(() => {
-        this.orderState.set(null);
-        this.cancelledState.set(false);
-        this.cancelErrorState.set(null);
-        this.loadErrorState.set(null);
-        this.cancelEpoch++;
-        this.cancelling.set(false);
+        this.forget();
         this.loadOrHold();
       });
     });
@@ -343,14 +341,9 @@ export class OrderDetailPage {
       lastSeen = subject;
       untracked(() => {
         this.readGeneration++;
-        this.orderState.set(null);
-        this.cancelledState.set(false);
-        this.cancelErrorState.set(null);
-        this.loadErrorState.set(null);
+        this.forget();
         this.loadingState.set(false);
-        this.cancelEpoch++;
-        this.cancelling.set(false);
-        this.replay.rearm();
+        this.replay.rearmAll();
         // A read the previous subject left held is theirs, not the next one's.
         this.readHeld.set(false);
         if (subject !== null) this.loadOrHold();
@@ -366,6 +359,36 @@ export class OrderDetailPage {
       if (this.loadErrorState()?.kind !== 'signIn' || !renewed) return;
       untracked(() => this.loadOrHold());
     });
+
+    // A proposal opens while the buyer does nothing and ends within minutes, so an
+    // order that can still change is read again for as long as it is on screen.
+    effect((onCleanup) => {
+      if (!this.watching()) return;
+      const timer = setInterval(() => this.readAgain(), AMENDABLE_READ_MS);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
+
+  /** What was shown and sent for an order or a buyer the page has left. */
+  private forget(): void {
+    this.orderState.set(null);
+    this.cancelledState.set(false);
+    this.commandErrorState.set(null);
+    this.loadErrorState.set(null);
+    this.cancelEpoch++;
+    this.cancelling.set(false);
+    this.reply.forget();
+  }
+
+  /** A read nobody asked for, so it waits for one that is out and shows no failure. */
+  private readAgain(): void {
+    if (this.document.visibilityState === 'hidden') return;
+    if (this.loading() || this.rateLimit.blocked()) return;
+    this.load(undefined, true);
+  }
+
+  ionViewWillLeave(): void {
+    this.entered.set(false);
   }
 
   /**
@@ -374,6 +397,7 @@ export class OrderDetailPage {
    * for the reason `OrdersPage.ionViewWillEnter` gives.
    */
   ionViewWillEnter(): void {
+    this.entered.set(true);
     if (!this.enteredBefore) {
       this.enteredBefore = true;
       return;
@@ -397,7 +421,8 @@ export class OrderDetailPage {
     this.load();
   }
 
-  load(done?: () => void): void {
+  /** `quiet` leaves a standing failure up until the read lands, and adds none of its own. */
+  load(done?: () => void, quiet = false): void {
     this.readHeld.set(false);
     const generation = ++this.readGeneration;
     const issuedForId = this.orderId();
@@ -406,7 +431,7 @@ export class OrderDetailPage {
     this.sentWithExpiry = this.user()?.expiresAt ?? 0;
 
     this.loadingState.set(true);
-    this.loadErrorState.set(null);
+    if (!quiet) this.loadErrorState.set(null);
 
     this.orders.get(issuedForId).subscribe({
       next: (order) => {
@@ -420,7 +445,7 @@ export class OrderDetailPage {
         done?.();
         if (!this.latestFor(generation, issuedForId, issuedForSubject)) return;
         this.loadingState.set(false);
-        this.loadErrorState.set(mapError(failure));
+        if (!quiet) this.loadErrorState.set(mapError(failure));
       },
     });
   }
@@ -451,7 +476,7 @@ export class OrderDetailPage {
         }
         this.cancelling.set(false);
         this.replay.rearm();
-        this.cancelErrorState.set(null);
+        this.commandErrorState.set(null);
         this.cancelledState.set(true);
         // The projection lags the command, so this read may still say
         // `placed`; the note on screen says the progress follows.
@@ -464,7 +489,7 @@ export class OrderDetailPage {
         this.cancelling.set(false);
         // The 403 names no permission, so the banner's comes from here.
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersCancel });
-        this.cancelErrorState.set(displayed);
+        this.commandErrorState.set(displayed);
 
         // Spec §6's 401 row. A 401 is a refusal at the edge, before the
         // handler runs, so nothing was recorded and the replay is the first
@@ -483,7 +508,7 @@ export class OrderDetailPage {
    */
   private signInAndReplay(issuedForId: string): void {
     this.replay.signInAndReplay({
-      error: this.cancelErrorState,
+      error: this.commandErrorState,
       still: () => this.orderId() === issuedForId && !this.cancelled(),
       send: () => this.cancel(),
       unsent: () => (this.cancelling() ? null : notSentError()),

@@ -4,8 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { WritableSignal, signal } from '@angular/core';
 import { BehaviorSubject, map } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OrderDetail } from '@core/api/types';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OrderDetail, ProposalFacts } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { environment } from '@core/config/environment';
 import { ENVIRONMENT } from '@core/config/environment.token';
@@ -15,6 +15,7 @@ import {
   REQUEST_TIMEOUT_MS,
   requestTimeoutInterceptor,
 } from '@core/errors/request-timeout.interceptor';
+import { AMENDABLE_READ_MS } from './order-changes';
 import { OrderDetailPage, timelineOf } from './order-detail.page';
 
 const GUID_A = '44444444-4444-4444-4444-444444444444';
@@ -37,11 +38,16 @@ function order(overrides: Partial<OrderDetail> = {}): OrderDetail {
         lineTotal: { amount: 25, currency: 'EUR' },
         quantity: 2,
         unitPrice: { amount: 12.5, currency: 'EUR' },
+        unit: 'C62',
+        orderedQuantity: 2,
       },
     ],
     asOf: '2026-10-05T10:00:01Z',
     payment: null,
     shipment: null,
+    authorisationAmount: null,
+    packedAt: null,
+    proposal: null,
     ...overrides,
   };
 }
@@ -179,6 +185,8 @@ describe('OrderDetailPage', () => {
             lineTotal: { amount: 5, currency: 'EUR' },
             quantity: 1,
             unitPrice: { amount: 5, currency: 'EUR' },
+            unit: 'C62',
+            orderedQuantity: 2,
           },
         ],
       }),
@@ -916,5 +924,221 @@ describe('OrderDetailPage', () => {
 
     controller.expectNone((r) => r.url.endsWith('/cancel'));
     expect(page.error()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
+  });
+
+  describe('what the packer changed, and the change put to the buyer', () => {
+    const PROPOSALS = `http://localhost:5000/api/v1/orders/${GUID_A}/proposals/`;
+    const eur = (amount: number) => ({ amount, currency: 'EUR' });
+    const proposal = (proposalId = 'q1'): ProposalFacts => ({
+      proposalId,
+      proposedAt: '2026-10-05T10:00:00Z',
+      expiresAt: '2026-10-05T10:05:00Z',
+      total: eur(21),
+      lines: [
+        {
+          productId: 'p1', productName: 'Kettle', unit: 'C62', unitPrice: eur(12.5),
+          quantity: 0, currentQuantity: 2, lineTotal: eur(0), replacesProductId: null,
+        },
+        {
+          productId: 'p2', productName: 'Pears', unit: 'KGM', unitPrice: eur(14),
+          quantity: 1.5, currentQuantity: 0, lineTotal: eur(21), replacesProductId: 'p1',
+        },
+      ],
+    });
+    const open = () => order({ status: 'confirmed', proposal: proposal() });
+    const find = (fixture: ComponentFixture<OrderDetailPage>, id: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    const textOf = (element: HTMLElement | null) => element?.textContent?.replace(/\s+/g, ' ');
+    const press = (fixture: ComponentFixture<OrderDetailPage>, label: string): void => {
+      const buttons: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('ion-button')];
+      buttons.find((el) => el.textContent?.trim() === label)?.click();
+    };
+    const settle = async (fixture: ComponentFixture<OrderDetailPage>) => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('says what was ordered beside what was packed, only on a line that differs', async () => {
+      const [kettle] = order().lines;
+      const apples = { ...kettle, productId: 'p2', productName: 'Apples', unit: 'KGM' };
+      const mounted = await mountWith(
+        order({
+          status: 'confirmed',
+          packedAt: '2026-10-05T11:00:00Z',
+          lines: [kettle, { ...apples, orderedQuantity: 1.2, quantity: 1.26 }],
+        }),
+      );
+      controller = mounted.controller;
+
+      const changes = mounted.fixture.nativeElement.querySelectorAll('[data-testid="line-change"]');
+      expect(changes).toHaveLength(1);
+      expect(textOf(changes[0])).toContain('Ordered 1.2 kg, packed 1.26 kg');
+    });
+
+    it('says the most an order may come to while it can still change, and not once packed', async () => {
+      const mounted = await mountWith(order({ authorisationAmount: eur(27.5) }));
+      controller = mounted.controller;
+      expect(textOf(find(mounted.fixture, 'up-to'))).toContain('€27.50');
+
+      mounted.fixture.componentInstance.load();
+      controller
+        .expectOne(`${READ}${GUID_A}`)
+        .flush(order({ authorisationAmount: eur(27.5), packedAt: '2026-10-05T11:00:00Z' }));
+      await settle(mounted.fixture);
+      expect(find(mounted.fixture, 'up-to')).toBeNull();
+    });
+
+    it("shows the proposal's lines, its total and the platform's time limit", async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+
+      const card = textOf(find(mounted.fixture, 'proposal'));
+      expect(card).toContain('2 taken out of the order');
+      expect(card).toContain('In place of Kettle');
+      expect(card).toContain('1.5 kg × €14.00 / kg');
+      expect(textOf(find(mounted.fixture, 'proposal-total'))).toContain('€21.00');
+      expect(textOf(find(mounted.fixture, 'proposal-expiry'))).toContain('Answer by Oct 5, 2026');
+    });
+
+    it.each([
+      ['Accept', 'accept', 'You accepted this'],
+      ['Decline', 'decline', 'You declined this'],
+    ])('sends %s once, says so and reads the order again', async (label, route, said) => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+
+      press(mounted.fixture, label);
+      // Before any render could disable the buttons, as a double tap arrives.
+      press(mounted.fixture, label);
+      controller
+        .expectOne(`${PROPOSALS}q1/${route}`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+
+      // The read lags the command, so the proposal is still in it.
+      controller.expectOne(`${READ}${GUID_A}`).flush(open());
+      await settle(mounted.fixture);
+
+      expect(textOf(find(mounted.fixture, 'proposal-answered'))).toContain(said);
+      press(mounted.fixture, label);
+      controller.expectNone(`${PROPOSALS}q1/${route}`);
+    });
+
+    it('asks again for a proposal opened after the one answered', async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+
+      press(mounted.fixture, 'Decline');
+      controller
+        .expectOne(`${PROPOSALS}q1/decline`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      controller
+        .expectOne(`${READ}${GUID_A}`)
+        .flush(order({ status: 'confirmed', proposal: proposal('q2') }));
+      await settle(mounted.fixture);
+
+      expect(find(mounted.fixture, 'proposal-answered')).toBeNull();
+      press(mounted.fixture, 'Accept');
+      controller.expectOne(`${PROPOSALS}q2/accept`);
+    });
+
+    it("shows the platform's refusal of a closed proposal, and reads what became of it", async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+
+      press(mounted.fixture, 'Accept');
+      controller.expectOne(`${PROPOSALS}q1/accept`).flush(
+        { title: 'Unprocessable', status: 422, code: 'order.proposal_closed', detail: 'The proposal is closed.' },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+      controller.expectOne(`${READ}${GUID_A}`).flush(order({ status: 'confirmed' }));
+      await settle(mounted.fixture);
+
+      expect(find(mounted.fixture, 'proposal')).toBeNull();
+      expect(mounted.fixture.nativeElement.textContent).toContain('The proposal is closed.');
+    });
+
+    it('replays an answer after a 401 to the same proposal', async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+
+      press(mounted.fixture, 'Accept');
+      controller
+        .expectOne(`${PROPOSALS}q1/accept`)
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+      await mounted.fixture.whenStable();
+
+      expect(signIn).toHaveBeenCalledOnce();
+      controller.expectOne(`${PROPOSALS}q1/accept`);
+    });
+
+    it('never replays an answer onto a proposal the buyer was not looking at', async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+      let signedIn = (): void => undefined;
+      signIn.mockReturnValue(new Promise<void>((resolve) => (signedIn = resolve)));
+
+      press(mounted.fixture, 'Accept');
+      controller
+        .expectOne(`${PROPOSALS}q1/accept`)
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+
+      mounted.fixture.componentInstance.load();
+      controller
+        .expectOne(`${READ}${GUID_A}`)
+        .flush(order({ status: 'confirmed', proposal: proposal('q2') }));
+      signedIn();
+      await mounted.fixture.whenStable();
+
+      controller.expectNone((r) => r.url.startsWith(PROPOSALS));
+    });
+
+    describe('read again on a timer', () => {
+      beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+      afterEach(() => void vi.useRealTimers());
+
+      it('finds a proposal the buyer was not told of, and stops once the order is packed', async () => {
+        const mounted = await mountWith(order());
+        controller = mounted.controller;
+
+        vi.advanceTimersByTime(AMENDABLE_READ_MS);
+        controller.expectOne(`${READ}${GUID_A}`).flush(open());
+        await settle(mounted.fixture);
+        expect(find(mounted.fixture, 'proposal')).not.toBeNull();
+
+        vi.advanceTimersByTime(AMENDABLE_READ_MS);
+        controller
+          .expectOne(`${READ}${GUID_A}`)
+          .flush(order({ status: 'confirmed', packedAt: '2026-10-05T11:00:00Z' }));
+        await settle(mounted.fixture);
+
+        vi.advanceTimersByTime(AMENDABLE_READ_MS * 3);
+        controller.expectNone(`${READ}${GUID_A}`);
+      });
+
+      it('shows no failure of a read nobody asked for, and keeps the order', async () => {
+        const mounted = await mountWith(order());
+        controller = mounted.controller;
+
+        vi.advanceTimersByTime(AMENDABLE_READ_MS);
+        controller
+          .expectOne(`${READ}${GUID_A}`)
+          .flush(null, { status: 503, statusText: 'Service Unavailable' });
+        await settle(mounted.fixture);
+
+        expect(mounted.fixture.componentInstance.error()).toBeNull();
+        expect(mounted.fixture.componentInstance.order()).not.toBeNull();
+      });
+
+      it('reads nothing while the page is off screen', async () => {
+        const mounted = await mountWith(order());
+        controller = mounted.controller;
+
+        mounted.fixture.componentInstance.ionViewWillLeave();
+        await settle(mounted.fixture);
+
+        vi.advanceTimersByTime(AMENDABLE_READ_MS * 3);
+        controller.expectNone(`${READ}${GUID_A}`);
+      });
+    });
   });
 });

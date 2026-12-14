@@ -5,6 +5,9 @@ import { ENVIRONMENT } from '../config/environment.token';
 import { noSuchOrder, orderPathSegment } from './order-path';
 import { CancelOrderReason, CancelOrderRequest, PlaceOrderCommand } from './types';
 
+/** The last segment of Ordering's two proposal routes. */
+export type ProposalAnswer = 'accept' | 'decline';
+
 /**
  * Ordering.Api/Endpoints/OrderEndpoints.cs, through the gateway. Ordering exposes
  * no read: the buyer's order read is the BFF's projection, on `OrdersApi`
@@ -34,5 +37,18 @@ export class OrderingApi {
     if (segment === null) return noSuchOrder();
 
     return this.http.post<void>(`${this.base}/${segment}/cancel`, body);
+  }
+
+  /**
+   * Requires `orders:write`, and the order's own customer. Replies 204, and again for
+   * the same answer given twice, so it carries no command id. One that has ended is a
+   * 422 `order.proposal_closed`, whoever ended it (backend ADR-335).
+   */
+  answerProposal(orderId: string, proposalId: string, answer: ProposalAnswer): Observable<void> {
+    const order = orderPathSegment(orderId);
+    const proposal = orderPathSegment(proposalId);
+    if (order === null || proposal === null) return noSuchOrder();
+
+    return this.http.post<void>(`${this.base}/${order}/proposals/${proposal}/${answer}`, null);
   }
 }
