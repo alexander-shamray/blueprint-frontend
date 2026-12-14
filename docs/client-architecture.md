@@ -1922,6 +1922,17 @@ third of the platform's start, its images run to gigabytes, and a cache that
 size would not load faster than a parallel pull and would evict the npm and
 browser caches from the repository's allowance.
 
+The images the backend publishes nowhere, Keycloak's among them, are built on
+every run from the layers its own CI keeps at its registry (#909), and
+`game-day.yml` builds them the same way. Built from nothing, Keycloak's
+`Dockerfile` fetched its Maven plugins from Maven Central each time, and a
+runner Central did not serve failed the job before a test ran. The backend
+writes those layers on a push to its `main`, the branch this job checks out,
+so Central is asked only between a change to that build and the write that
+follows it. A copy in this repository's Actions cache was the alternative and
+was rejected for the reason above: Keycloak's layers alone were 627 MB on 14
+December 2026.
+
 The browsers' system packages are not cached either, and #751 measured why.
 Over fifteen jobs of 4 December 2026, `e2e` jobs from before the split and
 `e2e-shard` jobs after it, `install-deps` took 22 to 106 seconds, median 28.
