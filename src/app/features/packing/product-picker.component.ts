@@ -118,6 +118,7 @@ import { packedLabel, productNameOf } from './packing-words';
         i18n-aria-label="@@products.search"
         [debounce]="300"
         [attr.maxlength]="maxSearchLength"
+        [value]="typed()"
         (ionInput)="search($event.detail.value)"
       />
 
@@ -189,7 +190,9 @@ export class ProductPickerComponent {
   protected readonly maxSearchLength = MAX_PACKING_SEARCH_LENGTH;
   protected readonly nameOf = productNameOf;
 
-  /** What the box holds, and what the pages on screen were asked under. */
+  /** What the box holds, put back into it when it is drawn again after a choice. */
+  protected readonly typed = signal('');
+  /** What the pages on screen were asked under. */
   private query = '';
 
   protected readonly list = new PagedList<PackingProduct>({
@@ -221,7 +224,9 @@ export class ProductPickerComponent {
   }
 
   protected search(value: string | null | undefined): void {
-    const query = (value ?? '').trim().slice(0, MAX_PACKING_SEARCH_LENGTH);
+    const typed = value ?? '';
+    this.typed.set(typed);
+    const query = typed.trim().slice(0, MAX_PACKING_SEARCH_LENGTH);
     if (query === this.query) return;
     this.query = query;
     this.list.restartOrHold();

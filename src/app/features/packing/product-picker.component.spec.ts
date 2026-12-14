@@ -115,6 +115,16 @@ describe('ProductPickerComponent', () => {
     expect(host.fixture.componentInstance.cancelled).toHaveBeenCalledOnce();
   });
 
+  it('keeps the search in its box while a product is being chosen', () => {
+    land([flour]);
+    input('ion-searchbar', 'flo');
+    land([flour], 'flo');
+    press('Choose');
+    press('Choose another');
+
+    expect(host.fixture.nativeElement.querySelector('ion-searchbar').value).toBe('flo');
+  });
+
   it('shows a failed search, and asks again on request', () => {
     search('').flush(null, { status: 503, statusText: '' });
     host.fixture.detectChanges();

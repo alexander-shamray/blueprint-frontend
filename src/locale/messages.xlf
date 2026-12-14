@@ -1020,7 +1020,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">132,134</context>
+          <context context-type="linenumber">133,135</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/products/product.page.ts</context>
@@ -1789,35 +1789,35 @@
         <source>No product&apos;s name holds those words.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">140,142</context>
+          <context context-type="linenumber">141,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="packing.notPriced" datatype="html">
         <source>Not priced in <x id="INTERPOLATION" equiv-text="{{ order().currency }}"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">152,153</context>
+          <context context-type="linenumber">153,154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="packing.alreadyHeld" datatype="html">
         <source>Already on this order</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">155,157</context>
+          <context context-type="linenumber">156,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="packing.choose" datatype="html">
         <source>Choose</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">165,167</context>
+          <context context-type="linenumber">166,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="packing.chooseNamed" datatype="html">
         <source>Choose <x id="product" equiv-text="product.name"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
-          <context context-type="linenumber">252</context>
+          <context context-type="linenumber">257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="product.unavailableHeading" datatype="html">
