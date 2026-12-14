@@ -3070,3 +3070,76 @@ when it is split, and `lint-coverage.spec.ts` fails on one that no longer needs
 to be there. `tsconfig.json` refuses an unused local or parameter, which the
 compiler reports in every build that reads the file. What duplication was
 measured at is [`duplication-baseline.md`](duplication-baseline.md)'s.
+
+---
+
+## 23. A quantity is in the product's unit, and an order may change until it is packed
+
+**The fact.** A product can be sold by weight, length or volume. Catalog gives
+each one a `unit`, a UN/CEFACT code, and a `quantityStep`, and what is weighed
+out is rarely what was asked for. So a quantity is a decimal in the product's
+unit, a quote carries the most the order may come to, and between placing and
+packing the lines themselves can change, some of them only with the buyer's
+agreement. The design is `blueprint-backend`'s, in its spec
+`2026-12-04-measured-goods-and-order-amendment-design.md`, whose §5.6b and §5.9
+are the client's part.
+
+**The step is the product's, and the arithmetic stays on its grid.** The quote
+and the order refuse a quantity that is no exact multiple of `quantityStep`.
+Adding steps in binary leaves the grid at once, since 0.1 + 0.2 is not 0.3, so
+`stepQuantity` counts whole steps and writes the result at the step's own
+precision. It is arithmetic on a quantity, which the buyer chooses, and never on
+an amount, so §9 stands. The cart line keeps its unit and step, so that the cart
+can step it offline, and adding the product again refreshes both.
+
+**A cart stored before lines had a unit is read as pieces.** Each such line was
+put there by a client that sold nothing else. Refusing it, as a malformed line
+is refused, would have emptied every cart on the day of the release. A line that
+is wrong by now is put right when the product is next added, and until then the
+quote may refuse it.
+
+**One pipe writes a quantity**, `shared/quantity.pipe.ts`, as one writes money.
+A piece is the number alone, so an order of pieces reads as it did before there
+were units. A code the client has no name for is shown as sent: a new unit on
+the platform is then an odd label here and not a wrong quantity.
+
+**"Up to" is shown only where it says something.** `authorisationAmount` is the
+server's, and the client compares it with the total and computes neither. The
+cart and checkout show it before payment, and the order until it is packed.
+Where the two are equal, as they are for pieces, the row would only repeat the
+total.
+
+**The substitution policy is asked at checkout, and stands apart from the
+address.** Its control is not in the address form, because a saved address is
+filled in only while that form is untouched, and choosing a policy first would
+have held it back. It is part of the command all the same: changing it counts as
+an edit for the command id (§4), and a different buyer starts again at `ask`,
+which is also what the platform takes a missing policy to mean.
+
+**The order shows both quantities where they differ.** A line whose
+`orderedQuantity` is its `quantity` reads as it always did. The others say what
+was ordered beside what was packed, that a line was taken out, or that it was
+added, which is an `orderedQuantity` of zero. A row that cannot say, being older
+than the member, says nothing.
+
+**The platform closes a proposal, not this clock.** The page shows `expiresAt`
+as it was sent, and counts nothing down and disables nothing by it: a device
+whose clock is fast would refuse an answer the platform would have taken. A late
+answer gets the platform's own refusal, and the order is read again to show what
+became of it.
+
+**An answer is remembered until the read catches up.** The read is a projection
+and lags the command, so for a moment it still shows the proposal just answered.
+`ProposalReply` holds the answer by the proposal's id and the page says what was
+answered in place of the buttons; the next proposal has another id and starts
+unanswered. A replay after a sign-in (§22) goes only to the proposal the buyer
+was looking at, since what they agreed to is that one's lines.
+
+**The order is read again on a timer while it can still change.** A proposal
+opens while the buyer does nothing and ends within minutes, and nothing else on
+this page would tell them. `AMENDABLE_READ_MS` owns the interval. The timer runs
+only while the order can be amended and the page is entered; it skips a hidden
+page, a read already out and an open rate-limit window; and its failure raises
+no banner, because nobody asked for that read. The alternative was to open the
+order stream here too, as Order placed does. That would have brought its
+reconnect rules to a second page for a change the buyer has minutes to answer.
