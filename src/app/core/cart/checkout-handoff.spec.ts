@@ -8,12 +8,17 @@ import { CheckoutHandoff } from './checkout-handoff';
 const product = (id: string): ProductSummary => ({
   productId: id, name: `Product ${id}`, thumbnailUrl: null,
   amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
+  unit: 'C62', quantityStep: 1,
 });
 
 const quote: QuoteResponse = {
   currency: 'EUR',
-  lines: [{ productId: 'p1', name: 'Product p1', amount: 10, quantity: 1, lineTotal: 10 }],
+  lines: [{
+    productId: 'p1', name: 'Product p1', amount: 10, quantity: 1, lineTotal: 10,
+    unit: 'C62', quantityStep: 1,
+  }],
   total: 10,
+  authorisationAmount: 10,
   unpriced: [],
 };
 

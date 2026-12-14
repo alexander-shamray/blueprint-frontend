@@ -29,7 +29,17 @@ export interface ProductSummary {
    * stock would refuse a product nobody has counted (`client-architecture.md` §12).
    */
   readonly quantityAvailable: number | null;
+  /** The unit `amount` is the price of one of, and every quantity's: a code as `PIECE_UNIT` is. */
+  readonly unit: string;
+  /** A quantity is a positive multiple of it, or the quote and the order answer 422. */
+  readonly quantityStep: number;
 }
+
+/**
+ * Common.Domain/UnitsOfMeasure.cs — `Piece`, UN/CEFACT Recommendation 20's "one".
+ * A product sold by the piece is the default, and every other code is a measure.
+ */
+export const PIECE_UNIT = 'C62';
 
 /** Catalog.Application/Products/PublishProduct/PublishProductCommand.cs — `PublishProductCommand`. */
 export interface PublishProductCommand {
@@ -149,6 +159,8 @@ export interface QuoteLine {
    * money (`client-architecture.md` §9).
    */
   readonly lineTotal: number;
+  readonly unit: string;
+  readonly quantityStep: number;
 }
 
 /** Web.Bff/Endpoints/QuoteResponse.cs — `QuoteResponse`. */
@@ -161,6 +173,11 @@ export interface QuoteResponse {
    * `client-architecture.md` §9).
    */
   readonly total: number;
+  /**
+   * The most the order may be charged without the customer's agreement: each line
+   * at the top of its product's tolerance. Equal to `total` where nothing is weighed.
+   */
+  readonly authorisationAmount: number;
   /** Products asked about that Catalog returned no price for. Named, not omitted. */
   readonly unpriced: readonly string[];
 }

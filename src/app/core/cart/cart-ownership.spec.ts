@@ -15,6 +15,8 @@ const product: ProductSummary = {
   currency: 'EUR',
   publishedAt: '2026-09-10T00:00:00Z',
   quantityAvailable: null,
+  unit: 'C62',
+  quantityStep: 1,
 };
 
 const customer = (subject: string): CurrentUser => ({
@@ -259,7 +261,17 @@ describe('CartOwnership across tabs (#724)', () => {
 describe("CartOwnership holding another customer's basket (#728)", () => {
   const OWNER_ENTRY = 'CapacitorStorage.blueprint.cart.owner';
   const CART_ENTRY = 'CapacitorStorage.blueprint.cart';
-  const theirs = [{ productId: 'p2', name: 'Theirs', amount: 5, currency: 'EUR', quantity: 3 }];
+  const theirs = [
+    {
+      productId: 'p2',
+      name: 'Theirs',
+      amount: 5,
+      currency: 'EUR',
+      quantity: 3,
+      unit: 'C62',
+      quantityStep: 1,
+    },
+  ];
 
   beforeEach(() => {
     TestBed.resetTestingModule();

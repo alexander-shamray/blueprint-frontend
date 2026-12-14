@@ -15,6 +15,7 @@ import { CartPage } from './cart.page';
 const product = (id: string) => ({
   productId: id, name: `Product ${id}`, thumbnailUrl: null,
   amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
+  unit: 'C62', quantityStep: 1,
 });
 
 /**
@@ -24,6 +25,13 @@ const product = (id: string) => ({
  */
 const quoted = (id: string, amount: number, quantity: number, lineTotal: number) => ({
   productId: id, name: `Product ${id}`, amount, quantity, lineTotal,
+  unit: 'C62', quantityStep: 1,
+});
+
+/** A quote that priced both of the basket's products, with nothing above its total. */
+const bothPriced = () => ({
+  currency: 'EUR', lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
+  total: 8, authorisationAmount: 8, unpriced: [],
 });
 
 describe('CartPage', () => {
@@ -80,7 +88,7 @@ describe('CartPage', () => {
       ],
     });
 
-    request.flush({ currency: 'GBP', lines: [], total: 0, unpriced: [] });
+    request.flush({ currency: 'GBP', lines: [], total: 0, authorisationAmount: 0, unpriced: [] });
   });
 
   it('sends only the members the request has, not the listing price the cart holds', () => {
@@ -92,7 +100,7 @@ describe('CartPage', () => {
       expect(Object.keys(line).sort()).toEqual(['productId', 'quantity']);
     }
 
-    request.flush({ currency: 'EUR', lines: [], total: 0, unpriced: [] });
+    request.flush({ currency: 'EUR', lines: [], total: 0, authorisationAmount: 0, unpriced: [] });
   });
 
   it('renders the basket total the BFF sent, never a client-side sum', async () => {
@@ -104,6 +112,7 @@ describe('CartPage', () => {
       // Neither the sum of the amounts (8) nor that of the line totals (12),
       // one of which a page that added up for itself would show.
       total: 99,
+      authorisationAmount: 99,
       unpriced: [],
     });
     await fixture.whenStable();
@@ -124,6 +133,7 @@ describe('CartPage', () => {
       // itself fails here.
       lines: [quoted('p1', 12.5, 2, 7), quoted('p2', 4, 1, 4)],
       total: 11,
+      authorisationAmount: 11,
       unpriced: [],
     });
     await fixture.whenStable();
@@ -143,6 +153,7 @@ describe('CartPage', () => {
       currency: 'EUR',
       lines: [quoted('p1', 0, 1, 0), quoted('p2', 4, 1, 4)],
       total: 4,
+      authorisationAmount: 4,
       unpriced: [],
     });
     await fixture.whenStable();
@@ -158,6 +169,7 @@ describe('CartPage', () => {
       currency: 'EUR',
       lines: [quoted('p1', 4, 1, 4)],
       total: 4,
+      authorisationAmount: 4,
       unpriced: ['p2'],
     });
     await fixture.whenStable();
@@ -169,12 +181,7 @@ describe('CartPage', () => {
 
   it('enables checkout when a quote exists with no unpriced lines', async () => {
     fixture.componentInstance.getQuote();
-    controller.expectOne((r) => r.url.includes('/quote')).flush({
-      currency: 'EUR',
-      lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-      total: 8,
-      unpriced: [],
-    });
+    controller.expectOne((r) => r.url.includes('/quote')).flush(bothPriced());
     await fixture.whenStable();
 
     expect(fixture.componentInstance.canCheckout()).toBe(true);
@@ -247,12 +254,7 @@ describe('CartPage', () => {
     // under says that it is stale.
     store.add(product('p3'));
 
-    request.flush({
-      currency: 'EUR',
-      lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-      total: 8,
-      unpriced: [],
-    });
+    request.flush(bothPriced());
     await fixture.whenStable();
 
     expect(fixture.componentInstance.quote()).toBeNull();
@@ -261,12 +263,7 @@ describe('CartPage', () => {
 
   it('refuses to hand a stale quote to checkout even if checkout() is called directly', async () => {
     fixture.componentInstance.getQuote();
-    controller.expectOne((r) => r.url.includes('/quote')).flush({
-      currency: 'EUR',
-      lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-      total: 8,
-      unpriced: [],
-    });
+    controller.expectOne((r) => r.url.includes('/quote')).flush(bothPriced());
     await fixture.whenStable();
 
     // The quote goes stale with no call to this page, and the button's
@@ -286,6 +283,7 @@ describe('CartPage', () => {
       currency: 'EUR',
       lines: [quoted('p1', 4, 1, 4)],
       total: 4,
+      authorisationAmount: 4,
       unpriced: ['p2'],
     });
     await fixture.whenStable();
@@ -320,7 +318,7 @@ describe('CartPage', () => {
   it('discards a stale quote when a quantity changes', async () => {
     fixture.componentInstance.getQuote();
     controller.expectOne((r) => r.url.includes('/quote')).flush({
-      currency: 'EUR', lines: [], total: 8, unpriced: [],
+      currency: 'EUR', lines: [], total: 8, authorisationAmount: 8, unpriced: [],
     });
     await fixture.whenStable();
 
@@ -336,7 +334,7 @@ describe('CartPage', () => {
 
     fixture.componentInstance.setQuantity('p1', 5);
 
-    request.flush({ currency: 'EUR', lines: [], total: 8, unpriced: [] });
+    request.flush({ currency: 'EUR', lines: [], total: 8, authorisationAmount: 8, unpriced: [] });
     await fixture.whenStable();
 
     expect(fixture.componentInstance.quote()).toBeNull();
@@ -349,8 +347,8 @@ describe('CartPage', () => {
     page.getQuote();
     const [older, newer] = controller.match((r) => r.url.includes('/quote'));
 
-    newer.flush({ currency: 'EUR', lines: [], total: 20, unpriced: [] });
-    older.flush({ currency: 'EUR', lines: [], total: 8, unpriced: [] });
+    newer.flush({ currency: 'EUR', lines: [], total: 20, authorisationAmount: 20, unpriced: [] });
+    older.flush({ currency: 'EUR', lines: [], total: 8, authorisationAmount: 8, unpriced: [] });
     await fixture.whenStable();
 
     expect(page.quote()?.total).toBe(20);
@@ -362,7 +360,7 @@ describe('CartPage', () => {
     page.getQuote();
     const [older, newer] = controller.match((r) => r.url.includes('/quote'));
 
-    newer.flush({ currency: 'EUR', lines: [], total: 20, unpriced: [] });
+    newer.flush({ currency: 'EUR', lines: [], total: 20, authorisationAmount: 20, unpriced: [] });
     older.flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
@@ -372,12 +370,7 @@ describe('CartPage', () => {
 
   it('discards a quote when the basket is changed from another screen', async () => {
     fixture.componentInstance.getQuote();
-    controller.expectOne((r) => r.url.includes('/quote')).flush({
-      currency: 'EUR',
-      lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-      total: 8,
-      unpriced: [],
-    });
+    controller.expectOne((r) => r.url.includes('/quote')).flush(bothPriced());
     await fixture.whenStable();
 
     fixture.componentInstance.checkout();
@@ -398,12 +391,7 @@ describe('CartPage', () => {
 
   it('clears the checkout handoff when a quantity changes after checkout()', async () => {
     fixture.componentInstance.getQuote();
-    controller.expectOne((r) => r.url.includes('/quote')).flush({
-      currency: 'EUR',
-      lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-      total: 8,
-      unpriced: [],
-    });
+    controller.expectOne((r) => r.url.includes('/quote')).flush(bothPriced());
     await fixture.whenStable();
 
     fixture.componentInstance.checkout();
@@ -423,12 +411,7 @@ describe('CartPage', () => {
 
     it('removes a line, and the quote with it', async () => {
       fixture.componentInstance.getQuote();
-      controller.expectOne((r) => r.url.includes('/quote')).flush({
-        currency: 'EUR',
-        lines: [quoted('p1', 4, 1, 4), quoted('p2', 4, 1, 4)],
-        total: 8,
-        unpriced: [],
-      });
+      controller.expectOne((r) => r.url.includes('/quote')).flush(bothPriced());
       await fixture.whenStable();
 
       fixture.componentInstance.remove('p1');
@@ -504,6 +487,7 @@ describe('CartPage', () => {
         currency: 'EUR',
         lines: [quoted('p1', 4, 2, 8), quoted('p2', 4, 1, 4)],
         total: 12,
+        authorisationAmount: 12,
         unpriced: [],
       });
       await fixture.whenStable();
