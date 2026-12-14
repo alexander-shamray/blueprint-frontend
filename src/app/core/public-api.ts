@@ -9,6 +9,7 @@ export * from './api/order-events';
 export * from './api/order-path';
 export * from './api/ordering.api';
 export * from './api/orders.api';
+export * from './api/packing.api';
 export * from './api/product-images.api';
 export * from './api/saved-address.api';
 export * from './api/sse';

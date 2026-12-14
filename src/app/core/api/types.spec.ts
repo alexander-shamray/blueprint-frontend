@@ -39,11 +39,12 @@ describe('backend vocabularies', () => {
     expect([...CANCELLATION_STATUSES].sort()).toEqual(['cancelled', 'declined', 'out_of_stock']);
   });
 
-  it('holds the three permissions the realm grants demo', () => {
+  it('holds the permissions a screen asks for, each of which the realm grants demo', () => {
     expect(Object.values(PERMISSIONS)).toEqual([
       'catalog:write',
       'orders:write',
       'orders:cancel',
+      'orders:fulfil',
     ]);
   });
 });
