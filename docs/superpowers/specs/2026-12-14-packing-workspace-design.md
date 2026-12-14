@@ -78,8 +78,8 @@ without its packing step.
 
 ## 5. The order
 
-Every state shows the reference, the customer's answer about substitutes, the
-amount held and what the order comes to now.
+Every state but the last shows the reference, the customer's answer about
+substitutes, the amount held and what the order comes to now.
 
 | The order | What the page offers |
 |---|---|
