@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { A11Y_ROUTES, type A11yRoute } from './a11y-routes';
-import { publishProduct, requireGateway, signIn } from './helpers';
+import { publishProduct, requireGateway, signIn, stubPackingOrder } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await requireGateway(request);
@@ -137,6 +137,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       const name = await publishProduct(page, '12.50');
       await scan('publish', 'after publishing');
+
+      await stubPackingOrder(page);
+      await page.getByRole('tab', { name: 'Packing' }).click();
+      await expect(page.getByTestId('packing-row')).toBeVisible();
+      await expectTitleFocused(page, 'Packing');
+      await scan('packing', 'with an order in it');
+      await page.getByTestId('packing-row').click();
+      await expect(page.getByTestId('packing-line')).toHaveCount(2);
+      await expectTitleFocused(page, 'Order to pack');
+      await scan('packing/:id', 'held by the reader');
 
       await page.getByRole('tab', { name: 'Products' }).click();
       await expectTitleFocused(page, 'Products');

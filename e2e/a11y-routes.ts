@@ -16,6 +16,8 @@ export const A11Y_ROUTES = [
   'orders',
   'orders/:id',
   'publish',
+  'packing',
+  'packing/:id',
   'account',
 ] as const;
 

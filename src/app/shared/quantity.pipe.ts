@@ -23,18 +23,23 @@ export function formatQuantity(quantity: number, unit: string | null, locale: st
   return measure === null && !isPiece(unit) ? `${text} ${unit}` : text;
 }
 
-/** What a unit price is the price of one of, as ` / kg`; nothing for a piece. */
-export function formatPerUnit(unit: string | null, locale: string): string {
-  if (isPiece(unit)) return '';
+/** A unit's own symbol, as `kg`, or its code where `Intl` has no name for it; null for a piece. */
+export function unitSymbol(unit: string | null, locale: string): string | null {
+  if (isPiece(unit)) return null;
 
   const measure = measureOf(unit);
-  const symbol =
-    measure === null
-      ? unit
-      : new Intl.NumberFormat(locale, { style: 'unit', unit: measure })
-          .formatToParts(1)
-          .find((part) => part.type === 'unit')?.value;
-  return ` / ${symbol ?? unit}`;
+  if (measure === null) return unit;
+  return (
+    new Intl.NumberFormat(locale, { style: 'unit', unit: measure })
+      .formatToParts(1)
+      .find((part) => part.type === 'unit')?.value ?? unit
+  );
+}
+
+/** What a unit price is the price of one of, as ` / kg`; nothing for a piece. */
+export function formatPerUnit(unit: string | null, locale: string): string {
+  const symbol = unitSymbol(unit, locale);
+  return symbol === null ? '' : ` / ${symbol}`;
 }
 
 /** No unit is a row older than the member, and is written as the number alone too. */

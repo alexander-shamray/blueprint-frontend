@@ -91,6 +91,16 @@ describe('TabsPage', () => {
     ]);
   });
 
+  it('adds Packing for whoever holds orders:fulfil, and for nobody else', async () => {
+    const tabsOf = async (permission: string) => {
+      const root: HTMLElement = (await mount([permission], true)).nativeElement;
+      return [...root.querySelectorAll('ion-tab-button')].map((t) => t.getAttribute('tab'));
+    };
+
+    expect(await tabsOf('orders:fulfil')).toContain('packing');
+    expect(await tabsOf('orders:write')).not.toContain('packing');
+  });
+
   it('offers the assistant only while the store says it is available (#326)', async () => {
     const off = (await mount([], true)).nativeElement as HTMLElement;
     expect(off.querySelector('[data-testid="assistant-open"]')).toBeNull();

@@ -59,6 +59,13 @@ import { focusPageHeading } from './focus-page-heading';
           </ion-tab-button>
         }
 
+        @if (canPack()) {
+          <ion-tab-button tab="packing">
+            <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+            <ion-label i18n="@@packing.title">Packing</ion-label>
+          </ion-tab-button>
+        }
+
         <ion-tab-button tab="account">
           <ion-icon name="person-outline" aria-hidden="true"></ion-icon>
           <ion-label i18n="@@tab.account">Account</ion-label>
@@ -77,6 +84,7 @@ export class TabsPage {
 
   protected readonly cartCount = this.cart.count;
   protected readonly canPublish = computed(() => this.auth.hasPermission(PERMISSIONS.catalogWrite));
+  protected readonly canPack = computed(() => this.auth.hasPermission(PERMISSIONS.ordersFulfil));
   /** History needs a session and no permission: the BFF binds the subject from the principal. */
   protected readonly signedIn = computed(() => this.auth.user()() !== null);
 
