@@ -221,13 +221,16 @@ class Wiring(unittest.TestCase):
 
     def test_ci_declares_the_inputs_the_guard_passes(self) -> None:
         ci = _code("ci.yml")
-        guard = _code("main-red-guard.yml")
+        # The call alone: the `decide` job's outputs carry the same names at the same indent.
+        call = _code("main-red-guard.yml").split("\n  ci:\n", 1)[1].split("\n  cause:\n", 1)[0]
         self.assertIn("  workflow_call:\n    inputs:\n", ci)
-        for name in ("ref", "e2e", "harness"):
+        for name, value in (("ref", "needs.decide.outputs.sha"),
+                            ("e2e", "needs.decide.outputs.e2e == 'true'"),
+                            ("harness", "needs.decide.outputs.harness == 'true'")):
             with self.subTest(input=name):
                 self.assertIn(f"\n      {name}:\n", ci.split("  workflow_call:", 1)[1])
-                self.assertIn(f"\n      {name}: ${{{{", guard)
-        self.assertIn("uses: ./.github/workflows/ci.yml\n", guard)
+                self.assertIn(f"\n      {name}: ${{{{ {value} }}}}\n", call)
+        self.assertIn("uses: ./.github/workflows/ci.yml\n", call)
 
     def test_the_guard_runs_this_decision(self) -> None:
         guard = _code("main-red-guard.yml")
