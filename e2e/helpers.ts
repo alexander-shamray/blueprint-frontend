@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import type { CursorPage, PackingOrder, PackingQueueOrder } from '../src/app/core/api/types';
 
 export const GATEWAY = 'http://localhost:5000';
 export const KEYCLOAK = 'http://localhost:8080';
@@ -108,4 +109,72 @@ export async function demoToken(
   });
   expect(response.ok(), 'Keycloak refused the demo user a token').toBe(true);
   return ((await response.json()) as { access_token: string }).access_token;
+}
+
+/**
+ * Answers the packing workspace's reads with one order the reader holds. The stack runs
+ * without Ordering's packing step, so its own queue is empty and there is no order on it
+ * to open. The types hold these answers to the ones the application reads.
+ */
+export async function stubPackingOrder(page: Page): Promise<void> {
+  const orderId = '0199b0c4-8b21-7c53-8e7f-4a6b8c7f3a21';
+  const placedAt = '2026-12-14T08:00:00Z';
+  const claimLapsesAt = '2026-12-14T08:40:00Z';
+  const queue: CursorPage<PackingQueueOrder> = {
+    items: [
+      { orderId, placedAt, lineCount: 2, claimedBy: 'caller', claimLapsesAt, proposalOpen: false },
+    ],
+    nextCursor: null,
+  };
+  const order: PackingOrder = {
+    orderId,
+    placedAt,
+    currency: 'EUR',
+    heldAmount: 124,
+    total: 119.5,
+    revision: 1,
+    claimedBy: 'caller',
+    claimLapsesAt,
+    substitution: 'ask',
+    lines: [
+      {
+        lineId: 'l1',
+        productId: 'p1',
+        productName: 'Milk',
+        unit: 'C62',
+        quantityStep: 1,
+        orderedQuantity: 2,
+        quantity: 0,
+        upperBound: 2,
+        replacesLineId: null,
+      },
+      {
+        lineId: 'l2',
+        productId: 'p2',
+        productName: 'Apples',
+        unit: 'KGM',
+        quantityStep: 0.1,
+        orderedQuantity: 1.2,
+        quantity: 1.2,
+        upperBound: 1.32,
+        replacesLineId: null,
+      },
+    ],
+    proposal: {
+      proposalId: 'q1',
+      state: 'declined',
+      total: 121,
+      proposedAt: placedAt,
+      expiresAt: claimLapsesAt,
+      closedAt: claimLapsesAt,
+      lines: [],
+    },
+  };
+
+  await page.route(`${GATEWAY}/api/v1/packing/orders**`, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: route.request().url().includes(orderId) ? order : queue,
+    }),
+  );
 }

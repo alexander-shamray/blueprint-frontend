@@ -62,6 +62,20 @@ export const routes: Routes = [
         loadComponent: () => import('@features/publish/publish.page').then((m) => m.PublishPage),
       },
       {
+        // Staff's, and hidden rather than protected here: every packing route asks
+        // the caller's permission itself (client-architecture.md §24).
+        path: 'packing',
+        canActivate: [permissionGuard(PERMISSIONS.ordersFulfil)],
+        loadComponent: () => import('@features/packing/packing.page').then((m) => m.PackingPage),
+      },
+      {
+        // Pushed on the Packing tab's stack, so back returns to the queue.
+        path: 'packing/:id',
+        canActivate: [permissionGuard(PERMISSIONS.ordersFulfil)],
+        loadComponent: () =>
+          import('@features/packing/packing-order.page').then((m) => m.PackingOrderPage),
+      },
+      {
         path: 'account',
         loadComponent: () => import('@features/account/account.page').then((m) => m.AccountPage),
       },

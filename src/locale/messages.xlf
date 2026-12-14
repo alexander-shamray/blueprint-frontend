@@ -1011,6 +1011,18 @@
           <context context-type="linenumber">48,51</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">100,102</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">84,86</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">132,134</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/products/product.page.ts</context>
           <context context-type="linenumber">60,63</context>
         </context-group>
@@ -1174,6 +1186,10 @@
           <context context-type="sourcefile">src/app/features/orders/orders.page.ts</context>
           <context context-type="linenumber">204</context>
         </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
       </trans-unit>
       <trans-unit id="proposal.region" datatype="html">
         <source>Proposed change</source>
@@ -1303,6 +1319,507 @@
           <context context-type="linenumber">201</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="packing.packed" datatype="html">
+        <source>Packed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">12</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">47,50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.confirmUnticked" datatype="html">
+        <source>Lines not ticked: <x id="INTERPOLATION" equiv-text="{{ unticked() }}"/>. Nothing undoes this.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">17,18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.confirm" datatype="html">
+        <source>Nothing undoes this.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">20,22</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.confirmPacked" datatype="html">
+        <source>Yes, it is packed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">30,32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.notYet" datatype="html">
+        <source>Not yet</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packed-button.component.ts</context>
+          <context context-type="linenumber">37,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.lines" datatype="html">
+        <source>Lines</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.lineOut" datatype="html">
+        <source> Ordered <x id="INTERPOLATION" equiv-text="{{ line.orderedQuantity | quantity: line.unit }}"/>, taken out </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.lineAdded" datatype="html">
+        <source> <x id="INTERPOLATION" equiv-text="{{ line.quantity | quantity: line.unit }}"/>, added while packing </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.lineChanged" datatype="html">
+        <source> Ordered <x id="INTERPOLATION" equiv-text="{{ line.orderedQuantity | quantity: line.unit }}"/>, now <x id="INTERPOLATION_1" equiv-text="{{ line.quantity | quantity: line.unit }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">72,75</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.lineBound" datatype="html">
+        <source> Up to <x id="INTERPOLATION" equiv-text="{{ line.upperBound | quantity: line.unit }}"/> without asking the customer </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.inPlaceOf" datatype="html">
+        <source>In place of <x id="INTERPOLATION" equiv-text="{{ replaced }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">84,85</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">50,51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.replacedBy" datatype="html">
+        <source>To be replaced by <x id="INTERPOLATION" equiv-text="{{ swap.name }}"/>, <x id="INTERPOLATION_1" equiv-text="{{ swap.quantity | quantity: swap.unit }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">91,93</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.undo" datatype="html">
+        <source>Undo</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">99,100</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">118,119</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">165,167</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.takeOut" datatype="html">
+        <source>Take out</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">127,128</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.replace" datatype="html">
+        <source>Replace</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">135,136</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.notAQuantity" datatype="html">
+        <source>Enter a quantity, or 0 to take it out.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">142,144</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.toBeAdded" datatype="html">
+        <source> <x id="INTERPOLATION" equiv-text="{{ product.quantity | quantity: product.unit }}"/>, to be added </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-lines.component.ts</context>
+          <context context-type="linenumber">156,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.orderTitle" datatype="html">
+        <source>Order to pack</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">84,85</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.amounts" datatype="html">
+        <source> Held <x id="INTERPOLATION" equiv-text="{{ o.heldAmount | money: o.currency }}"/>, now <x id="INTERPOLATION_1" equiv-text="{{ o.total | money: o.currency }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">110,112</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.yoursUntil" datatype="html">
+        <source>Yours until <x id="INTERPOLATION" equiv-text="{{ at | date: &apos;shortTime&apos; }}"/>, or longer once you change it</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">121,122</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.yours" datatype="html">
+        <source>You are packing this order</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">125,126</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.keep" datatype="html">
+        <source>Keep it longer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">135,137</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.release" datatype="html">
+        <source>Put back</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">143,145</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.start" datatype="html">
+        <source>Start packing</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">148,150</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.another" datatype="html">
+        <source>Someone else is packing this order.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">153,155</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.cleared" datatype="html">
+        <source>The order changed, so the changes on this page were cleared. Check the lines below.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">161,163</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.add" datatype="html">
+        <source>Add a product</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">204,205</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.ask" datatype="html">
+        <source>Ask the customer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">215,216</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.save" datatype="html">
+        <source>Save changes</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">217,218</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.goneHeading" datatype="html">
+        <source>This order is not waiting to be packed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">231,232</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.goneMessage" datatype="html">
+        <source>It may be packed or cancelled already.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">234,235</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.toQueue" datatype="html">
+        <source>Back to the queue</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-order.page.ts</context>
+          <context context-type="linenumber">238,240</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.proposalRegion" datatype="html">
+        <source>Change put to the customer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.proposalHeading" datatype="html">
+        <source>Waiting for the customer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">43,44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.proposedOut" datatype="html">
+        <source>Taken out</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">53,55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.proposedTotal" datatype="html">
+        <source> The order would come to <x id="INTERPOLATION" equiv-text="{{ proposal().total | money: order().currency }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">63,64</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.proposalExpiry" datatype="html">
+        <source> With no answer by <x id="INTERPOLATION" equiv-text="{{ proposal().expiresAt | date: &apos;medium&apos; }}"/>, the order stays as it is. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">66,68</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.withdraw" datatype="html">
+        <source>Withdraw</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-proposal.component.ts</context>
+          <context context-type="linenumber">79,81</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.policyAllow" datatype="html">
+        <source>The customer takes a substitute without being asked.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.policyRefuse" datatype="html">
+        <source>The customer takes no substitutes, so nothing can be replaced or added.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">23</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.policyAsk" datatype="html">
+        <source>The customer is asked before a product is replaced or added.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.outcomeAccepted" datatype="html">
+        <source>The customer accepted the last change. The lines below hold it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.outcomeDeclined" datatype="html">
+        <source>The customer declined the last change. The order stayed as it was.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.outcomeExpired" datatype="html">
+        <source>The customer did not answer the last change in time. The order stayed as it was.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.outcomeWithdrawn" datatype="html">
+        <source>The last change was withdrawn. The order stayed as it was.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.outcomeOther" datatype="html">
+        <source>The last change ended: <x id="state" equiv-text="state"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.packedAmount" datatype="html">
+        <source>Packed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.packedAmountIn" datatype="html">
+        <source>Packed, <x id="unit" equiv-text="symbol"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing-words.ts</context>
+          <context context-type="linenumber">50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.title" datatype="html">
+        <source>Packing</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">60,61</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/tabs/tabs.page.ts</context>
+          <context context-type="linenumber">65,66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.emptyHeading" datatype="html">
+        <source>Nothing to pack</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">94,95</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.emptyMessage" datatype="html">
+        <source>Confirmed orders appear here until they are packed.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">97,98</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.rowFacts" datatype="html">
+        <source> Lines: <x id="INTERPOLATION" equiv-text="{{ order.lineCount }}"/> · placed <x id="INTERPOLATION_1" equiv-text="{{ order.placedAt | date: &apos;medium&apos; }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">112,114</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.rowAsking" datatype="html">
+        <source>Waiting for the customer&apos;s answer</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">115,117</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.rowYours" datatype="html">
+        <source>Yours</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">183</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.rowTaken" datatype="html">
+        <source>Taken</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/packing.page.ts</context>
+          <context context-type="linenumber">184</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.pickReplacement" datatype="html">
+        <source>In place of <x id="INTERPOLATION" equiv-text="{{ nameOf(line) }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">69,70</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.pickAddition" datatype="html">
+        <source>Add a product</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">71,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.cancel" datatype="html">
+        <source>Cancel</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">75,77</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.step" datatype="html">
+        <source> Sold in steps of <x id="INTERPOLATION" equiv-text="{{ product.quantityStep | quantity: product.unit }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">84,86</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.use" datatype="html">
+        <source>Use this product</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">104,106</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.chooseAnother" datatype="html">
+        <source>Choose another</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">111,114</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="products.search" datatype="html">
+        <source>Search products</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">115,116</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">117,118</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/products/products.page.ts</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/products/products.page.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.noProducts" datatype="html">
+        <source>No product&apos;s name holds those words.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">140,142</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.notPriced" datatype="html">
+        <source>Not priced in <x id="INTERPOLATION" equiv-text="{{ order().currency }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.alreadyHeld" datatype="html">
+        <source>Already on this order</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">155,157</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.choose" datatype="html">
+        <source>Choose</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">165,167</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="packing.chooseNamed" datatype="html">
+        <source>Choose <x id="product" equiv-text="product.name"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/packing/product-picker.component.ts</context>
+          <context context-type="linenumber">252</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="product.unavailableHeading" datatype="html">
         <source>This product is not available</source>
         <context-group purpose="location">
@@ -1350,17 +1867,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/products/product.page.ts</context>
           <context context-type="linenumber">105,106</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="products.search" datatype="html">
-        <source>Search products</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/features/products/products.page.ts</context>
-          <context context-type="linenumber">52</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/features/products/products.page.ts</context>
-          <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
       <trans-unit id="products.sort" datatype="html">
@@ -1918,7 +2424,7 @@
         <source>Account</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/tabs/tabs.page.ts</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">71,72</context>
         </context-group>
       </trans-unit>
     </body>
