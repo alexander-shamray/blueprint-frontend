@@ -3148,3 +3148,61 @@ exception, since it opens the window every page of the bucket shares, and the
 countdown shows here as it does there. The alternative was to open the order
 stream here too, as Order placed does. That would have brought its reconnect
 rules to a second page for a change the buyer has minutes to answer.
+
+## 24. The packing workspace is hidden, not protected, and keeps nothing
+
+**The fact.** Staff pack orders in this application, behind `orders:fulfil`, and
+the owner's decision is that the phone they do it on is treated as tampered
+with. Every route under Ordering's `/v1/packing` asks for the permission itself
+and judges the claim, the order's state and the amount held. The screens are in
+`docs/superpowers/specs/2026-12-14-packing-workspace-design.md`; this section is
+why they are built as they are.
+
+**Hiding is §3's, and no more than §3's.** The tab and `permissionGuard` read
+the token so that nobody is shown a screen they would be refused on. What a
+packer may do to an order is not worked out here at all: a disabled button saves
+a round trip, and a command that should not have been offered gets the
+platform's refusal, which the page shows.
+
+**Nothing of the area outlives the session.** The pages hold orders, unsent
+changes and ticked lines in memory, and `features/packing/` may not reach
+storage, which `packing-privacy.spec.ts` holds it to. `PackingApi` reads with
+`cache: 'no-store'`, because the browser's own HTTP cache is a store as well,
+and §16 already keeps every answer out of the service worker. Ionic keeps a page
+alive across a sign-out, so memory has to be emptied on purpose:
+`currentPacker()` is the subject while the token carries the permission, and
+each page drops all it has when that moves. The cost is that a reload, or a web
+sign-in after a 401, loses changes not yet sent. A draft kept for convenience
+would have been a customer's order on the device.
+
+**An amendment's id belongs to its content, where §4's belongs to the form.**
+The platform answers an amendment id it already holds with success and changes
+nothing, so an edited amendment under the old id would be shown as saved over an
+order that never changed. §4 keeps an id through an edit because a second id
+there may place a second order. An amendment says what the lines should hold,
+and one that did land moves the revision, which drops the draft, as below. So
+`PackingDraft` mints an id on every edit and keeps it only for a retry of the
+same changes. The other commands carry no id, being convergent.
+
+**Unsent changes do not survive the order moving.** They were typed over lines
+the packer could see, and over other lines they are another statement. A new
+revision, a claim by somebody else, or the proposal they themselves became drops
+them, and the page says so. A claim that only lapsed moved nothing and keeps
+them.
+
+**Whether the customer is asked is the platform's answer.** The client words its
+button by the substitution policy and the line's bound, and sends the same
+amendment either way. A 204 does not say which it was, so the order is read
+again, and the page goes by that read. One command is out at a time, until that
+read has ended, so that nothing is pressed over lines the last one changed.
+
+**A 404 is an answer, not a failure.** It is the one reply for an order that is
+unknown, not confirmed yet, packed or cancelled, so the page says the order is
+not waiting to be packed, and stops reading.
+
+**The area is read on a timer, on §23's terms but one.** Another packer's claim
+and a customer's answer reach this client no other way. `PACKING_READ_MS` owns
+the interval. A failed read does raise the banner here, unlike §23's: a packer
+works from the queue as it stands, and one gone stale in silence sends them to
+an order somebody else holds. No time is counted: the page shows when a claim
+lapses and when a proposal expires as they were sent, for §23's reason.
