@@ -3186,9 +3186,9 @@ same changes. The other commands carry no id, being convergent.
 
 **Unsent changes do not survive the order moving.** They were typed over lines
 the packer could see, and over other lines they are another statement. A new
-revision, a claim by somebody else, or the proposal they themselves became drops
-them, and the page says so. A claim that only lapsed moved nothing and keeps
-them.
+revision or a claim by somebody else drops them, and the page says so. Changes
+that turn up as the proposal go without a word, because the proposal shows them.
+A claim that only lapsed moved nothing and keeps them.
 
 **Whether the customer is asked is the platform's answer.** The client words its
 button by the substitution policy and the line's bound, and sends the same
