@@ -33,6 +33,9 @@ function detail(orderId: string, status: string): OrderDetail {
     asOf: '2026-10-05T10:00:01Z',
     payment: null,
     shipment: null,
+    authorisationAmount: null,
+    packedAt: null,
+    proposal: null,
   };
 }
 
