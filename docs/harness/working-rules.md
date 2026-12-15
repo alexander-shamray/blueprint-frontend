@@ -64,9 +64,10 @@ reason and its limits.
 - **A branch is updated for a conflict, never because another pull request
   merged.** `main` lands by rebase alone and a branch need not be up to
   date with it to merge, so rebase an open pull request only when GitHub
-  reports it conflicting or refuses its rebase landing, or once the revert
-  or fix for a check that belongs to `main` has landed (*CI*), and only a
-  branch this session owns. A sync pull request has one case more: one
+  reports it conflicting or refuses its rebase landing, when the target's
+  merge-time guard asks for it (`main-red-guard.sh`'s exit 5), or once the
+  revert or fix for a check that belongs to `main` has landed (*CI*), and
+  only a branch this session owns. A sync pull request has one case more: one
   whose checks failed while its head is behind `main` takes one rebase a
   run (`docs/commands/ship.md`, *A sync pull request is reviewed once, for
   this target*). `git-rebase-onto-main.sh <branch> start` is the
@@ -150,7 +151,8 @@ reason and its limits.
 - **A CodeQL alert is a defect in the pull request that raised it, and it
   is fixed there**: break the reported path at its source rather than
   policing the sink, or argue in the commit body why the path cannot be
-  taken.
+  taken. The one exception is the alert `.github/setup-gate/README.md`,
+  *What it does not claim*, names: its path is taken on purpose.
 
 ## What counts as a finding
 
@@ -175,16 +177,22 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
 
 ## CI
 
-- **A check state is read after the current head's run settles.**
-  `gh pr checks <n>` answers for the instant it ran, so a summary built on
-  a pending listing claims a state nobody has seen. Wait on it as one
-  background task (`.harness/agent-rules.md`, *Subagents, review rounds
-  and plans*) and report what it settled to, naming the failing check.
+- **A check state is read after the current head's run settles.** `gh pr
+  checks <n>` answers for the instant it ran, so a summary built on a
+  pending listing claims a state nobody has seen. Wait with
+  `pr-checks.sh <n> --watch`, which also settles a check GitHub left
+  unfinished, as one background task (`.harness/agent-rules.md`,
+  *Subagents, review rounds and plans*) and report what it settled to,
+  naming the failing check.
 - **A red check is fixed at once**, in its own commit, before anything
   else resumes — waiting on a review included. Fix the gate to match the
   failure only when the gate is what is wrong, and say which direction was
   taken. A red found while waiting on something else is found early, not
-  at the merge. A check the pull request touched none of is `main`'s, below.
+  at the merge. `/ship` step 6, which merges, fixes only a gate that judges
+  the pull request's own text or added lines, and stops on any other red, a
+  sync's one rebase aside, for a session to fix (`docs/commands/ship.md`,
+  *Step 6: the gates*).
+  A check the pull request touched none of is `main`'s, below.
 - **A red `main` is reverted first and fixed forward second.** The next
   pull request to land reverts the one that turned `main` red, by
   `git-revert-pr.sh <n>`; the fix forward is a pull request of its own
@@ -194,9 +202,22 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   `main is red: <workflow>` and labelled `bug`, is the signal: `/ship` step 6
   reads it with `main-red-open.sh` and stops as on a red check, but for a run
   started as `/ship #<n>` to answer it. While it is open `/dispatch`'s `wake`
-  names only a group whose one issue it is, the fix a night may launch, its sync
-  launches refuse, and on a night the rerun and the close are the owner's
-  (`docs/commands/dispatch.md`, *A red main*).
+  names only a group whose one issue it is, the fix a night may launch, and its
+  sync launches refuse (`docs/commands/dispatch.md`, *A red main*).
+- **A red `main` is tried again by a workflow, never by a night.** While the
+  issue of a red push run is open, `main-red-retry.yml` reruns the failed jobs
+  of that workflow's newest push run, on the same commit, 15, 30 and 60
+  minutes after the attempt before ended, writes each try on the issue before
+  it starts, and closes the issue with its `Cause:` line on a try that is
+  green. Three tries an issue are all there are, so a red that stays is not
+  hidden: the rerun and the close are then the owner's, as they are for a run
+  no push started and for a green no try made. A session reruns nothing on a
+  night, since a second caller would spend the same tries faster and a grant
+  to rerun is one to hide a red with. The issue is answered meanwhile as
+  above, its fix launched without waiting for a try. A green try is recorded
+  on the issue it closes, not on the flaky tests tracker. A private target has
+  the tries only where `CI_RUNS_ON` names a runner of its own, and there only
+  when GitHub starts the workflow, so they can come hours late.
 - **A red `main` closes on its cause, and a cause that recurs is removed.**
   Each `main is red` filing is a record on the open `Red main tracker`
   issue, where the target's main-red job keeps one. Whoever closes it states
@@ -205,7 +226,9 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   run's head where none did. A pull request closing it carries that line
   as its `| Cause |` row, which `closure-gate` refuses it without
   (`.github/closure-gate/README.md`, *A red main's cause*); a close by hand
-  carries it as a `Cause:` line in its closing comment. Each record names
+  carries it as a `Cause:` line in its closing comment, and the retry's close
+  names the job and step that were red, having no cause to count: a cause it
+  closed on is counted by whoever next states one. Each record names
   its issue, whose closing pull request or comment keeps the cause, so
   whoever states one reads the causes of the tracker's earlier records,
   and a cause found twice within seven days, or three times in all, is a
