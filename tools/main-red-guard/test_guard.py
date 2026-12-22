@@ -258,18 +258,20 @@ class Wiring(unittest.TestCase):
         self.assertIn('[ "$head" = "$GITHUB_REPOSITORY" ] ||', step)
         self.assertIn("      pull-requests: read\n", legs)
 
-    def test_each_suite_filed_as_code_is_a_tools_suite_sharing_no_name(self) -> None:
+    def test_each_tools_suite_no_code_job_runs_is_filed_as_code_by_a_name_of_its_own(self) -> None:
         # record.sh reads a failed test's id alone, whose module name is all that says whose it is.
+        job = _code("ci.yml").split("\n  gate-suites-all:\n", 1)[1]
+        job = job.split("\n  workflow-lint:\n", 1)[0]
+        trees = re.findall(r"^ +working-directory: (tools/\S+)$", job, re.MULTILINE)
+        ran = {path.stem for tree in trees for path in (ROOT / tree).glob("test*.py")}
+        self.assertIn(Path(__file__).stem, ran)
         for name in ("ci.yml", "main-red-rerun.yml"):
             with self.subTest(workflow=name):
                 found = re.findall(r"^ +CODE_TESTS: '@\((.+)\)\.\*'$", _code(name), re.MULTILINE)
-                self.assertEqual(1, len(found))
-                suites = found[0].split("|")
-                self.assertIn(Path(__file__).stem, suites)
-                for suite in suites:
-                    self.assertEqual(1, len(list(ROOT.glob(f"tools/*/{suite}.py"))), suite)
-                    for tree in (".claude/scripts", ".github/*"):
-                        self.assertEqual([], list(ROOT.glob(f"{tree}/{suite}.py")), suite)
+                self.assertEqual([ran], [set(names.split("|")) for names in found])
+        for suite in ran:
+            for tree in (".claude/scripts", ".github/*"):
+                self.assertEqual([], list(ROOT.glob(f"{tree}/{suite}.py")), suite)
 
 
 if __name__ == "__main__":
