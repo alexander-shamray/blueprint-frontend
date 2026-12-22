@@ -28,8 +28,14 @@ docker run --detach --init --ipc=host --network=host --user pwuser --name "$name
 
 deadline=$((SECONDS + 60))
 until curl -fsS --max-time 2 --output /dev/null "http://127.0.0.1:$port/"; do
-  if [ "$SECONDS" -ge "$deadline" ]; then
-    echo "::error::the Playwright server did not answer within a minute" >&2
+  why=
+  if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != true ]; then
+    why='exited before it answered'
+  elif [ "$SECONDS" -ge "$deadline" ]; then
+    why='did not answer within a minute'
+  fi
+  if [ -n "$why" ]; then
+    echo "::error::the Playwright server $why" >&2
     docker logs "$name" >&2
     exit 1
   fi
