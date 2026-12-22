@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { WritableSignal, signal } from '@angular/core';
 import { BehaviorSubject, map } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetail, ProposalFacts } from '@core/api/types';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { environment } from '@core/config/environment';
@@ -16,6 +16,7 @@ import {
   requestTimeoutInterceptor,
 } from '@core/errors/request-timeout.interceptor';
 import { notSentError } from '@shared/not-sent-error';
+import { hydrated } from '@shared/testing/hydrated';
 import { AMENDABLE_READ_MS } from './order-changes';
 import { OrderDetailPage, timelineOf } from './order-detail.page';
 
@@ -159,6 +160,19 @@ describe('timelineOf', () => {
 
 describe('OrderDetailPage', () => {
   let controller: HttpTestingController | undefined;
+
+  // Ionic's component chunks load here and not under the cases: one that lands
+  // mid-file renders the hosts of every case before it inside the case then
+  // running, which is seconds of work against that case's 5 s. Waited on twice,
+  // for the skeleton's chunks and then the order's.
+  beforeAll(async () => {
+    const mounted = mount(GUID_A);
+    await hydrated(mounted.fixture.nativeElement, 25_000);
+    mounted.controller.expectOne(`${READ}${GUID_A}`).flush(order());
+    mounted.fixture.detectChanges();
+    await hydrated(mounted.fixture.nativeElement, 25_000);
+    TestBed.resetTestingModule();
+  }, 60_000);
 
   afterEach(() => {
     controller?.verify();
