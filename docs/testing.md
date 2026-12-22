@@ -211,7 +211,7 @@ it on an empty list.
 
 | | |
 |---|---|
-| Browsers | `npx playwright install --with-deps chromium webkit`, once; the suite runs in both (below) |
+| Browsers | `npx playwright install --with-deps chromium webkit`, once; the suite runs in both (below). CI takes them from an image instead (`tools/playwright-image/README.md`) |
 | The dev server on **5173** | Playwright starts it itself (`webServer` in `playwright.config.ts`), and reuses a running one outside CI |
 | The backend's gateway on **5000** | `docker compose -f deploy/compose/docker-compose.yml up -d --wait` in the backend checkout |
 | Keycloak on **8080** | part of the same stack; the smoke signs in through it |

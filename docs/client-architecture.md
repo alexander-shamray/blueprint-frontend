@@ -1946,6 +1946,26 @@ ten seconds a job, comes only from the mirror's slow hours, and it would cost
 apt a downloads directory the runner may restore into and a key on the runner
 image, whose updates move eleven of the archives.
 
+> **Superseded on 2026-12-22 as to where the browsers and their packages come
+> from** (#931). Both come in Playwright's own image, pinned by version and
+> digest, which `e2e-shard` and `game-day.yml` run as a Playwright server on
+> the runner's network while the tests stay on the runner;
+> `tools/playwright-image/README.md` owns the pin, the server and what holds
+> the image to the `@playwright/test` npm installs. The paragraph above judged
+> a cache by the usual run, and there it would still lose; what it did not see
+> was the tail. Over the 42 shard jobs of the 21 green runs before the change,
+> the steps the image replaces, the browser cache's restore included, took a
+> median of 38 seconds. Five took 75 seconds and 7, 9, 16 and 19 minutes, and
+> the last four were `apt` downloading 140 MB at 132 to 339 kB/s. Over the
+> first 14 jobs on the image, two shards and twelve game-day scenarios, the one
+> step took a median of 28.5 seconds and 37 at the slowest, the pull included.
+> The registry is asked for one pull, bounded and retried, which `apt` could
+> not be: a `timeout` that killed it left it holding the `dpkg` lock. There is
+> no browser cache now, and the retried downloads below no longer include
+> `playwright install`. A cache of the archives as a fallback for a slow mirror
+> was the alternative, and was not needed: it would have kept the mirror in
+> every run.
+
 The same job is where wire-type drift is noticed (#98): `e2e/wire-drift.spec.ts`
 fetches the Catalog and Ordering OpenAPI documents with the `demo` user's token
 and holds `core/api/types.ts` against them, failing when the backend removes,
