@@ -161,10 +161,10 @@ describe('timelineOf', () => {
 describe('OrderDetailPage', () => {
   let controller: HttpTestingController | undefined;
 
-  // Ionic's component chunks load here and not under the cases: one that lands
-  // mid-file renders the hosts of every case before it inside the case then
-  // running, which is seconds of work against that case's 5 s. Waited on twice,
-  // for the skeleton's chunks and then the order's.
+  // The Ionic chunks of the skeleton and then of a plain order load here and not
+  // under the cases: one that lands mid-file renders the hosts of every case
+  // before it inside the case then running, which is seconds of work against
+  // its 5 s.
   beforeAll(async () => {
     const mounted = mount(GUID_A);
     await hydrated(mounted.fixture.nativeElement, 25_000);
