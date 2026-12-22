@@ -238,8 +238,7 @@ class Wiring(unittest.TestCase):
         # An empty `cache` alone leaves setup-node to cache npm by package.json's packageManager.
         self.assertIn("\n          cache: ${{ !inputs.ref && 'npm' || '' }}\n", node + "\n")
         self.assertIn("\n          package-manager-cache: ${{ !inputs.ref }}\n", node + "\n")
-        self.assertEqual(1, e2e.count("uses: actions/cache@"))
-        self.assertIn("      - if: ${{ !inputs.ref }}\n        uses: actions/cache@", e2e)
+        self.assertNotIn("uses: actions/cache", e2e)
 
     def test_the_guard_runs_this_decision(self) -> None:
         guard = _code("main-red-guard.yml")

@@ -4,6 +4,12 @@
 # its own. docs/change-locality.md section 6 says why the commit gate stands
 # down for a Dependabot pull request.
 version: 2
+# CI's browsers come from Playwright's image, which must be the version npm
+# installs, so the two move in one pull request (tools/playwright-image/).
+multi-ecosystem-groups:
+  playwright:
+    schedule:
+      interval: weekly
 # Each entry's commit-message gives its commits a chore(deps) subject, or
 # chore(deps-dev) for a devDependency: the form the commit gate holds every
 # other commit to.
@@ -21,6 +27,14 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # The playwright group below moves it, with the image. Naming the update
+      # types leaves a security update to this entry.
+      - dependency-name: '@playwright/test'
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
     groups:
       # Each framework's packages are released together and must agree, so
       # each moves in one pull request.
@@ -38,6 +52,27 @@ updates:
       vitest:
         applies-to: version-updates
         patterns: ['vitest', '@vitest/*']
+
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['@playwright/test']
+    multi-ecosystem-group: playwright
+    # A week, on both halves, so neither is proposed without the other.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker
+    directory: /tools/playwright-image
+    patterns: ['*']
+    multi-ecosystem-group: playwright
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
 
   # `cap sync` rewrites capacitor.settings.gradle and app/capacitor.build.gradle;
   # the pins Dependabot reads, in build.gradle, app/build.gradle and

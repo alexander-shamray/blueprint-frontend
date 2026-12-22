@@ -28,7 +28,8 @@ function list(): void {
 async function open(): Promise<{ browser: Browser; context: BrowserContext; page: Page }> {
   let browser: Browser | undefined;
   try {
-    browser = await chromium.launch();
+    const server = process.env['PW_TEST_CONNECT_WS_ENDPOINT'];
+    browser = server ? await chromium.connect(server) : await chromium.launch();
     const context = await browser.newContext();
     return { browser, context, page: await context.newPage() };
   } catch (error) {

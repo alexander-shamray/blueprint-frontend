@@ -121,20 +121,10 @@ jobs:
           npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
 
-      # Apart from the retried download, as in ci.yml's e2e job: a `timeout` that kills npx
-      # leaves its apt-get holding the dpkg lock, and every retry then fails on the lock.
-      - name: Install Chromium's system packages
-        timeout-minutes: 20
-        run: npx playwright install-deps chromium
-      - name: Install Chromium
-        timeout-minutes: 20
-        run: |
-          for attempt in 1 2 3; do
-            timeout 6m npx playwright install chromium && exit 0
-            echo "playwright install failed (attempt $attempt)." >&2
-            sleep 10
-          done
-          exit 1
+      # As in ci.yml's `e2e-shard`: tools/playwright-image/README.md owns the pin and the server.
+      - name: Start the browsers
+        timeout-minutes: 15
+        run: bash tools/playwright-image/start.sh
 
       - name: Start the platform
         timeout-minutes: 30
@@ -191,6 +181,7 @@ jobs:
         run: |
           docker compose -f "$GAME_DAY_COMPOSE" ps -a
           docker compose -f "$GAME_DAY_COMPOSE" logs --tail 50
+          docker logs --tail 50 playwright-server
           tail -n 50 dev-server.log
 
       - name: Tear down
