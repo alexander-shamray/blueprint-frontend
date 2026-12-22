@@ -18,7 +18,8 @@ on a phone yet. `docs/client-architecture.md` §15 says so and carries the
 checklist for doing it.
 
 [`docs/FEATURES.md`](docs/FEATURES.md) lists what the client does, each line
-with its owner.
+with its owner, and [`docs/TECH-STACK.md`](docs/TECH-STACK.md) what it is
+built with and how it is checked.
 
 ## Running it
 
