@@ -4,16 +4,19 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { WritableSignal, signal } from '@angular/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { CartPersistence } from '@core/cart/cart.persistence';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
+import { environment } from '@core/config/environment';
+import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import {
   REQUEST_TIMEOUT_MS,
   requestTimeoutInterceptor,
 } from '@core/errors/request-timeout.interceptor';
+import { hydrated } from '@shared/testing/hydrated';
 import { CheckoutPage } from './checkout.page';
 
 const validAddress = {
@@ -33,7 +36,7 @@ describe('CheckoutPage', () => {
   /** Writable, so a test can hand the session to somebody else mid-sign-in. */
   let user: WritableSignal<CurrentUser | null>;
 
-  beforeEach(async () => {
+  function mount(): void {
     signIn = vi.fn(async () => undefined);
     user = signal<CurrentUser | null>({
       username: 'demo', subject: 'subject-demo', permissions: ['orders:write'], expiresAt: 0,
@@ -42,6 +45,7 @@ describe('CheckoutPage', () => {
       imports: [CheckoutPage],
       providers: [
         provideRouter([]),
+        { provide: ENVIRONMENT, useValue: environment },
         // The real interceptors, because it is they and not the page that open the
         // 429 window and give up on a request nobody answers.
         provideHttpClient(withInterceptors([rateLimitInterceptor, requestTimeoutInterceptor])),
@@ -77,6 +81,19 @@ describe('CheckoutPage', () => {
     fixture = TestBed.createComponent(CheckoutPage);
     controller = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+  }
+
+  // Ionic's component chunks load here and not under the cases: one that lands
+  // mid-file renders the hosts of every case before it inside the case then
+  // running, which is seconds of work against that case's 5 s.
+  beforeAll(async () => {
+    mount();
+    await hydrated(fixture.nativeElement, 50_000);
+    TestBed.resetTestingModule();
+  }, 60_000);
+
+  beforeEach(async () => {
+    mount();
     await fixture.whenStable();
 
     fixture.componentInstance.form.setValue(validAddress);
