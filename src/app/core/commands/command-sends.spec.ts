@@ -50,13 +50,15 @@ function isBeginCall(node: ts.Expression): boolean {
 
 // It parses, because a wire interface's `commandId: string`, a comment naming the
 // field and a value on the line after the key each read differently to a pattern,
-// and a pattern that goes quiet looks like a pass.
+// and a pattern that goes quiet looks like a pass. The parse is nearly all this
+// costs, so a file that never spells the field, and so cannot send it, has none.
 function findCommandSends(root: string): CommandSends {
   const offenders: string[] = [];
   const begun = new Set<string>();
 
   for (const path of walk(root)) {
     const source = readFileSync(path, 'utf8');
+    if (!source.includes('commandId')) continue;
     const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
     const name = relative(root, path).split(sep).join('/');
     const refuse = (node: ts.Node) =>
