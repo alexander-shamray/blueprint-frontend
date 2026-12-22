@@ -104,11 +104,13 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
   words, with what to do about it (§5,
   [`error-mapper.ts`](../src/app/core/errors/error-mapper.ts),
   [`error-banner.component.ts`](../src/app/shared/error-banner.component.ts)).
-- In the native app, a command refused for want of a session is sent again
-  once after the sign-in, or the page says it was not sent. On the web the
-  sign-in leaves the page, so nothing is replayed (§22,
+- In the native app, an order, a cancellation, a publish or a packing command
+  refused for want of a session is sent again once after the sign-in, or the
+  page says it was not sent. On the web the sign-in leaves the page, so nothing
+  is replayed (§22,
   [`replay-once.ts`](../src/app/core/flows/replay-once.ts)).
-- A rate limit is counted down, and every action it covers waits with it (§10,
+- A rate limit is counted down, and the pages it covers hold their requests
+  until it ends (§10,
   [`rate-limit.ts`](../src/app/core/errors/rate-limit.ts)).
 - A request nobody answers ends with a message rather than hanging (§20,
   [`request-timeout.interceptor.ts`](../src/app/core/errors/request-timeout.interceptor.ts)).
