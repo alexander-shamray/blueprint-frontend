@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -256,6 +257,19 @@ class Wiring(unittest.TestCase):
         self.assertIn(".head.repo.full_name", step)
         self.assertIn('[ "$head" = "$GITHUB_REPOSITORY" ] ||', step)
         self.assertIn("      pull-requests: read\n", legs)
+
+    def test_each_suite_filed_as_code_is_a_tools_suite_sharing_no_name(self) -> None:
+        # record.sh reads a failed test's id alone, whose module name is all that says whose it is.
+        for name in ("ci.yml", "main-red-rerun.yml"):
+            with self.subTest(workflow=name):
+                found = re.findall(r"^ +CODE_TESTS: '@\((.+)\)\.\*'$", _code(name), re.MULTILINE)
+                self.assertEqual(1, len(found))
+                suites = found[0].split("|")
+                self.assertIn(Path(__file__).stem, suites)
+                for suite in suites:
+                    self.assertEqual(1, len(list(ROOT.glob(f"tools/*/{suite}.py"))), suite)
+                    for tree in (".claude/scripts", ".github/*"):
+                        self.assertEqual([], list(ROOT.glob(f"{tree}/{suite}.py")), suite)
 
 
 if __name__ == "__main__":
