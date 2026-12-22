@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -43,6 +43,34 @@ function importSpecifiers(fileName: string, source: string): string[] {
   return found;
 }
 
+const readImports = new Map<string, string[]>();
+
+/**
+ * A file's import specifiers, parsed once: the parse is nearly all these cases
+ * cost. A fixture tree has a fresh root, so no two of its files share a path.
+ */
+function importsOf(file: string): string[] {
+  let specifiers = readImports.get(file);
+  if (specifiers === undefined) {
+    specifiers = importSpecifiers(file, readFileSync(file, 'utf8'));
+    readImports.set(file, specifiers);
+  }
+  return specifiers;
+}
+
+/**
+ * Every file of a tree under the directory that holds it, a case each: one
+ * case over the whole tree outgrows the test timeout on a loaded machine.
+ */
+function byDirectory(root: string): [string, string[]][] {
+  const directories = new Map<string, string[]>();
+  for (const file of walk(root)) {
+    const name = relative(root, dirname(file)).replaceAll(sep, '/') || '.';
+    directories.set(name, [...(directories.get(name) ?? []), file]);
+  }
+  return [...directories];
+}
+
 /** The feature an `@features` specifier names, or `undefined` for any other specifier. */
 function aliasedFeature(specifier: string): string | undefined {
   if (specifier !== '@features' && !specifier.startsWith('@features/')) return undefined;
@@ -57,14 +85,14 @@ function isInside(path: string, dir: string): boolean {
  * Every import that leaves its file's own feature: by the alias of another, or
  * by a relative path that resolves outside it, wherever that lands.
  */
-function findFeatureBoundaryOffenders(featuresRoot: string): string[] {
+function findFeatureBoundaryOffenders(featuresRoot: string, files = walk(featuresRoot)): string[] {
   const offenders: string[] = [];
 
-  for (const file of walk(featuresRoot)) {
+  for (const file of files) {
     const owner = file.slice(featuresRoot.length + 1).split(/[\\/]/)[0];
     const ownerDir = join(featuresRoot, owner);
 
-    for (const specifier of importSpecifiers(file, readFileSync(file, 'utf8'))) {
+    for (const specifier of importsOf(file)) {
       const importedFeature = aliasedFeature(specifier);
       if (importedFeature !== undefined) {
         if (importedFeature !== owner) {
@@ -83,11 +111,15 @@ function findFeatureBoundaryOffenders(featuresRoot: string): string[] {
 }
 
 /** Every import in core that names a feature by the alias, or by a path into one. */
-function findCoreBoundaryOffenders(coreRoot: string, featuresRoot: string): string[] {
+function findCoreBoundaryOffenders(
+  coreRoot: string,
+  featuresRoot: string,
+  files = walk(coreRoot),
+): string[] {
   const offenders: string[] = [];
 
-  for (const file of walk(coreRoot)) {
-    for (const specifier of importSpecifiers(file, readFileSync(file, 'utf8'))) {
+  for (const file of files) {
+    for (const specifier of importsOf(file)) {
       if (aliasedFeature(specifier) !== undefined) {
         offenders.push(`${file} imports ${specifier}`);
       } else if (
@@ -154,7 +186,7 @@ function readPackage(
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (reached.has(file)) continue;
     reached.add(file);
-    for (const specifier of importSpecifiers(file, readFileSync(file, 'utf8'))) {
+    for (const specifier of importsOf(file)) {
       if (specifier.startsWith('.')) {
         const target = `${resolve(dirname(file), specifier)}.ts`;
         if (holds(target)) pending.push(target);
@@ -172,16 +204,22 @@ function readPackage(
 
 describe('import boundaries', () => {
   const appRoot = join(process.cwd(), 'src', 'app');
+  const realCore = join(appRoot, 'core');
+  const realFeatures = join(appRoot, 'features');
 
-  it('no feature imports another feature (real src/app/features tree)', () => {
-    expect(findFeatureBoundaryOffenders(join(appRoot, 'features'))).toEqual([]);
-  });
+  it.each(byDirectory(realFeatures))(
+    'no feature imports another feature (real src/app/features tree, %s)',
+    (_directory, files) => {
+      expect(findFeatureBoundaryOffenders(realFeatures, files)).toEqual([]);
+    },
+  );
 
-  it('core imports no feature (real src/app/core tree)', () => {
-    expect(findCoreBoundaryOffenders(join(appRoot, 'core'), join(appRoot, 'features'))).toEqual(
-      [],
-    );
-  });
+  it.each(byDirectory(realCore))(
+    'core imports no feature (real src/app/core tree, %s)',
+    (_directory, files) => {
+      expect(findCoreBoundaryOffenders(realCore, realFeatures, files)).toEqual([]);
+    },
+  );
 
   describe.each([
     ['core', CORE_PACKAGE],
@@ -208,13 +246,11 @@ describe('import boundaries', () => {
     });
   });
 
-  it('is not vacuous: it reads the imports of both real trees', () => {
-    const count = (dir: string): number =>
-      walk(join(appRoot, dir)).flatMap((file) => importSpecifiers(file, readFileSync(file, 'utf8')))
-        .length;
+  it.each([realCore, realFeatures])('is not vacuous: it reads the imports of %s', (root) => {
+    const files = byDirectory(root).flatMap(([, held]) => held);
 
-    expect(count('core')).toBeGreaterThan(100);
-    expect(count('features')).toBeGreaterThan(100);
+    expect(files.sort()).toEqual(walk(root).sort());
+    expect(files.flatMap(importsOf).length).toBeGreaterThan(100);
   });
 
   it('reads every way a module is named, and nothing in a comment or a string', () => {
