@@ -23,10 +23,21 @@ function banner(page: Page, host: string): Locator {
   return page.locator(`${host} app-error-banner [role="alert"]`);
 }
 
-/** The banner's kind, as `ErrorBannerComponent` writes it into `data-kind`. */
+/**
+ * The banner's kind, as `ErrorBannerComponent` writes it into `data-kind`. One
+ * call: a banner that left between a count and a read would be waited for.
+ */
 async function bannerKind(page: Page, host: string): Promise<string | null> {
-  const found = banner(page, host);
-  return (await found.count()) > 0 ? found.first().getAttribute('data-kind') : null;
+  return banner(page, host).evaluateAll((found) => found[0]?.getAttribute('data-kind') ?? null);
+}
+
+/** Presses a button that is there; one that leaves first is the next poll's to judge. */
+async function press(button: Locator): Promise<void> {
+  if ((await button.count()) === 0) return;
+  await button
+    .first()
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
 }
 
 async function bannerIs(page: Page, host: string, kinds: readonly string[]): Promise<Observation> {
@@ -52,7 +63,7 @@ async function openProducts(world: World): Promise<void> {
 /** The way back the products page offers after a failed load: its Try again button. */
 async function tryAgainLoads(world: World): Promise<Observation> {
   const again = world.page.locator('app-products').getByRole('button', { name: 'Try again' });
-  if ((await again.count()) > 0) await again.first().click();
+  await press(again);
   return listLoaded(world.page);
 }
 
@@ -185,7 +196,7 @@ const keycloakDown: Scenario = {
     // Pressed once per poll until the button leaves for Keycloak's own page.
     const button = world.page.locator('app-account').getByRole('button', { name: 'Sign in' });
     if (world.page.url().startsWith(KEYCLOAK)) return [true, 'Sign in reached Keycloak'];
-    if ((await button.count()) > 0) await button.first().click();
+    await press(button);
     return [world.page.url().startsWith(KEYCLOAK), `the page is at ${world.page.url()}`];
   },
 };
