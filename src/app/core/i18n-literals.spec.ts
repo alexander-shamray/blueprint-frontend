@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
@@ -182,6 +182,28 @@ function untaggedProse(fileName: string, source: string): string[] {
   return found;
 }
 
+const readProse = new Map<string, string[]>();
+
+/** `untaggedProse` of a file named from the root, parsed once: the parse is the cost. */
+function proseOf(name: string): string[] {
+  let prose = readProse.get(name);
+  if (prose === undefined) {
+    prose = untaggedProse(name, readFileSync(join(root, name), 'utf8'));
+    readProse.set(name, prose);
+  }
+  return prose;
+}
+
+/**
+ * Every source of the application under the directory that holds it, a case
+ * each: one case over them all outgrows the test timeout on a loaded machine.
+ */
+const DIRECTORIES = new Map<string, string[]>();
+for (const file of sources(join(root, 'src', 'app'))) {
+  const name = relative(root, file).replaceAll('\\', '/');
+  DIRECTORIES.set(dirname(name), [...(DIRECTORIES.get(dirname(name)) ?? []), name]);
+}
+
 describe('no user-facing sentence is a bare string (#314)', () => {
   it('finds a sentence in TypeScript and in a bound expression, and only there', () => {
     const sample = [
@@ -240,27 +262,26 @@ describe('no user-facing sentence is a bare string (#314)', () => {
   });
 
   it('is not vacuous: it walks the application and reads its inline templates', () => {
-    const files = sources(join(root, 'src', 'app'));
+    const files = [...DIRECTORIES.values()].flat();
     expect(files.length).toBeGreaterThan(50);
-    const templates = files.filter((file) => /\btemplate:\s*`/.test(readFileSync(file, 'utf8')));
+    const templates = files.filter((file) =>
+      /\btemplate:\s*`/.test(readFileSync(join(root, file), 'utf8')),
+    );
     expect(templates.length).toBeGreaterThan(10);
   });
 
-  it('leaves no unmarked sentence in the application', () => {
-    const offenders = sources(join(root, 'src', 'app')).flatMap((file) => {
-      const name = relative(root, file).replaceAll('\\', '/');
-      return untaggedProse(name, readFileSync(file, 'utf8'))
+  it.each([...DIRECTORIES])('leaves no unmarked sentence in %s', (_directory, files) => {
+    const offenders = files.flatMap((name) =>
+      proseOf(name)
         .filter((text) => !ALLOWED.some((a) => a.file === name && a.text === text))
-        .map((text) => `${name}: ${text}`);
-    });
+        .map((text) => `${name}: ${text}`),
+    );
 
     expect(offenders).toEqual([]);
   });
 
   it('keeps every allow-list entry live, with its reason', () => {
-    const stale = ALLOWED.filter(
-      (a) => !untaggedProse(a.file, readFileSync(join(root, a.file), 'utf8')).includes(a.text),
-    );
+    const stale = ALLOWED.filter((a) => !proseOf(a.file).includes(a.text));
 
     expect(stale).toEqual([]);
     expect(ALLOWED.filter((a) => a.why.trim() === '')).toEqual([]);
