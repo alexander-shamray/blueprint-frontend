@@ -1080,5 +1080,5 @@ jobs:
           # the harness slices' and main-red guard's in `gate-suites-all`. Every other suite is
           # filed `harness`: the managed gates' and those under .claude/scripts, local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: '@(test_harness_slices|test_main_red_guard).*'
+          CODE_TESTS: '@(test_harness_slices|test_guard).*'
         run: bash .github/main-red/record.sh "$ISSUE"
