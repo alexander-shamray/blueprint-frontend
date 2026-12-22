@@ -18,7 +18,9 @@ for one thing: Playwright's `webServer` does not start the dev server here, so
 `npm start` runs first. It also needs `GAME_DAY_COMPOSE`, the path of the
 backend's `deploy/compose/docker-compose.yml`, unless the backend is checked
 out beside this repository's root, and the Chromium that `npx playwright
-install chromium` puts in place. `GAME_DAY_APP` points at a dev server
+install chromium` puts in place, or the address of a Playwright server in
+`PW_TEST_CONNECT_WS_ENDPOINT`, which is how CI runs it
+(`tools/playwright-image/README.md`). `GAME_DAY_APP` points at a dev server
 elsewhere than 5173.
 
 Exit 0 means the services the cause touches were running and the gateway was

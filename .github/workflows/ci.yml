@@ -440,35 +440,11 @@ jobs:
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
           npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
-      # The browsers are cached under the version of Playwright that fixes their revisions, so a
-      # hit downloads none of them; the system packages are not, and `install-deps` installs those
-      # on every run.
-      - name: Playwright's version, the browser cache's key
-        id: playwright
-        run: |
-          version=$(node -p 'require("@playwright/test/package.json").version')
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - if: ${{ !inputs.ref }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
-      # Once, bounded by the step: `timeout` would kill npx and leave its apt-get holding the
-      # dpkg lock, so a retry here fails on the lock and never on the mirror.
-      - name: Install the browsers' system packages
-        timeout-minutes: 20
-        run: npx playwright install-deps chromium webkit
-      # Retried, and bounded per attempt and by the step, so a download that hangs on runner
-      # DNS fails in minutes and is tried again instead of holding the job to its cancel.
-      - name: Install the browsers
-        timeout-minutes: 20
-        run: |
-          for attempt in 1 2 3; do
-            timeout 6m npx playwright install chromium webkit && exit 0
-            echo "playwright install failed (attempt $attempt)." >&2
-            sleep 10
-          done
-          exit 1
+      # The browsers and their system packages come in Playwright's own image, so no run waits on
+      # the Ubuntu mirror; tools/playwright-image/README.md owns the pin and the server.
+      - name: Start the browsers
+        timeout-minutes: 15
+        run: bash tools/playwright-image/start.sh
 
       # The recipe is the backend's own (docs/backend-architecture/
       # 14-local-development.md): pull what is published, build each image
@@ -530,7 +506,9 @@ jobs:
 
       - if: always()
         working-directory: blueprint-backend
-        run: docker compose -f deploy/compose/docker-compose.yml logs --no-color > ../compose.log
+        run: |
+          docker compose -f deploy/compose/docker-compose.yml logs --no-color > ../compose.log
+          docker logs playwright-server > ../playwright-server.log 2>&1
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -538,6 +516,7 @@ jobs:
           name: failure-diagnostics-${{ matrix.shard }}
           path: |
             compose.log
+            playwright-server.log
             test-results/
 
   # The required check: a pass only when the decision ran and either reached nothing or every
@@ -771,6 +750,10 @@ jobs:
       # tools/harness-slices/README.md owns what this suite holds the `harness` legs to.
       - name: Test the harness job's slices
         working-directory: tools/harness-slices
+        run: python -m unittest
+      # tools/playwright-image/README.md owns what this holds the browsers' image to.
+      - name: Test the Playwright image's pin
+        working-directory: tools/playwright-image
         run: python -m unittest
       # tools/main-red-guard/README.md owns what main-red-guard.yml runs at merge time.
       - name: Test the main-red guard's decision

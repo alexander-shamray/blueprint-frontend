@@ -60,6 +60,7 @@ tools/                 token-usage/ — the report on where a session's tokens g
                        lockfile-check/ — CI's hold of package-lock.json to the registry;
                        packages/ — the packages' version, peers and consumer check;
                        e2e-reach/ — whether a pull request's `e2e` run tests anything;
+                       playwright-image/ — the browsers CI drives, held to npm's Playwright;
                        harness-slices/ — the hold of the `harness` job's Windows slices;
                        release-check/ — a built shell's release hosts and its CSP
 docs/                  this file's table, above
