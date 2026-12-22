@@ -83,9 +83,9 @@ describe('CheckoutPage', () => {
     fixture.detectChanges();
   }
 
-  // Ionic's component chunks load here and not under the cases: one that lands
-  // mid-file renders the hosts of every case before it inside the case then
-  // running, which is seconds of work against that case's 5 s.
+  // The Ionic chunks of the page's first render load here and not under the
+  // cases: one that lands mid-file renders the hosts of every case before it
+  // inside the case then running, which is seconds of work against its 5 s.
   beforeAll(async () => {
     mount();
     await hydrated(fixture.nativeElement, 50_000);
