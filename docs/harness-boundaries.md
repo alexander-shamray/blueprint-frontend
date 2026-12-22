@@ -804,9 +804,8 @@ interpreter.** It is how a dispatched executor learns that `run` ended its
 command as hung rather than that the command failed
 (`docs/commands/dispatch.md`, *A hung command*). Every session but an
 executor leaves on its first test, since only `run` sets
-`HARNESS_HANG_NOTICE`; an executor's call leaves on its second unless a
-notice is waiting, and that notice reaches only the result whose
-`tool_use_id` it names. It exits 0 on every path, and never refuses or
+`HARNESS_HANG_NOTICE`; an executor's call leaves unless a notice named by its
+own `tool_use_id` is waiting. It exits 0 on every path, and never refuses or
 changes a call: it adds `additionalContext` to a result already failed.
 
 **`Stop` runs `.claude/hooks/result-owed.sh`, a plain `sh` script too.** It
@@ -2268,8 +2267,9 @@ runs a suite, as the paragraph on `unittest discover` below says, and
 `gh` calls are `pr list` with a fixed field set, `gh api` reads of the harness
 repository's `git/trees` and `compare` and of this repository's rules for
 `main`, and `pr-checks.sh` on the pull request's head, which reads its Actions
-jobs and commit statuses; it spells each itself, so no caller chooses a field,
-a repository or a method. A pull request's body is text anyone
+jobs, commit statuses and other apps' check runs; it spells each itself, so no
+caller chooses a field, a repository or a method. A pull request's body is
+text anyone
 can post, so `list` reads only whether its last line is the sync footer and
 never passes the body on. `verify` is what a branch name is not: it fetches the
 listed head and fails closed on anything it could not read, a truncated tree, a
@@ -2392,15 +2392,18 @@ through `gh-issue-harness.sh` or `gh-issue-hand.sh`, whose checks and
 trailer then hold. Otherwise it reads the batch's body, refuses with exit 5
 an item naming a private target where the batch's repository is not
 private, as `gh-issue-harness.sh` does, and with exit 4
-an item whose file and line the body already holds, ticked or not, and
+an item whose file and line the body already holds, ticked or not and
+written by hand or not, and
 writes the body back with the item, the day it was added at its end, before
 the trailer and the area's labels added, by `gh issue edit` under a timeout;
 its own `gh` calls are bounded,
 and those of the helpers it calls are as bounded as those helpers make them.
-Its other form, `tick <batch> [<issue>]` with one `file:line` a line on stdin,
-edits only the owner's open issue under that title in the checkout's
-repository, refuses an item the body does not hold before it ticks any, and
-closes the issue when, read again after the edit, it holds no open item.
+Its other form, `tick <batch> [<issue>]` with one `file:line`, or one whole
+item line, a line on stdin, edits only the owner's open issue under that title
+in the checkout's repository, refuses an item neither the body nor a comment of
+the owner's holds before it ticks any, and closes the issue when, read again
+after the edit, it holds no open item. An item held by a comment alone is
+written into the body ticked. No comment is edited, and nobody else's is read.
 `/ship`'s frontmatter names it, the settings do not allow it, and both
 sweeps deny it, as they deny `gh-issue-harness.sh`. Residual: the
 read and the write are two calls, so two sessions adding to one batch at once
@@ -2427,12 +2430,28 @@ command it chains uses, because a deny on one of those outlasts the step.
 `test_command_grants.py` walks every command in the tree it runs in, a target's
 local ones too, so whether a route needs an entry point is a question about
 every target, not the payload.
-The `request` route has none, since no command in any target files under it; it
-stays reachable by calling `gh-issue-create.sh` directly, and a command that
-comes to need it gets its own entry point of the same shape. Residual: a prefix
+The `request` route has no helper, since no command but a conductor's
+(`docs/commands/dispatch.md`, *The conducted token*) files under it, through the
+two entry points of its own named below; it stays reachable by calling
+`gh-issue-create.sh` directly, and another command that comes to need it gets
+its own entry point of the same shape. Residual: a prefix
 grant on a helper lets its holder choose that helper's own arguments, which here
 are the severity, the area and, on every entry but the mutation one, the kind,
 all in closed sets.
+
+**A conductor's `autofile` setting lets it file here with no prompt, and grants
+nothing else.** Its `file-issue`, and `approve-issue`, which asks, run this
+checkout's `gh-issue-create.sh`, so the closed sets, the trailer and the
+refusal of a private name are the ones above, under the `hand` or the `request`
+route alone. The owner turns the setting on or off at a prompt. While it is on,
+the conductor files in the repositories of its run, one text once, never under
+the title of an open issue the owner or an admitted workflow opened, and at
+most fifty a day; while it is off, each filing is the owner's to allow at
+`approve-issue`'s own prompt. It lifts no prompt for a script, a merge, a label
+or a comment, adds no permission to `.claude/settings.json` and touches nothing
+in the managed deny core. Residual: what it files in a day is text the session
+wrote, which nobody read before it was public, and the issue is the owner's by
+its author, so a night may work on it as on any other of theirs.
 
 **The replay's provenance and its divergence baseline are files under `.git`,
 and that is a stated limit.** The helper keeps a record in the git directory
@@ -3716,7 +3735,12 @@ named `main`, file only for a heard run whose event is `push`, `schedule` or
 the last two only where its target's CI runs some jobs on a schedule or by hand,
 whose red runs it reruns too; neither can come from a fork, and a `pull_request`
 run stays out. That condition is what the red-main admission rests on, and a
-filer that hears any other event reopens the reading. Admitted on 2026-12-01
+filer that hears any other event reopens the reading. `main-red-retry.yml`
+hears the same event and files nothing: it runs `main`'s own script, reads of
+the run it heard only its conclusion, in the job's condition, and writes on the
+open issue only the job and step names of the default branch's workflow, a
+commit, a run link, an attempt's number and conclusion and fixed text, never a
+line of a log, which can hold outside text. Admitted on 2026-12-01
 (#741), and read again for the two added events on 2026-12-11 (#1151): the
 red-main titles by `main-red-open.sh`'s own rule, whose suffix is a workflow
 name in the repository's file and whose body holds a commit, a run link, the
@@ -3731,9 +3755,13 @@ the *Red main tracker* alone; `gh-issue-owned.sh` admits it by a pattern that
 holds the suffix to an id's characters, so a subtest's parameters, which a test
 may take from outside, never reach a title it admits; read again on 2026-12-11
 (#1161) for a .NET runner's `failed` or `Failed` id, a namespace-qualified
-name whose theory arguments are dropped the same way. Held: the NuGet audit,
-whose body quotes advisory text; the ruleset read-back, answered by a ruleset;
-and the deployed object store and realm checks, answered by a deployment.
+name whose theory arguments are dropped the same way; and the red-main issue's
+body on 2026-12-22 (#1259), above which the recorder writes the names of the
+jobs no runner took, their time in the queue, the names, conclusions and
+attempts of those that failed before, a commit and fixed text. Held:
+the NuGet audit, whose body quotes advisory text; the ruleset read-back,
+answered by a ruleset; and the deployed object store and realm checks,
+answered by a deployment.
 Accepted residual: a workflow later changed to write an admitted title, or
 outside text under one, is not caught by the helper, so a title's reading is
 redone with any change to a workflow that files it.
@@ -3770,7 +3798,10 @@ resolved and folded for case: `guard-edit-target.py` an editing tool's, and
 redirection's or a writing verb's, a parent `rm -r` names included. A
 checkout under the executor's own temp root that the session does not stand
 in or below is exempt, as it is from the denies: a clone the executor made
-there holds no dispatcher's state, and it has to be removable (#1184). The
+there holds no dispatcher's state, and it has to be removable (#1184). So is a
+clone below the linked worktree the session stands in, as under its ignored
+`artifacts/`: no dispatcher runs from there, and one that cannot be removed is
+left for teardown. The
 executor's result goes under its own worktree's `artifacts/dispatch/`, which
 a `.git` file marks, and stays writable. The granted `tasks` prefixes reach
 `--run`, whose `--root` could name the main checkout, so `dispatch_board.py`
