@@ -117,9 +117,9 @@ worth less than no smoke.
 
 `docs/client-architecture.md` is the document to read after this one. It takes
 each backend decision the client can observe, cites the file or realm setting
-that forces it, and names where in this client it shows up. Its last section is
-the one worth your time if you already know the backend: the assumptions this
-client had to abandon, and what each cost.
+that forces it, and names where in this client it shows up. Its §12 is the one
+worth your time if you already know the backend: the assumptions this client
+had to abandon, and what each cost.
 
 Two examples of the shape of that list. The catalogue's listing is anonymous, so
 Products is the landing tab and works signed out — which sounds obvious until
