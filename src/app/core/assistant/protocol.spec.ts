@@ -31,6 +31,7 @@ const READ = [
   'event-error',
   'event-text',
   'event-tool-finished',
+  'event-tool-finished-result',
   'event-tool-started',
   'event-turn-ended',
   'open-conversation',
@@ -165,5 +166,13 @@ describe('the assistant protocol mirror', () => {
       ],
     };
     for (const [file, typed] of Object.values(events)) expect(file).toEqual(typed);
+  });
+
+  it('reads what a tool chose to show of its result', () => {
+    expect(golden('event-tool-finished-result')).toEqual({
+      callId: 'call-1',
+      ok: true,
+      result: { total: 12.5 },
+    } satisfies AssistantEvents['tool_finished']);
   });
 });

@@ -452,7 +452,7 @@ export class AssistantConversation {
       case 'tool_finished': {
         const at = items.findIndex((i) => i.kind === 'tool' && i.callId === event.data.callId);
         const tool = items[at];
-        if (tool?.kind === 'tool') items[at] = { ...tool, ok: event.data.ok };
+        if (tool?.kind === 'tool') items[at] = { ...tool, ...event.data };
         break;
       }
       case 'client_tool_call':

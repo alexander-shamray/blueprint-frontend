@@ -316,6 +316,28 @@ describe('AssistantConversation', () => {
     expect(stream.closed).toBe(true);
   });
 
+  it('keeps what a finished tool shows of its result on its item', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('a cart for soup?', null, 'en-US');
+
+    host.stream.emit(
+      'tool_started',
+      { callId: 'k1', name: 'propose_cart', side: 'server', args: {} },
+      1,
+    );
+    host.stream.emit('tool_finished', { callId: 'k1', ok: true, result: { total: 12.5 } }, 2);
+
+    expect(conversation.current.items.at(-1)).toEqual({
+      kind: 'tool',
+      callId: 'k1',
+      name: 'propose_cart',
+      side: 'server',
+      args: {},
+      ok: true,
+      result: { total: 12.5 },
+    });
+  });
+
   it('answers a client tool call once, even when it arrives again under a later id', async () => {
     const { host, conversation, opened } = setup();
     await conversation.send('cart?', null, 'en-US');

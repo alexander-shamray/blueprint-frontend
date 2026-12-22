@@ -95,6 +95,8 @@ export type ConversationItem =
       readonly side: ToolSide;
       readonly args: Readonly<Record<string, unknown>>;
       readonly ok: boolean | null;
+      /** As `tool_finished` carried it. */
+      readonly result?: Readonly<Record<string, unknown>>;
     }
   | { readonly kind: 'end'; readonly reason: TurnEndReason; readonly category: string | null };
 
@@ -124,7 +126,12 @@ export interface AssistantEvents {
     readonly side: ToolSide;
     readonly args: Readonly<Record<string, unknown>>;
   };
-  readonly tool_finished: { readonly callId: string; readonly ok: boolean };
+  readonly tool_finished: {
+    readonly callId: string;
+    readonly ok: boolean;
+    /** What the tool's host chose to show of its result; absent when it shows none. */
+    readonly result?: Readonly<Record<string, unknown>>;
+  };
   readonly client_tool_call: {
     readonly callId: string;
     readonly name: string;
