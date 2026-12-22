@@ -1077,8 +1077,8 @@ jobs:
           WORKFLOW: ci
           ISSUE: ${{ steps.file.outputs.issue }}
           # Filed as `code`: the suites under tools/ that `web`, `audit` and `e2e-reach` run, and
-          # the harness slices' and main-red guard's in `gate-suites-all`. Every other suite is
-          # filed `harness`: the managed gates' and those under .claude/scripts, local ones too.
+          # those `gate-suites-all` runs, by name. Every other suite is filed `harness`: the managed
+          # gates' and those under .claude/scripts, local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: '@(test_harness_slices|test_guard).*'
+          CODE_TESTS: '@(test_harness_slices|test_playwright_image|test_guard).*'
         run: bash .github/main-red/record.sh "$ISSUE"
