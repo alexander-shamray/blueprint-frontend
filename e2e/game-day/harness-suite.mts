@@ -220,7 +220,33 @@ describe('the CLI pieces', () => {
   });
 });
 
+/** A page mid-recovery: each banner and button is counted, and is gone by the next call. */
+function leavingPage(): Page {
+  const gone = async (): Promise<never> => {
+    throw new Error('Timeout 30000ms exceeded.');
+  };
+  const leaving = {
+    count: async () => 1,
+    evaluateAll: async (read: (found: Element[]) => unknown) => read([]),
+    first: () => ({ getAttribute: gone, click: gone }),
+    getByRole: () => leaving,
+  };
+  return {
+    url: () => 'http://localhost:5173/tabs/account',
+    locator: () => leaving,
+  } as unknown as Page;
+}
+
 describe('the scenarios', () => {
+  it('read a banner or a button that leaves between two calls as gone, not as a throw', async () => {
+    const leaving: World = { ...world(stage()), page: leavingPage() };
+    assert.deepEqual(await find('catalog-slow').recovered(leaving), [
+      true,
+      '1 rows, 1 empty states, banner absent',
+    ]);
+    assert.equal((await find('keycloak-down').recovered(leaving))[0], false);
+  });
+
   it('are named once each, and apart from every failure none causes', () => {
     const names = SCENARIOS.map((each) => each.name);
     assert.equal(new Set(names).size, names.length);
