@@ -34,7 +34,7 @@
     "@capacitor/core": "8.6.3",
     "@capacitor/ios": "8.6.3",
     "@capacitor/preferences": "8.0.1",
-    "@ionic/angular": "9.0.14",
+    "@ionic/angular": "9.0.15",
     "angular-oauth2-oidc": "22.0.2",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
