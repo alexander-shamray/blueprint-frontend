@@ -191,6 +191,7 @@ describe('mapError', () => {
       kind: 'rule',
       title: 'Unprocessable Entity',
       detail: 'An order must hold at least one item.',
+      code: 'order.empty',
     });
   });
 

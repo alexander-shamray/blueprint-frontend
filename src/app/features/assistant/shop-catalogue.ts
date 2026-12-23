@@ -23,13 +23,13 @@ export function shopCatalogue(canPublish: boolean): CatalogueEntry[] {
       id: 'cart',
       label: $localize`:@@cart.title:Cart`,
       where: '/tabs/cart',
-      help: $localize`:@@assistant.page.cart:What the customer is about to buy, kept on this device. Quantities can be changed or removed here, and the total is the platform's quote, never the shop's own sum. Checkout starts from here.`,
+      help: $localize`:@@assistant.page.cart:What the customer is about to buy, kept on this device. Quantities can be changed or removed here, and the currency chosen. The prices shown are the listing's; the total comes with the quote at checkout, which starts from here.`,
     },
     {
       id: 'checkout',
       label: $localize`:@@checkout.title:Checkout`,
       where: '/tabs/cart/checkout',
-      help: $localize`:@@assistant.page.checkout:Where the customer gives a delivery address and places the order for the cart's quoted total, and says what may be done if a product runs out: ask first, replace it, or leave it out. It opens only from the cart, once the cart has a quote.`,
+      help: $localize`:@@assistant.page.checkout:Where the customer gives a delivery address and may enter a discount code, gets a quote with every charge, discount and tax, and places the order for that total. They also say what may be done if a product runs out: ask first, replace it, or leave it out. It opens only from the cart.`,
     },
     {
       id: 'orders',

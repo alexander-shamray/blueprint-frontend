@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { A11Y_ROUTES, type A11yRoute } from './a11y-routes';
-import { publishProduct, requireGateway, signIn, stubPackingOrder } from './helpers';
+import {
+  publishProduct, quoteCheckout, requireGateway, signIn, stubPackingOrder,
+} from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await requireGateway(request);
@@ -162,17 +164,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.getByTestId('product-added')).toHaveText('Added 1 to the cart.');
 
       await page.getByRole('tab', { name: 'Cart' }).click();
-      await page.getByRole('button', { name: 'Get quote' }).click();
-      await expect(page.getByText(/Total:/)).toBeVisible();
-      await scan('cart', 'quoted');
+      await scan('cart', 'filled');
 
       await page.getByRole('button', { name: 'Checkout' }).click();
       await expectTitleFocused(page, 'Checkout');
       await scan('cart/checkout', 'empty form');
-      await page.getByLabel('Line 1').fill('1 Example Street');
-      await page.getByLabel('City').fill('Doha');
-      await page.getByLabel('Postal code').fill('00000');
-      await page.getByLabel('Country').selectOption('QA');
+      await quoteCheckout(page);
+      await scan('cart/checkout', 'quoted');
       await page.getByRole('button', { name: 'Place order' }).click();
 
       await expect(page.locator('app-order-placed code')).toHaveText(

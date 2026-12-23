@@ -4,7 +4,6 @@
  * application's own, so only their shape and their token are here.
  */
 export * from './api/catalog.api';
-export * from './api/checkout.api';
 export * from './api/order-events';
 export * from './api/order-path';
 export * from './api/ordering.api';
