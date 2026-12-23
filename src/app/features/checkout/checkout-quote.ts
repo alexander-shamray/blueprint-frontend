@@ -117,7 +117,8 @@ export class CheckoutQuote {
       next: (quote) => {
         if (!this.reads(generation, asker)) return;
         this.page.replay.rearm(CheckoutQuote.REPLAY);
-        if (!changed) this.page.show(null);
+        // A sign-in this quote waited for is over, whatever the quote took the place of.
+        if (!changed || this.page.error()?.kind === 'signIn') this.page.show(null);
         this.held.set({ quote, cartVersion, changed });
       },
       error: (failure: HttpErrorResponse) => {
