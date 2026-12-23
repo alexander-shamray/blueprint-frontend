@@ -5,7 +5,7 @@ import { HttpClient, HttpEvent, HttpRequest, HttpResponse } from '@angular/commo
 import { Injector, runInInjectionContext } from '@angular/core';
 import { AssistantTransport } from '@alexander-shamray/blueprint-assistant';
 import { AuthService, authInterceptor } from '@alexander-shamray/blueprint-auth';
-import { CheckoutApi, ENVIRONMENT, Environment } from '@alexander-shamray/blueprint-core';
+import { ENVIRONMENT, Environment, OrderingApi } from '@alexander-shamray/blueprint-core';
 import { firstValueFrom, Observable, of } from 'rxjs';
 
 const environment: Environment = {
@@ -35,7 +35,7 @@ const injector = Injector.create({
         },
       },
     },
-    { provide: CheckoutApi, useClass: CheckoutApi, deps: [] },
+    { provide: OrderingApi, useClass: OrderingApi, deps: [] },
     { provide: AssistantTransport, useClass: AssistantTransport, deps: [] },
   ],
 });
@@ -54,8 +54,8 @@ async function authorization(url: string): Promise<string | null> {
 }
 
 // One `ENVIRONMENT` across the three: each package reads the value given to core's token.
-await firstValueFrom(injector.get(CheckoutApi).quote([], 'EUR'));
-assert.deepEqual(posted, ['https://gateway.consumer.test/bff/v1/checkout/quote']);
+await firstValueFrom(injector.get(OrderingApi).cancel('o1', 'customer_request'));
+assert.deepEqual(posted, ['https://gateway.consumer.test/api/v1/orders/o1/cancel']);
 const { base } = injector.get(AssistantTransport);
 assert.equal(base, 'https://gateway.consumer.test/bff/v1/assistant');
 assert.equal(await authorization('https://gateway.consumer.test/api/v1/orders'), 'Bearer token');

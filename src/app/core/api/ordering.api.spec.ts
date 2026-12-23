@@ -21,6 +21,9 @@ describe('OrderingApi', () => {
     },
     currency: 'EUR',
     substitution: 'ask',
+    codes: ['SPRING'],
+    quotedTotal: 25,
+    quotedUpperBound: 27,
   };
 
   beforeEach(() => {
@@ -32,6 +35,25 @@ describe('OrderingApi', () => {
   });
 
   afterEach(() => controller.verify());
+
+  it('posts what an order would hold and hands back its quote, a repeated product kept', () => {
+    // Ordering merges a repeated product, so deduplicating here would price a smaller basket.
+    const content = {
+      items: [{ productId: 'p1', quantity: 2 }, { productId: 'p1', quantity: 3 }],
+      shippingAddress: command.shippingAddress,
+      currency: 'EUR',
+      codes: [],
+    };
+    const seen = vi.fn();
+    api.quote(content).subscribe(seen);
+
+    const request = controller.expectOne('http://localhost:5000/api/v1/orders/quote');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(content);
+
+    request.flush({ total: 25 });
+    expect(seen).toHaveBeenCalledWith({ total: 25 });
+  });
 
   it('posts the command verbatim and returns the order id from a 200', () => {
     const seen = vi.fn();
@@ -50,11 +72,12 @@ describe('OrderingApi', () => {
 
     const request = controller.expectOne('http://localhost:5000/api/v1/orders');
 
-    // Exactly five keys. A customerId here would be a field any authenticated
+    // Exactly these keys. A customerId here would be a field any authenticated
     // caller sets to somebody else's GUID; PlaceOrderCommand omits it on
     // purpose and the client must not offer one back.
     expect(Object.keys(request.request.body)).toEqual([
-      'commandId', 'items', 'shippingAddress', 'currency', 'substitution',
+      'commandId', 'items', 'shippingAddress', 'currency', 'substitution', 'codes', 'quotedTotal',
+      'quotedUpperBound',
     ]);
 
     request.flush('33333333-3333-3333-3333-333333333333', { status: 200, statusText: 'OK' });

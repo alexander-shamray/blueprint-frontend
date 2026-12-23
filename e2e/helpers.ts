@@ -178,3 +178,21 @@ export async function stubPackingOrder(page: Page): Promise<void> {
     }),
   );
 }
+
+/**
+ * Fills the address on the checkout page and waits for the order's quote. Ordering learns a
+ * product's price from an event, so one published a moment ago can still be a 422 there:
+ * the button is pressed again until the total shows, and only the last refusal would fail.
+ */
+export async function quoteCheckout(page: Page): Promise<void> {
+  await page.getByLabel('Line 1').fill('1 Example Street');
+  await page.getByLabel('City').fill('Doha');
+  await page.getByLabel('Postal code').fill('00000');
+  // A select of countries by name, whose value is the ISO code that is sent.
+  await page.getByLabel('Country').selectOption('QA');
+
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Get quote' }).click({ timeout: 2_000 });
+    await expect(page.getByTestId('order-total')).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}

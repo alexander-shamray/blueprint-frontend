@@ -15,7 +15,7 @@ const BASE = environment.gatewayBaseUrl.replace(/\/+$/, '');
  */
 const LISTING = `${BASE}/api/v1/catalog/products`;
 const PUBLISH = `${BASE}/api/v1/catalog/products`;
-const QUOTE = `${BASE}/bff/v1/checkout/quote`;
+const QUOTE = `${BASE}/api/v1/orders/quote`;
 const ORDERS = `${BASE}/api/v1/orders`;
 const ASSISTANT = `${BASE}/bff/v1/assistant/conversations`;
 

@@ -130,58 +130,6 @@ export interface ProductImageUpload {
   readonly expiresAt: string;
 }
 
-/** Web.Bff/Endpoints/QuoteRequest.cs — `QuoteRequestLine`. */
-export interface QuoteRequestLine {
-  readonly productId: string;
-  readonly quantity: number;
-}
-
-/**
- * Web.Bff/Endpoints/QuoteRequest.cs — `QuoteRequest`. The BFF merges a product
- * named by several lines, so none is dropped here. Its `OrderLimits` bounds are
- * not copied either: a copy drifts (`client-architecture.md` §12).
- */
-export interface QuoteRequest {
-  readonly currency: string;
-  readonly lines: readonly QuoteRequestLine[];
-}
-
-/** Web.Bff/Endpoints/QuoteResponse.cs — `QuoteLine`. */
-export interface QuoteLine {
-  readonly productId: string;
-  readonly name: string;
-  /** The price of one unit. */
-  readonly amount: number;
-  /** Echoed from the request, and summed where several lines named the product. */
-  readonly quantity: number;
-  /**
-   * `amount * quantity`, computed by the BFF so that the client multiplies no
-   * money (`client-architecture.md` §9).
-   */
-  readonly lineTotal: number;
-  readonly unit: string;
-  readonly quantityStep: number;
-}
-
-/** Web.Bff/Endpoints/QuoteResponse.cs — `QuoteResponse`. */
-export interface QuoteResponse {
-  readonly currency: string;
-  readonly lines: readonly QuoteLine[];
-  /**
-   * The sum of every `lineTotal`. Shown as sent and never recomputed, because two
-   * places computing a total are two places to get rounding wrong (spec §5.2,
-   * `client-architecture.md` §9).
-   */
-  readonly total: number;
-  /**
-   * The most the order may be charged without the customer's agreement: each line
-   * at the top of its product's tolerance. Equal to `total` where nothing is weighed.
-   */
-  readonly authorisationAmount: number;
-  /** Products asked about that Catalog returned no price for. Named, not omitted. */
-  readonly unpriced: readonly string[];
-}
-
 /** Ordering.Application/Orders/PlaceOrder/PlaceOrderCommand.cs — `PlaceOrderItem`. */
 export interface PlaceOrderItem {
   readonly productId: string;
@@ -204,6 +152,67 @@ export interface Address {
 export type SubstitutionPolicy = 'allow' | 'ask' | 'refuse';
 
 /**
+ * Ordering.Application/Orders/QuoteOrder/QuoteOrderQuery.cs — `QuoteOrderQuery`: what an
+ * order would hold, under the order's own rules. None of its limits is copied here, because
+ * a copy drifts (`client-architecture.md` §12).
+ */
+export interface QuoteOrderQuery {
+  readonly items: readonly PlaceOrderItem[];
+  readonly shippingAddress: Address;
+  readonly currency: string;
+  /** What the customer typed; one the platform refuses is a 422 that names it. */
+  readonly codes: readonly string[];
+}
+
+/** Ordering.Application/Orders/QuoteOrder/OrderQuote.cs — `QuotedLine`. */
+export interface QuotedLine {
+  readonly productId: string;
+  /** Null where no event naming the product has reached Ordering. */
+  readonly productName: string | null;
+  readonly unit: string;
+  /** Summed where several items named the product. */
+  readonly quantity: number;
+  readonly unitPrice: number;
+  /** Before `discount` and any tax added to it; computed there (`client-architecture.md` §9). */
+  readonly lineTotal: number;
+  readonly discount: number;
+  readonly tax: number;
+}
+
+/** Ordering.Application/Orders/QuoteOrder/OrderQuote.cs — `QuotedCharge`; `ChargeFacts.kind`'s codes. */
+export interface QuotedCharge {
+  readonly kind: string;
+  /** Before `discount` and any tax added to it. */
+  readonly amount: number;
+  readonly discount: number;
+  readonly tax: number;
+}
+
+/**
+ * Ordering.Application/Orders/QuoteOrder/OrderQuote.cs — `OrderQuote`: an order's whole
+ * breakdown, every amount in `currency`, shown as sent and never recomputed
+ * (`client-architecture.md` §25).
+ */
+export interface OrderQuote {
+  readonly currency: string;
+  readonly pricesIncludeTax: boolean;
+  readonly lines: readonly QuotedLine[];
+  readonly charges: readonly QuotedCharge[];
+  readonly subtotal: number;
+  /** Off the lines and the charges together, a positive amount. */
+  readonly discount: number;
+  readonly chargesTotal: number;
+  /** Already in the amounts where `pricesIncludeTax`, and added to them otherwise. */
+  readonly tax: number;
+  readonly total: number;
+  /**
+   * The most the order may be charged without the customer's agreement: each line at the
+   * top of its product's tolerance. Equal to `total` where nothing is weighed.
+   */
+  readonly upperBound: number;
+}
+
+/**
  * Ordering.Application/Orders/PlaceOrder/PlaceOrderCommand.cs — `PlaceOrderCommand`.
  * There is no customerId on purpose: the backend binds the subject of a write
  * from the principal and never from the request.
@@ -214,6 +223,11 @@ export interface PlaceOrderCommand {
   readonly shippingAddress: Address;
   readonly currency: string;
   readonly substitution: SubstitutionPolicy;
+  readonly codes: readonly string[];
+  /** `OrderQuote.total` as shown: an order that costs more is refused, `order.total_changed`. */
+  readonly quotedTotal: number;
+  /** `OrderQuote.upperBound`, on the same terms. */
+  readonly quotedUpperBound: number;
 }
 
 /** Ordering.Api/Endpoints/OrderEndpoints.cs — `CancelOrderRequest`. */
@@ -413,7 +427,7 @@ export interface OrderDetail extends Omit<OrderSummary, 'lines'> {
   readonly lines: readonly OrderLineDetail[];
   readonly payment: PaymentFacts | null;
   readonly shipment: ShipmentFacts | null;
-  /** `QuoteResponse.authorisationAmount` as the order fixed it; null on a row older than it. */
+  /** `OrderQuote.upperBound` as the order fixed it; null on a row older than it. */
   readonly authorisationAmount: Money | null;
   /** When the content became final. Null until then, and on a row older than the member. */
   readonly packedAt: string | null;

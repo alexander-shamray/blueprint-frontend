@@ -3,7 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';
 import { noSuchOrder, orderPathSegment } from './order-path';
-import { CancelOrderReason, CancelOrderRequest, PlaceOrderCommand } from './types';
+import {
+  CancelOrderReason,
+  CancelOrderRequest,
+  OrderQuote,
+  PlaceOrderCommand,
+  QuoteOrderQuery,
+} from './types';
 
 /** The last segment of Ordering's two proposal routes. */
 export type ProposalAnswer = 'accept' | 'decline';
@@ -17,6 +23,15 @@ export type ProposalAnswer = 'accept' | 'decline';
 export class OrderingApi {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(ENVIRONMENT).gatewayBaseUrl}/api/v1/orders`;
+
+  /**
+   * What an order of this content would cost now. Requires `orders:write`, as placing it
+   * does, and changes nothing. The items go over as they are given: Ordering merges a
+   * product named twice, and dropping one here would price a smaller basket.
+   */
+  quote(content: QuoteOrderQuery): Observable<OrderQuote> {
+    return this.http.post<OrderQuote>(`${this.base}/quote`, content);
+  }
 
   /** Requires `orders:write`. Replies 200 with the new order's id. */
   place(command: PlaceOrderCommand): Observable<string> {

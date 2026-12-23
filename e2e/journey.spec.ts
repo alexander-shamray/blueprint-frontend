@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { GATEWAY, demoToken, publishProduct, publishedId, requireGateway, signIn } from './helpers';
+import {
+  GATEWAY, demoToken, publishProduct, publishedId, quoteCheckout, requireGateway, signIn,
+} from './helpers';
 
 /**
  * #97: an order walked to `Delivered`, the client twin of the backend's
@@ -57,14 +59,8 @@ test('demo orders a stocked product and follows it to Delivered', async ({ page,
   await row.getByRole('button', { name: 'Add' }).click();
 
   await page.getByRole('tab', { name: 'Cart' }).click();
-  await page.getByRole('button', { name: 'Get quote' }).click();
-  await expect(page.getByText(/Total:/)).toBeVisible();
-
   await page.getByRole('button', { name: 'Checkout' }).click();
-  await page.getByLabel('Line 1').fill('1 Example Street');
-  await page.getByLabel('City').fill('Doha');
-  await page.getByLabel('Postal code').fill('00000');
-  await page.getByLabel('Country').selectOption('QA');
+  await quoteCheckout(page);
   await page.getByRole('button', { name: 'Place order' }).click();
 
   const placed = page.locator('app-order-placed');

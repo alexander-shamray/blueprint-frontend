@@ -14,7 +14,7 @@ import { stepQuantity } from './quantity-step';
 /**
  * The backend has no cart, so the cart is client state (spec §3). `amount` is
  * the listing price, and the cart labels it as such: the quote is the price
- * that counts, and it comes from the BFF.
+ * that counts, and it comes from Ordering at checkout.
  */
 export interface CartLine {
   readonly productId: string;
@@ -44,9 +44,9 @@ export class CartStore {
   private readonly persistence = inject(CartPersistence);
   private readonly state = signal<readonly CartLine[]>(CartStore.INITIAL);
   /**
-   * Moves whenever the basket changes, whichever screen changes it, so that
-   * both holders of a quote, `CheckoutHandoff` and `CartPage`, can tell that
-   * theirs was priced for another basket (`client-architecture.md` §12).
+   * Moves whenever the basket changes, whichever screen changes it, so that the
+   * holder of a quote, checkout's `CheckoutQuote`, can tell that it was priced
+   * for another basket (`client-architecture.md` §12).
    */
   private readonly versionState = signal(0);
   // The array last read from storage, so the effect can tell its echo from a

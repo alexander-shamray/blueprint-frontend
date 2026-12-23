@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { WritableSignal, signal } from '@angular/core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import { OrderQuote } from '@core/api/types';
 import { CartPersistence } from '@core/cart/cart.persistence';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
@@ -22,6 +23,23 @@ import { CheckoutPage } from './checkout.page';
 const validAddress = {
   line1: '1 Example Street', line2: '', city: 'Doha', postalCode: '00000', country: 'QA',
 };
+
+const QUOTE = 'http://localhost:5000/api/v1/orders/quote';
+/**
+ * Priced in GBP where the cart line is listed in EUR: with one currency for both, a page
+ * that read the cart's, or had `'EUR'` written in, would pass.
+ */
+const quoted = (overrides: Partial<OrderQuote> = {}): OrderQuote => ({
+  currency: 'GBP',
+  pricesIncludeTax: true,
+  lines: [{
+    productId: 'p1', productName: 'Widget', unit: 'C62', quantity: 1, unitPrice: 10, lineTotal: 10,
+    discount: 0, tax: 0,
+  }],
+  charges: [],
+  subtotal: 10, discount: 0, chargesTotal: 0, tax: 0, total: 10, upperBound: 10,
+  ...overrides,
+});
 
 const SAVED = 'http://localhost:5000/bff/v1/saved-address';
 const savedAddress = {
@@ -64,16 +82,7 @@ describe('CheckoutPage', () => {
       amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
       unit: 'C62', quantityStep: 1,
     });
-    // Quoted in GBP where the cart line is listed in EUR: with one currency for
-    // both, a page that read the cart's, or had `'EUR'` written in, would pass.
-    TestBed.inject(CheckoutHandoff).set({
-      currency: 'GBP',
-      lines: [{
-        productId: 'p1', name: 'Widget', amount: 10, quantity: 1, lineTotal: 10,
-        unit: 'C62', quantityStep: 1,
-      }],
-      total: 10, authorisationAmount: 10, unpriced: [],
-    });
+    TestBed.inject(CheckoutHandoff).set('GBP');
 
     navigate = vi.fn(async () => true);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate as never);
@@ -81,6 +90,12 @@ describe('CheckoutPage', () => {
     fixture = TestBed.createComponent(CheckoutPage);
     controller = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+  }
+
+  /** Asks for a quote of the form as it stands, and answers it. */
+  function getQuote(overrides: Partial<OrderQuote> = {}): void {
+    expect(fixture.componentInstance.quote.ask()).toBe(true);
+    controller.expectOne(QUOTE).flush(quoted(overrides));
   }
 
   // The Ionic chunks of the page's first render load here and not under the
@@ -97,6 +112,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     fixture.componentInstance.form.setValue(validAddress);
+    getQuote();
   });
 
   afterEach(() => {
@@ -172,6 +188,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     fixture.componentInstance.form.controls.postalCode.setValue('12345');
+    getQuote();
     fixture.componentInstance.placeOrder();
 
     const second = controller.expectOne('http://localhost:5000/api/v1/orders');
@@ -204,6 +221,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     fixture.componentInstance.form.controls.postalCode.setValue('12345');
+    getQuote();
     fixture.componentInstance.placeOrder();
     const second = controller.expectOne('http://localhost:5000/api/v1/orders');
     expect(second.request.body.commandId).toBe(firstId);
@@ -227,7 +245,7 @@ describe('CheckoutPage', () => {
     // form cannot send again: under the old id it meets the same refusal, and
     // under a new one it would be a second order.
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
-    expect(TestBed.inject(CheckoutHandoff).quote()).toBeNull();
+    expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
     expect(fixture.componentInstance.identity.isSpent()).toBe(true);
 
     const place = [...fixture.nativeElement.querySelectorAll('ion-button')].find(
@@ -268,7 +286,7 @@ describe('CheckoutPage', () => {
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
     // `quoteGuard` opens checkout on this, so a quote left here would let the
     // buyer back in with an empty cart.
-    expect(TestBed.inject(CheckoutHandoff).quote()).toBeNull();
+    expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
     expect(navigate).toHaveBeenCalledWith([
       '/tabs/cart/placed', '44444444-4444-4444-4444-444444444444',
     ]);
@@ -537,6 +555,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     page.form.controls.postalCode.setValue('refused');
+    getQuote();
     page.placeOrder();
     controller.expectOne('http://localhost:5000/api/v1/orders').flush(
       { status: 400, errors: { 'ShippingAddress.PostalCode': ['Not a postal code.'] } },
@@ -545,6 +564,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     page.form.controls.postalCode.setValue('12345');
+    getQuote();
     page.placeOrder();
     const third = controller.expectOne('http://localhost:5000/api/v1/orders');
     expect(third.request.body.commandId).toBe(firstId);
@@ -569,10 +589,12 @@ describe('CheckoutPage', () => {
       const firstId = slow.request.body.commandId;
 
       page.form.controls.postalCode.setValue('refused');
+      getQuote();
       await refuseWithValidation();
 
       page.form.controls.postalCode.setValue('12345');
       expect(page.identity.current()).toBe(firstId);
+      getQuote();
       page.placeOrder();
       const third = controller.expectOne('http://localhost:5000/api/v1/orders');
       expect(third.request.body.commandId).toBe(firstId);
@@ -589,12 +611,14 @@ describe('CheckoutPage', () => {
       const firstId = slow.request.body.commandId;
 
       page.form.controls.postalCode.setValue('refused');
+      getQuote();
       await refuseWithValidation();
       page.form.controls.postalCode.setValue('12345');
 
       slow.flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
 
+      getQuote();
       page.placeOrder();
       const retry = controller.expectOne('http://localhost:5000/api/v1/orders');
       expect(retry.request.body.commandId).toBe(firstId);
@@ -763,14 +787,7 @@ describe('CheckoutPage', () => {
     });
 
     // Nothing was sent, so the one replay is still owed under the next quote.
-    TestBed.inject(CheckoutHandoff).set({
-      currency: 'GBP',
-      lines: [{
-        productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 20,
-        unit: 'C62', quantityStep: 1,
-      }],
-      total: 20, authorisationAmount: 20, unpriced: [],
-    });
+    getQuote({ total: 20, upperBound: 20 });
     fixture.componentInstance.placeOrder();
     controller.expectOne(url).flush({ title: 'Unauthorized', status: 401 }, unauthorized);
     await fixture.whenStable();
@@ -899,13 +916,11 @@ describe('CheckoutPage', () => {
       // Three figures that differ, none the product or sum of the others: the
       // beforeEach quote's 10 / 10 / 10 would let a deleted Total row, or one
       // the client added up, pass unseen.
-      TestBed.inject(CheckoutHandoff).set({
-        currency: 'GBP',
-        lines: [{
-          productId: 'p1', name: 'Widget', amount: 10, quantity: 2, lineTotal: 7,
-          unit: 'C62', quantityStep: 1,
-        }],
-        total: 99, authorisationAmount: 99, unpriced: [],
+      const [line] = quoted().lines;
+      getQuote({
+        lines: [{ ...line, quantity: 2, lineTotal: 7, discount: 3, tax: 2 }],
+        charges: [{ kind: 'delivery', amount: 5, discount: 0, tax: 0 }],
+        subtotal: 31, discount: 4, chargesTotal: 5, tax: 6, total: 99, upperBound: 99,
       });
       fixture.detectChanges();
       const list: HTMLElement =
@@ -920,6 +935,11 @@ describe('CheckoutPage', () => {
         (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
       );
       expect(rows.find((row) => row.startsWith('Total'))?.replace(/\s/g, '')).toBe('Total£99.00');
+      expect(rows[0]).toContain('Discount −£3.00');
+      expect(rows[0]).toContain('Tax £2.00');
+      expect(rows.slice(1, 5)).toEqual([
+        'Items£31.00', 'Delivery£5.00', 'Discount−£4.00', 'Tax, included in the prices£6.00',
+      ]);
     });
 
     it('chooses the country from a select of codes, sending the code', () => {
@@ -978,6 +998,7 @@ describe('CheckoutPage', () => {
       controller.expectOne(SAVED).flush(savedAddress);
       await fixture.whenStable();
 
+      getQuote();
       fixture.componentInstance.placeOrder();
 
       expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.body
@@ -1006,6 +1027,7 @@ describe('CheckoutPage', () => {
       // The read lands after a refusal. Were it an edit it would mint a fresh id.
       controller.expectOne(SAVED).flush(savedAddress);
       await fixture.whenStable();
+      getQuote();
       page.placeOrder();
 
       const second = controller.expectOne('http://localhost:5000/api/v1/orders');
@@ -1224,6 +1246,7 @@ describe('CheckoutPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.componentInstance.form.setValue(validAddress);
+    getQuote();
 
     fixture.componentInstance.placeOrder();
     unauthorized();
@@ -1300,19 +1323,229 @@ describe('CheckoutPage', () => {
         fixture.nativeElement.querySelector('[data-testid="up-to"]');
       expect(upTo()).toBeNull();
 
-      TestBed.inject(CheckoutHandoff).set({
-        currency: 'GBP',
+      getQuote({
         lines: [{
-          productId: 'p1', name: 'Apples', amount: 3, quantity: 1.2, lineTotal: 3.6,
-          unit: 'KGM', quantityStep: 0.1,
+          productId: 'p1', productName: 'Apples', unit: 'KGM', quantity: 1.2, unitPrice: 3,
+          lineTotal: 3.6, discount: 0, tax: 0,
         }],
-        total: 3.6, authorisationAmount: 3.96, unpriced: [],
+        total: 3.6, upperBound: 3.96,
       });
       fixture.detectChanges();
 
       expect(upTo()?.textContent).toContain('£3.96');
       const summary = fixture.nativeElement.querySelector('[data-testid="order-summary"]');
       expect(summary.textContent.replace(/\s+/g, ' ')).toContain('1.2 kg × £3.00 = £3.60');
+    });
+  });
+
+  describe('the quote (#845)', () => {
+    const ORDERS = 'http://localhost:5000/api/v1/orders';
+    const page = () => fixture.componentInstance;
+    const button = (label: string): (HTMLElement & { disabled: boolean }) | undefined =>
+      [...fixture.nativeElement.querySelectorAll('ion-button')].find(
+        (el: HTMLElement) => el.textContent?.trim() === label,
+      );
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const changedNote = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector('[data-testid="total-changed"]');
+    const refuseTotal = async () => {
+      page().placeOrder();
+      const order = controller.expectOne(ORDERS);
+      order.flush(
+        {
+          title: 'Unprocessable', status: 422, code: 'order.total_changed',
+          detail: 'The order now costs 12.00 GBP, and at most 13.00 GBP.',
+        },
+        { status: 422, statusText: 'Unprocessable' },
+      );
+      await settle();
+      return order.request.body;
+    };
+
+    it('asks for what the order would hold, the trimmed code included', () => {
+      page().code.setValue('  SPRING  ');
+      page().quote.ask();
+
+      const request = controller.expectOne(QUOTE).request;
+      expect(request.method).toBe('POST');
+      expect(request.body).toEqual({
+        items: [{ productId: 'p1', quantity: 1 }],
+        shippingAddress: { ...validAddress, line2: null },
+        currency: 'GBP',
+        codes: ['SPRING'],
+      });
+    });
+
+    it('places the order it priced, with the figures the buyer was shown', () => {
+      page().code.setValue('SPRING');
+      getQuote({ total: 8, upperBound: 9 });
+      page().placeOrder();
+
+      expect(controller.expectOne(ORDERS).request.body).toMatchObject({
+        codes: ['SPRING'], quotedTotal: 8, quotedUpperBound: 9, currency: 'GBP',
+      });
+    });
+
+    it.each([
+      ['the address', () => page().form.controls.city.setValue('Lusail')],
+      ['the code', () => page().code.setValue('SPRING')],
+      ['the basket, from another screen', () => TestBed.inject(CartStore).setQuantity('p1', 2)],
+    ])('stands until %s changes, and then nothing is placed on it', async (_, change) => {
+      expect(page().quote.current()).not.toBeNull();
+
+      change();
+      await settle();
+
+      expect(page().quote.current()).toBeNull();
+      expect(button('Place order')?.disabled).toBe(true);
+      expect(page().placeOrder()).toBe(false);
+    });
+
+    it.each([
+      ['the address', () => page().form.controls.city.setValue('Lusail')],
+      ['the basket', () => TestBed.inject(CartStore).setQuantity('p1', 2)],
+    ])('does not take a reply for %s as it was before', (_, change) => {
+      page().quote.ask();
+      const request = controller.expectOne(QUOTE);
+      change();
+      request.flush(quoted());
+
+      expect(page().quote.current()).toBeNull();
+      expect(page().quote.asking()).toBe(false);
+    });
+
+    it('keeps the newer quote when an older reply lands after it', () => {
+      page().quote.ask();
+      page().quote.ask();
+      const [older, newer] = controller.match(QUOTE);
+      newer.flush(quoted({ total: 20 }));
+      older.flush({ title: 'Down', status: 500 }, { status: 500, statusText: 'Error' });
+
+      expect(page().quote.current()?.total).toBe(20);
+      expect(page().error()).toBeNull();
+    });
+
+    it('cannot be asked for until the address is whole', async () => {
+      page().form.controls.city.setValue('');
+      await settle();
+
+      expect(button('Get quote')?.disabled).toBe(true);
+      expect(page().quote.ask()).toBe(false);
+      controller.expectNone(QUOTE);
+    });
+
+    it('shows a refused code in the platform’s words, and a quote without it clears them', async () => {
+      page().code.setValue('NOPE');
+      page().quote.ask();
+      controller.expectOne(QUOTE).flush(
+        { title: 'Unprocessable', status: 422, code: 'order.code_unknown', detail: 'The code NOPE is not known.' },
+        { status: 422, statusText: 'Unprocessable' },
+      );
+      await settle();
+      expect(fixture.nativeElement.querySelector('app-error-banner').textContent).toContain(
+        'The code NOPE is not known.',
+      );
+      expect(page().quote.current()).toBeNull();
+
+      page().code.setValue('');
+      getQuote();
+      expect(page().error()).toBeNull();
+    });
+
+    it('puts a 400 on the address under its control, as the order’s is', async () => {
+      page().quote.ask();
+      controller.expectOne(QUOTE).flush(
+        { title: 'Invalid', status: 400, errors: { 'ShippingAddress.City': ['Too long.'] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await settle();
+
+      expect(page().fieldErrors().city).toEqual(['Too long.']);
+    });
+
+    it('names a line by the cart where the quote has no name for it', () => {
+      getQuote({ lines: [{ ...quoted().lines[0], productName: null }] });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="order-summary"]').textContent)
+        .toContain('Widget');
+    });
+
+    it('shows the new figures when the total has changed, and waits to be told again', async () => {
+      const first = await refuseTotal();
+      // The old figures are gone while the new ones are on their way.
+      expect(page().quote.current()).toBeNull();
+
+      controller.expectOne(QUOTE).flush(quoted({ total: 12, upperBound: 13 }));
+      await settle();
+
+      expect(changedNote()).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="order-total"]').textContent)
+        .toContain('£12.00');
+      expect(page().error()?.detail).toContain('now costs 12.00 GBP');
+      expect(navigate).not.toHaveBeenCalled();
+      controller.expectNone(ORDERS);
+
+      page().placeOrder();
+      const again = controller.expectOne(ORDERS);
+      expect(again.request.body).toMatchObject({
+        commandId: first.commandId, quotedTotal: 12, quotedUpperBound: 13,
+      });
+      again.flush('44444444-4444-4444-4444-444444444444');
+      await settle();
+      expect(navigate).toHaveBeenCalledOnce();
+    });
+
+    it('drops the note about a changed total once the order is priced anew', async () => {
+      await refuseTotal();
+      controller.expectOne(QUOTE).flush(quoted({ total: 12 }));
+      getQuote();
+      await settle();
+
+      expect(changedNote()).toBeNull();
+      expect(page().error()).toBeNull();
+    });
+
+    it('asks for no new figures into an open window, and leaves none standing', async () => {
+      page().placeOrder();
+      const order = controller.expectOne(ORDERS);
+      TestBed.inject(RateLimitWindows).forPartition('authenticated').open({
+        kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30,
+      });
+      order.flush(
+        { status: 422, code: 'order.total_changed' },
+        { status: 422, statusText: 'Unprocessable' },
+      );
+      await settle();
+
+      controller.expectNone(QUOTE);
+      expect(page().quote.current()).toBeNull();
+    });
+
+    it('signs in on a 401 and asks once more', async () => {
+      page().quote.ask();
+      controller.expectOne(QUOTE).flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+
+      expect(signIn).toHaveBeenCalledOnce();
+      controller.expectOne(QUOTE).flush(quoted());
+      expect(page().quote.current()).not.toBeNull();
+      expect(page().error()).toBeNull();
+    });
+
+    it('starts again for a different buyer, the code included', async () => {
+      page().code.setValue('SPRING');
+      page().quote.ask();
+      const request = controller.expectOne(QUOTE);
+      user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
+      await settle();
+      request.flush(quoted());
+
+      expect(page().code.value).toBe('');
+      expect(page().quote.current()).toBeNull();
     });
   });
 });

@@ -34,6 +34,8 @@ export interface DisplayError {
    */
   readonly retryAfterIsFallback?: boolean;
   readonly correlationId?: string;
+  /** 422 only: which rule refused it, for a page that answers one of them itself. */
+  readonly code?: string;
   /** 403 only. Taken from the route's metadata, never from the response. */
   readonly permission?: string;
 }
@@ -111,7 +113,7 @@ export function mapError(
       };
 
     case 422:
-      return { ...base, kind: 'rule' };
+      return { ...base, kind: 'rule', code: body.code };
 
     case 429: {
       // An empty header is tested for before it is parsed, because `Number('')`

@@ -47,7 +47,7 @@ describe('CartStore', () => {
   });
 
   describe('version', () => {
-    // The counter `CheckoutHandoff` and `CartPage` compare a quote against.
+    // The counter checkout compares its quote against.
     it('moves on every mutation that changes the basket', () => {
       const versions = [store.version()];
 

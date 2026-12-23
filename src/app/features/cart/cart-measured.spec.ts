@@ -56,7 +56,7 @@ describe('CartPage, for a product sold by measure', () => {
     );
   };
 
-  it('moves by its own step, floored at one of them, and is quoted at the exact decimal', () => {
+  it('moves by its own step, floored at one of them, and stays on the exact decimal', () => {
     expect(stepper('−').disabled).toBe(true);
 
     for (let tap = 0; tap < 2; tap++) {
@@ -68,50 +68,6 @@ describe('CartPage, for a product sold by measure', () => {
     expect(fixture.nativeElement.textContent).toContain('0.3 kg');
     expect(fixture.nativeElement.textContent).toContain('€10.00 / kg');
 
-    fixture.componentInstance.getQuote();
-    const request = controller.expectOne((r) => r.url.includes('/quote'));
-    expect(request.request.body.lines).toEqual([{ productId: 'p3', quantity: 0.3 }]);
-    request.flush({
-      currency: 'EUR',
-      lines: [],
-      total: 0,
-      authorisationAmount: 0,
-      unpriced: [],
-    });
-  });
-
-  const quoteOf = async (total: number, authorisationAmount: number) => {
-    fixture.componentInstance.getQuote();
-    controller
-      .expectOne((r) => r.url.includes('/quote'))
-      .flush({
-        currency: 'EUR',
-        lines: [
-          {
-            productId: 'p3',
-            name: 'Apples',
-            amount: 10,
-            quantity: 0.1,
-            lineTotal: 1,
-            unit: 'KGM',
-            quantityStep: 0.1,
-          },
-        ],
-        total,
-        authorisationAmount,
-        unpriced: [],
-      });
-    await fixture.whenStable();
-    fixture.detectChanges();
-    return fixture.nativeElement.querySelector('[data-testid="up-to"]') as HTMLElement | null;
-  };
-
-  it('says the most it may come to, as the BFF sent it, beside the total', async () => {
-    expect((await quoteOf(1, 1.1))?.textContent).toContain('Up to €1.10');
-    expect(fixture.nativeElement.textContent).toContain('0.1 kg × €10.00');
-  });
-
-  it('says no more than the total where the two are one', async () => {
-    expect(await quoteOf(1, 1)).toBeNull();
+    expect(TestBed.inject(CartStore).lines()[0].quantity).toBe(0.3);
   });
 });

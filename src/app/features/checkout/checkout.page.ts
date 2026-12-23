@@ -6,14 +6,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { merge } from 'rxjs';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel,
-  IonList, IonListHeader, IonNote, IonSpinner, IonTitle, IonToolbar,
+  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonNote,
+  IonSpinner, IonTitle, IonToolbar,
 } from '@ionic/angular';
 import { OrderingApi } from '@core/api/ordering.api';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { AuthService } from '@core/auth/auth.service';
-import { Address, PERMISSIONS, PlaceOrderCommand, SubstitutionPolicy } from '@core/api/types';
+import {
+  Address, PERMISSIONS, PlaceOrderCommand, QuoteOrderQuery, SubstitutionPolicy,
+} from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
@@ -22,24 +25,27 @@ import { RateLimitWindows } from '@core/errors/rate-limit';
 import { FormSends } from '@core/flows/form-sends';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
-import { MoneyPipe } from '@shared/money.pipe';
-import { QuantityPipe } from '@shared/quantity.pipe';
 import { notSentError } from '@shared/not-sent-error';
 import { ADDRESS_FIELDS, AddressField, splitAddressErrors } from '@shared/address/address-errors';
 import { countryOptions } from '@shared/address/countries';
+import { CheckoutQuote, orderContent } from './checkout-quote';
+import { OrderSummaryComponent } from './order-summary.component';
+
+/** The order costs more than the quote it was sent with (Ordering's `OrderErrors.TotalChanged`). */
+const TOTAL_CHANGED = 'order.total_changed';
 
 /**
- * Spec §5.3. The address form mirrors `AddressDto`. The currency is the quote's
- * and is not picked again, because pricing in one currency and ordering in
- * another is two different numbers with one label.
+ * Spec §5.3. The address form mirrors `AddressDto`. The order is priced here, where the
+ * address is (`client-architecture.md` §25), in the currency chosen in the cart, and is
+ * placed in its quote's: pricing in one and ordering in another is two numbers with one label.
  */
 @Component({
   selector: 'app-checkout',
   standalone: true,
   imports: [
-    IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel,
-    IonList, IonListHeader, IonNote, IonSpinner, IonTitle, IonToolbar, ReactiveFormsModule,
-    ErrorBannerComponent, MoneyPipe, QuantityPipe,
+    IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonNote,
+    IonSpinner, IonTitle, IonToolbar, ReactiveFormsModule,
+    ErrorBannerComponent, OrderSummaryComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -119,43 +125,23 @@ import { countryOptions } from '@shared/address/countries';
             </select>
           </ion-item>
 
-          <!-- A spent quote is cleared before the navigation away resolves, and this
-               view renders once more with none, so it is read under a guard. -->
-          @if (handoff.quote(); as quote) {
-            <!-- Every number is read off the quote and formatted, never added up here
-                 (client-architecture.md §9). -->
-            <ion-list data-testid="order-summary">
-              <ion-list-header><ion-label i18n="@@checkout.summary">Order summary</ion-label></ion-list-header>
-              @for (line of quote.lines; track line.productId) {
-                <ion-item>
-                  <ion-label>{{ line.name }}</ion-label>
-                  <ion-note slot="end">
-                    {{ line.quantity | quantity: line.unit }} × {{ line.amount | money: quote.currency }} =
-                    {{ line.lineTotal | money: quote.currency }}
-                  </ion-note>
-                </ion-item>
-              }
-              <ion-item>
-                <ion-label><strong i18n="@@detail.total">Total</strong></ion-label>
-                <ion-note slot="end"><strong>{{ quote.total | money: quote.currency }}</strong></ion-note>
-              </ion-item>
-              @if (quote.authorisationAmount > quote.total) {
-                <ion-item data-testid="up-to">
-                  <ion-label>
-                    <h3 i18n="@@checkout.upTo">Up to</h3>
-                    <p i18n="@@checkout.upToNote">
-                      You pay for what is packed. It can weigh more than you asked for, and never
-                      costs more than this unless you agree.
-                    </p>
-                  </ion-label>
-                  <ion-note slot="end">{{ quote.authorisationAmount | money: quote.currency }}</ion-note>
-                </ion-item>
-              }
-            </ion-list>
+          <ion-item>
+            <ion-input label="Discount code" i18n-label="@@checkout.code" [formControl]="code"
+              [autocapitalize]="'off'"></ion-input>
+          </ion-item>
 
-            <ion-item>
-              <ion-note i18n="@@checkout.currency">Ordering in {{ quote.currency }}, carried from the quote.</ion-note>
-            </ion-item>
+          <ion-button expand="block" type="button" fill="outline" (click)="quote.ask()"
+            [disabled]="form.invalid || !canPrice() || quote.asking() || rateLimit.blocked()">
+            @if (quote.asking()) {
+              <ion-spinner name="dots" aria-hidden="true"></ion-spinner>
+              <ng-container i18n="@@checkout.quoting"> Getting quote…</ng-container>
+            } @else {
+              <ng-container i18n="@@checkout.getQuote">Get quote</ng-container>
+            }
+          </ion-button>
+
+          @if (quote.current(); as q) {
+            <app-order-summary [quote]="q" [changed]="quote.changed()" />
           }
 
           <!-- rateLimit.blocked(): the banner above is counting the window down (spec
@@ -163,7 +149,7 @@ import { countryOptions } from '@shared/address/countries';
                while the request is out, so that a double-click still reaches the
                platform (client-architecture.md §4). -->
           <ion-button expand="block" type="submit"
-            [disabled]="form.invalid || identity.isSpent() || !handoff.quote() || rateLimit.blocked()">
+            [disabled]="form.invalid || identity.isSpent() || !quote.current() || rateLimit.blocked()">
             @if (submitting()) {
               <ion-spinner name="dots" aria-hidden="true"></ion-spinner>
               <ng-container i18n="@@checkout.placing"> Placing order…</ng-container>
@@ -211,7 +197,7 @@ export class CheckoutPage {
    */
   protected readonly signedOut = computed(() => this.auth.user()() === null);
   private readonly cart = inject(CartStore);
-  protected readonly handoff = inject(CheckoutHandoff);
+  private readonly handoff = inject(CheckoutHandoff);
   private readonly router = inject(Router);
 
   /**
@@ -241,6 +227,12 @@ export class CheckoutPage {
    * the address, so that choosing here does not hold back the saved one.
    */
   readonly substitution = new FormControl<SubstitutionPolicy>('ask', { nonNullable: true });
+
+  /**
+   * One code, sent as the platform's list of them. Apart from `form` for the reason
+   * `substitution` is; what it takes off, and whether it is known, the quote says.
+   */
+  readonly code = new FormControl('', { nonNullable: true });
 
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly fieldErrorsState = signal<Partial<Record<AddressField, readonly string[]>>>({});
@@ -278,11 +270,31 @@ export class CheckoutPage {
 
   private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
 
+  readonly quote = new CheckoutQuote({
+    ordering: this.ordering,
+    auth: this.auth,
+    replay: this.replay,
+    rateLimit: this.rateLimit,
+    cartVersion: this.cart.version,
+    content: () => this.content(),
+    error: this.errorState,
+    show: (error) => this.show(error),
+  });
+
+  /** Something to price and a currency to price it in; the form's own state is not a signal. */
+  protected readonly canPrice = computed(
+    () => !this.cart.isEmpty() && this.handoff.currency() !== null,
+  );
+
   /** Orders out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
 
   constructor() {
-    this.form.valueChanges.subscribe(() => this.identity.onEdit());
+    merge(this.form.valueChanges, this.code.valueChanges).subscribe(() => {
+      this.identity.onEdit();
+      this.quote.drop();
+    });
+    // Not part of what is priced, so the quote stands.
     this.substitution.valueChanges.subscribe(() => this.identity.onEdit());
 
     for (const field of ADDRESS_FIELDS) {
@@ -316,9 +328,10 @@ export class CheckoutPage {
         this.prefilled = false;
         this.saveAddress.reset();
         this.substitution.reset();
-        this.errorState.set(null);
-        this.fieldErrorsState.set({});
-        this.replay.rearm();
+        this.code.reset();
+        this.quote.drop();
+        this.show(null);
+        this.replay.rearmAll();
         // A new form entry, as after a success: the old id was the previous
         // buyer's command, and idempotency keys on the subject anyway.
         this.identity.onSuccess();
@@ -401,6 +414,7 @@ export class CheckoutPage {
           },
           { emitEvent: false },
         );
+        this.quote.drop();
         // With no event nothing else tells this OnPush view the form changed.
         this.changeDetector.markForCheck();
       },
@@ -415,28 +429,18 @@ export class CheckoutPage {
     // good. A press then must send nothing. A request still out is no reason to
     // refuse: a second press goes under the same id, and the platform answers it
     // `request.in_progress` (`client-architecture.md` §4).
-    const quote = this.handoff.quote();
-    if (quote === null) return false;
-
-    const address = this.form.getRawValue();
+    const quote = this.quote.current();
+    const content = this.content();
+    if (quote === null || content === null) return false;
 
     const command: PlaceOrderCommand = {
       commandId: this.identity.begin(),
-      items: this.cart.lines().map((line) => ({
-        productId: line.productId,
-        quantity: line.quantity,
-      })),
-      shippingAddress: {
-        line1: address.line1,
-        // The backend reads null as no second line. An empty string would be a
-        // second line that happens to be blank.
-        line2: address.line2.trim() === '' ? null : address.line2,
-        city: address.city,
-        postalCode: address.postalCode,
-        country: address.country,
-      },
+      ...content,
       currency: quote.currency,
       substitution: this.substitution.value,
+      // What the buyer was shown, so that an order that costs more is refused and not placed.
+      quotedTotal: quote.total,
+      quotedUpperBound: quote.upperBound,
     };
 
     this.inFlightState.update((count) => count + 1);
@@ -451,8 +455,7 @@ export class CheckoutPage {
         this.inFlightState.update((count) => count - 1);
         if (!landed()) return;
         this.replay.rearm();
-        this.errorState.set(null);
-        this.fieldErrorsState.set({});
+        this.show(null);
         this.identity.onSuccess();
         this.spendQuote();
         this.keepAddressIfAsked(command.shippingAddress);
@@ -462,12 +465,7 @@ export class CheckoutPage {
         this.inFlightState.update((count) => count - 1);
         if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
-        this.errorState.set(displayed);
-        // Replaced, not merged: each response is the whole of what the platform
-        // says about the order just sent.
-        this.fieldErrorsState.set(
-          displayed.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {},
-        );
+        this.show(displayed);
         this.identity.onFailure(displayed);
 
         // The order exists, and the platform has let its result go, so there is
@@ -490,11 +488,33 @@ export class CheckoutPage {
         // id this page still holds.
         if (displayed.kind === 'signIn') this.signInAndReplay();
 
+        // Nothing was placed, and the figures on screen are no longer the order's.
+        if (displayed.code === TOTAL_CHANGED) this.quote.askAgain();
+
         // Every other failure leaves the page and the id as they are, so the
         // next press is a replay and not a second order.
       },
     });
     return true;
+  }
+
+  /** What an order placed now would hold, for its quote and for the order alike. */
+  private content(): QuoteOrderQuery | null {
+    const currency = this.handoff.currency();
+    if (currency === null || this.cart.isEmpty() || this.form.invalid) return null;
+
+    return orderContent(this.cart.lines(), this.form.getRawValue(), currency, this.code.value);
+  }
+
+  /**
+   * Replaced, not merged: each response is the whole of what the platform says about
+   * what was just sent.
+   */
+  private show(displayed: DisplayError | null): void {
+    this.errorState.set(displayed);
+    this.fieldErrorsState.set(
+      displayed?.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {},
+    );
   }
 
   /**
@@ -511,7 +531,7 @@ export class CheckoutPage {
         if (this.sends.awaited()) return null;
         // Without a quote the button is dead, so the line does not say to press it.
         const unsent = notSentError();
-        return this.handoff.quote() === null ? { ...unsent, detail: null } : unsent;
+        return this.quote.current() === null ? { ...unsent, detail: null } : unsent;
       },
     });
   }
@@ -529,10 +549,11 @@ export class CheckoutPage {
 
   /**
    * For each answer that says an order exists: a 200, `command.already_committed`
-   * and `command.id_reused`. The quote goes with the basket, since `quoteGuard`
-   * opens this page on any quote the handoff holds.
+   * and `command.id_reused`. The currency goes with the basket it was chosen for,
+   * so that `checkoutGuard` lets nobody back in on it.
    */
   private spendQuote(): void {
+    this.quote.drop();
     this.cart.clear();
     this.handoff.clear();
   }
