@@ -284,8 +284,7 @@ describe('CheckoutPage', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
-    // `quoteGuard` opens checkout on this, so a quote left here would let the
-    // buyer back in with an empty cart.
+    // The currency goes with the basket it was chosen for.
     expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
     expect(navigate).toHaveBeenCalledWith([
       '/tabs/cart/placed', '44444444-4444-4444-4444-444444444444',
