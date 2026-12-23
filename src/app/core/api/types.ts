@@ -339,6 +339,33 @@ export interface OrderLineDetail extends OrderLineSummary {
   readonly unit: string | null;
   /** What was asked for at checkout; zero on a line added while packing. */
   readonly orderedQuantity: number | null;
+  /** A positive amount off `lineTotal`. Null, as `tax` is, on a row older than the member. */
+  readonly discount: Money | null;
+  readonly tax: Money | null;
+}
+
+/**
+ * Web.Bff/Orders/OrderResponses.cs — `ChargeFacts`: what the order costs beside its lines.
+ * `kind` is an open code, so one the client has no words for is shown as sent.
+ */
+export interface ChargeFacts {
+  readonly kind: string;
+  /** Before `discount` and any tax added to it. */
+  readonly amount: Money;
+  readonly discount: Money;
+  readonly tax: Money;
+}
+
+/** Web.Bff/Orders/OrderResponses.cs — `BreakdownFacts`: what the total is made of. */
+export interface BreakdownFacts {
+  readonly subtotal: Money;
+  /** Off the lines and the charges together, a positive amount. */
+  readonly discount: Money;
+  readonly chargesTotal: Money;
+  /** Already in the prices where `pricesIncludeTax`, and added to them otherwise. */
+  readonly tax: Money;
+  readonly pricesIncludeTax: boolean;
+  readonly charges: readonly ChargeFacts[];
 }
 
 /** Web.Bff/Orders/OrderResponses.cs — `PaymentFacts`. A decline has none; the status says so. */
@@ -392,6 +419,36 @@ export interface OrderDetail extends Omit<OrderSummary, 'lines'> {
   readonly packedAt: string | null;
   /** The one open proposal, if any. */
   readonly proposal: ProposalFacts | null;
+  /** Null where the row cannot say what makes up the total it shows. */
+  readonly breakdown: BreakdownFacts | null;
+  /** When its newest receipt was issued; `OrderReceipts` is what the receipts say. */
+  readonly receiptIssuedAt: string | null;
+}
+
+/**
+ * Receipts.Application/Orders/GetReceipts/OrderReceiptsView.cs — `ReceiptView`. `kind` and
+ * `state` are each a `string` for the reason `OrderSummary.status` is. Its refusal reason is
+ * staff's and always null to a customer, so it is left out.
+ */
+export interface Receipt {
+  readonly receiptId: string;
+  /** `sale` or `refund`. */
+  readonly kind: string;
+  /** `pending`, `issued`, `refused` or `abandoned`. */
+  readonly state: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly issuedAt: string | null;
+  readonly fiscalReference: string | null;
+  /** Whoever holds this, or the code, can open the receipt, so neither is stored or logged. */
+  readonly verificationUrl: string | null;
+  readonly verificationCode: string | null;
+}
+
+/** Receipts.Application/Orders/GetReceipts/OrderReceiptsView.cs — `OrderReceiptsView`, the sale's first. */
+export interface OrderReceipts {
+  readonly orderId: string;
+  readonly receipts: readonly Receipt[];
 }
 
 /**

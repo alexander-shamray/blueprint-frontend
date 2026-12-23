@@ -25,6 +25,7 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { AMENDABLE_READ_MS, canBeAmended } from './order-changes';
 import { OrderLinesComponent } from './order-lines.component';
 import { OrderProposalComponent } from './order-proposal.component';
+import { OrderReceiptsComponent } from './order-receipts.component';
 import { ProposalReply } from './proposal-reply';
 
 /** One row of the timeline: a fact the BFF supplied, or a step it has not reached. */
@@ -84,7 +85,7 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
     DatePipe, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel,
     IonList, IonListHeader, IonNote, IonRefresher, IonRefresherContent, IonText, IonTitle,
     IonToolbar, ErrorBannerComponent, MoneyPipe, OrderLinesComponent, OrderProposalComponent,
-    OrderStatusComponent, SkeletonListComponent,
+    OrderReceiptsComponent, OrderStatusComponent, SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -171,6 +172,10 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
               </ion-item>
             }
           </ion-list>
+        }
+
+        @if (o.receiptIssuedAt; as issuedAt) {
+          <app-order-receipts [orderId]="o.orderId" [issuedAt]="issuedAt" />
         }
 
         @if (cancelled()) {
