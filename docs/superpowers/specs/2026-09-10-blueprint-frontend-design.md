@@ -269,11 +269,21 @@ hidden, because the BFF states the gap instead of failing. The reply's `total`
 is shown, never a client-side sum. Requires sign-in; the button prompts for
 it. **Checkout** is enabled when a quote exists with no unpriced lines.
 
+> **Superseded on 2026-12-23** by `docs/client-architecture.md` §25 (#845).
+> The cart asks for no quote. It takes the currency, and **Checkout** asks for
+> a sign-in where there is none and opens the next page.
+
 ### 5.3 Checkout
 
 Address form bound to `AddressDto`'s five fields with the same required set
 (`line2` optional), the currency carried from the quote, and one **Place
 order** button.
+
+> **Extended on 2026-12-23** by `docs/client-architecture.md` §25 (#845). The
+> currency is carried from the cart, a discount code may be entered, and **Get
+> quote** asks Ordering's `POST /api/v1/orders/quote` for the whole breakdown.
+> **Place order** needs a quote of the form as it stands, and a total that has
+> changed since is shown and agreed to again.
 
 **Command id lifecycle.** A UUID is minted when the page is entered and stored
 with the form. Every submission uses that id. A network failure or a 5xx keeps
@@ -396,6 +406,10 @@ reply dropped if it belongs to an order or a buyer the page has since left,
 and one replay after a sign-in on a 401, sent only when the same buyer is
 signed in afterwards. After a 204 the page reads the order again and says the
 progress follows once the read records it.
+
+> **Extended on 2026-12-23** by `docs/client-architecture.md` §25 (#845). The
+> detail shows what makes up the total, and, once one is issued, the order's
+> receipts from `GET /api/v1/receipts/{orderId}`.
 
 ### 5.8 Assistant
 
