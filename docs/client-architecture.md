@@ -434,6 +434,11 @@ refund is a further step and never replaces the ending it followed.
 
 ## 8. The BFF names the gap rather than dropping the line
 
+> **Superseded by §25.** The client no longer asks the BFF for a quote.
+> Ordering refuses an order it cannot price and says how many products it had
+> no price for, so the cart hints at a line listed in another currency and the
+> quote's refusal is shown as sent. The section is kept as written.
+
 `Web.Bff/Endpoints/QuoteResponse.cs` carries an `Unpriced` list, and documents
 why: those are "the products asked about that Catalog returned no price for —
 unknown, unpublished, or priced in another currency. Named rather than omitted:
@@ -449,6 +454,10 @@ The BFF went to the trouble of stating the gap; the screen is where stating it
 has to mean something.
 
 ## 9. The total is the BFF's, and the client never computes money
+
+> **Superseded in part by §25.** The rule stands: the client computes no
+> money. The figures are Ordering's now and not the BFF's, and the currency
+> comes from the cart through `checkoutGuard`, which took `quoteGuard`'s place.
 
 `QuoteResponse.cs` says why the total is computed server-side at all: "the total
 is computed here because every client would otherwise compute it, and two
@@ -3242,3 +3251,58 @@ the interval. A failed read does raise the banner here, unlike §23's: a packer
 works from the queue as it stands, and one gone stale in silence sends them to
 an order somebody else holds. No time is counted: the page shows when a claim
 lapses and when a proposal expires as they were sent, for §23's reason.
+
+---
+
+## 25. The quote is Ordering's, asked where the address is, and a receipt is read on request
+
+**The fact.** An order costs more than its lines: a charge for delivery, a
+discount a code brings, and tax. Ordering works all of it out and answers with
+the whole breakdown at `POST /v1/orders/quote`, under the same rules as the
+order itself. The BFF's older quote knows only the lines and is to be retired.
+The design is `blueprint-backend`'s, in its spec
+`2026-12-04-order-amounts-and-receipts-design.md`, whose §5.6 and §6.5 are the
+client's part. This section supersedes §8 and the BFF's place in §9, and where
+§12 says that the cart asks for a quote or that the handoff holds one, this is
+what replaced it.
+
+**The quote moved from the cart to checkout.** A charge can depend on the
+destination, so Ordering refuses to quote without an address, and only checkout
+has one. The cart therefore shows listing prices, takes the currency and hands
+that over. The alternatives were to quote the cart from the saved address, which
+many buyers do not have, and to keep the BFF's figure in the cart, which would
+have shown one total and then a higher one a page later.
+
+**What is lost is the name of an unpriced line.** The BFF named each product it
+had no price for, and Ordering's refusal counts them. The cart says of a line
+listed in another currency that it may have no price in the chosen one. That is
+a hint and blocks nothing, since a product can have a price the listing did not
+show.
+
+**A quote stands for one basket, address and code.** `CheckoutQuote` drops it
+when any of them changes, whichever screen changed it, and Place order needs one
+that stands. The substitution policy is not priced, so changing it keeps the
+quote. The buyer asks with a button: a quote on every edit would spend the
+gateway's shared bucket (§10) on half-typed addresses.
+
+**The order carries the figures the buyer saw.** `quotedTotal` and
+`quotedUpperBound` go with the command, and Ordering refuses with
+`order.total_changed` when either is lower than its own. Nothing was placed, so
+the page takes the old figures down, asks for new ones and says that they
+changed. It never places the order again by itself: agreeing to a higher price
+is the buyer's to do. The command id stays, as after any refusal that is not a
+validation one (§4). `DisplayError.code` exists for this, because `detail` is
+prose (§5).
+
+**Breakdown rows are read and never derived.** One component draws them for a
+quote and for a placed order, from `shared/`. A discount or a tax of zero has no
+row, and a free charge has one, because free delivery is worth saying. Whether
+tax is inside the prices is the platform's word, and the row says which. A
+charge's kind is an open code: one the client has no words for is shown as sent.
+
+**A receipt is read when the buyer asks for it.** The order's detail says when
+the newest receipt was issued, and until it does the page offers nothing, since
+a deployment without fiscal receipts does not run the service at all. What
+verifies a receipt also opens it, so it is fetched by a press, past the
+browser's cache, held only by the order on screen and dropped with it. A receipt
+issued later brings the button back and leaves the ones shown in place.

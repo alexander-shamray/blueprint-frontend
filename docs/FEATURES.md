@@ -27,9 +27,12 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
 - The cart survives a restart and belongs to the customer who adopted it, so
   the next one to sign in on a shared device does not get it (§12,
   [`src/app/core/cart/`](../src/app/core/cart/)).
-- Checkout runs on the BFF's quote and cannot open without one, a product the
-  platform could not price is named, and the client never computes money (§8,
-  §9, [`quote.guard.ts`](../src/app/core/cart/quote.guard.ts)).
+- An order is placed on Ordering's own quote, which shows every charge,
+  discount and tax and takes a discount code; the client never computes money
+  (§9, §25,
+  [`checkout-quote.ts`](../src/app/features/checkout/checkout-quote.ts)).
+- A total that has changed since the quote is shown and agreed to again before
+  anything is placed (§25).
 - For goods weighed at packing, the buyer sees the most the order may come to
   before placing it, and says whether a missing product may be replaced (§23,
   [`checkout.page.ts`](../src/app/features/checkout/checkout.page.ts)).
@@ -51,6 +54,9 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
 - An order can be cancelled while the platform allows it, and the page says
   why once it no longer can (§7,
   [`order-detail.page.ts`](../src/app/features/orders/order-detail.page.ts)).
+- An order shows what makes up its total, and its fiscal receipts once they are
+  issued (§25,
+  [`order-receipts.component.ts`](../src/app/features/orders/order-receipts.component.ts)).
 - A change proposed while an order is packed is shown to the buyer with its new
   total, to accept or decline (§23,
   [`order-proposal.component.ts`](../src/app/features/orders/order-proposal.component.ts)).
