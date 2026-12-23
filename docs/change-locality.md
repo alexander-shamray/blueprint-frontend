@@ -176,8 +176,17 @@ One worktree and one branch per agent, via `/branch`. Safe to run at once:
 | one slice under `src/app/features/**` and its specs | one directory each under `features/`; the tree is the inventory |
 | one area under `src/app/core/**` and its specs | never two agents on `core/errors` or `core/auth` at once |
 | `src/app/shared/**` | one agent only; every feature imports it |
-| one of `.github/**`, `android/**`, `ios/**`, or one document under `docs/` | one document per agent |
+| one of `.github/**`, `android/**`, `ios/**`, or one document under `docs/` | one document per agent, but for the shared documents below |
 | `.claude/**` | one agent only: `ship.md` is one file |
+
+**A shared document is no agent's.** `.harness/config.json` names them under
+`shared_documents`, and `docs/commands/dispatch.md` *Shared documents* says how
+two groups amend one at once. What earns a document its place is that changes
+add to it. `client-architecture.md` qualifies although some changes edit a
+paragraph in place: a decision is a new section, and an old one is superseded
+with its claim kept (§6), so most changes only insert. `FEATURES.md` is a
+list with an entry per capability. A document whose changes mostly edit the
+paragraphs already there, as `testing.md`'s do, stays one agent's.
 
 ### Two agents inside one area
 
