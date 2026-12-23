@@ -258,6 +258,31 @@ class Wiring(unittest.TestCase):
         self.assertIn('[ "$head" = "$GITHUB_REPOSITORY" ] ||', step)
         self.assertIn("      pull-requests: read\n", legs)
 
+    def test_a_red_main_already_open_is_told_of_jobs_no_runner_took(self) -> None:
+        for name, job in (("ci.yml", "main-red"), ("main-red-rerun.yml", "file")):
+            with self.subTest(workflow=name):
+                steps = _code(name).split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[1]
+                filing, checkout, beside, record = re.split(r"^      - ", steps, flags=re.M)[1:]
+                commented = filing.split('if [ -n "$open" ]; then\n', 1)[1]
+                commented = commented.split("\n          else\n", 1)[0]
+                self.assertRegex(commented, r'^ +gh issue comment "\$open" ')
+                self.assertTrue(commented.endswith(
+                    '\n            echo "commented=$open" >> "$GITHUB_OUTPUT"'))
+                self.assertIn("uses: actions/checkout@", checkout)
+                self.assertTrue(checkout.startswith(
+                    "if: steps.file.outputs.issue != '' || steps.file.outputs.commented != ''\n"))
+                self.assertIn("\n        if: steps.file.outputs.commented != ''\n", beside)
+                self.assertIn("\n          ISSUE: ${{ steps.file.outputs.commented }}\n", beside)
+                self.assertIn(
+                    '\n        run: bash .github/main-red/record.sh --beside "$ISSUE"\n', beside)
+                self.assertIn("\n        if: steps.file.outputs.issue != ''\n", record)
+                self.assertIn('\n        run: bash .github/main-red/record.sh "$ISSUE"\n', record)
+                # What the recorder reads of the run is the same run in both steps.
+                for key in ("GH_TOKEN", "GH_REPO", "RUN_ID", "RUN_URL", "HEAD_SHA"):
+                    line = re.search(rf"^ +{key}: .+$", record, re.M)
+                    self.assertIsNotNone(line, key)
+                    self.assertIn(line[0], beside)
+
     def test_each_tools_suite_no_code_job_runs_is_filed_as_code_by_a_name_of_its_own(self) -> None:
         # record.sh reads a failed test's id alone, whose module name is all that says whose it is.
         job = _code("ci.yml").split("\n  gate-suites-all:\n", 1)[1]
