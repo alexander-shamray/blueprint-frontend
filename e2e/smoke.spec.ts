@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { publishProduct, requireGateway, signIn } from './helpers';
+import { publishProduct, quoteCheckout, requireGateway, signIn } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await requireGateway(request);
@@ -23,23 +23,13 @@ test('demo browses, quotes, orders and tracks the ending', async ({ page }) => {
   await addButtons.nth(0).click();
   await addButtons.nth(1).click();
 
-  // Quote.
+  // Quote, at checkout: Ordering prices the order whole, delivery included, so it needs the
+  // address first.
   await page.getByRole('tab', { name: 'Cart' }).click();
-  await page.getByRole('button', { name: 'Get quote' }).click();
-  // The basket, and labelled as one. The quote POSTs the cart's quantities and
-  // CheckoutEndpoints.cs totals the line totals, so "Total:" is a true
-  // statement about the customer's basket — which it was not under the old
-  // GET, where this line had to look for "Quoted unit prices:" instead
-  // (ADR-045).
-  await expect(page.getByText(/Total:/)).toBeVisible();
+  await page.getByRole('button', { name: 'Checkout' }).click();
+  await quoteCheckout(page);
 
   // Place.
-  await page.getByRole('button', { name: 'Checkout' }).click();
-  await page.getByLabel('Line 1').fill('1 Example Street');
-  await page.getByLabel('City').fill('Doha');
-  await page.getByLabel('Postal code').fill('00000');
-  // A select of countries by name, whose value is the ISO code that is sent.
-  await page.getByLabel('Country').selectOption('QA');
   await page.getByRole('button', { name: 'Place order' }).click();
 
   // The page's only real heading is the <h2> "Order"; "Order placed" is the

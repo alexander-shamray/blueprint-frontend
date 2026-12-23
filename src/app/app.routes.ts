@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { PERMISSIONS } from '@core/api/types';
 import { permissionGuard } from '@core/auth/permission.guard';
 import { signedInGuard } from '@core/auth/signed-in.guard';
-import { quoteGuard } from '@core/cart/quote.guard';
+import { checkoutGuard } from '@core/cart/checkout.guard';
 
 /**
  * Ionic stacks pages by the first segment under `tabs`. Checkout and Order
@@ -31,7 +31,7 @@ export const routes: Routes = [
       },
       {
         path: 'cart/checkout',
-        canActivate: [quoteGuard],
+        canActivate: [checkoutGuard],
         loadComponent: () => import('@features/checkout/checkout.page').then((m) => m.CheckoutPage),
       },
       {
