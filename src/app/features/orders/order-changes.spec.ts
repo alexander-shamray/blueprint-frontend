@@ -19,6 +19,8 @@ const order = (overrides: Partial<OrderDetail> = {}): OrderDetail => ({
   authorisationAmount: eur(11),
   packedAt: null,
   proposal: null,
+  breakdown: null,
+  receiptIssuedAt: null,
   ...overrides,
 });
 
@@ -30,6 +32,8 @@ const line = (orderedQuantity: number | null, quantity: number): OrderLineDetail
   unitPrice: eur(1),
   unit: 'KGM',
   orderedQuantity,
+  discount: null,
+  tax: null,
 });
 
 describe('canBeAmended', () => {

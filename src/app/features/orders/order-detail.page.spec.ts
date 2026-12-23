@@ -42,6 +42,8 @@ function order(overrides: Partial<OrderDetail> = {}): OrderDetail {
         unitPrice: { amount: 12.5, currency: 'EUR' },
         unit: 'C62',
         orderedQuantity: 2,
+        discount: null,
+        tax: null,
       },
     ],
     asOf: '2026-10-05T10:00:01Z',
@@ -50,6 +52,8 @@ function order(overrides: Partial<OrderDetail> = {}): OrderDetail {
     authorisationAmount: null,
     packedAt: null,
     proposal: null,
+    breakdown: null,
+    receiptIssuedAt: null,
     ...overrides,
   };
 }
@@ -202,6 +206,8 @@ describe('OrderDetailPage', () => {
             unitPrice: { amount: 5, currency: 'EUR' },
             unit: 'C62',
             orderedQuantity: 2,
+            discount: null,
+            tax: null,
           },
         ],
       }),
@@ -939,6 +945,55 @@ describe('OrderDetailPage', () => {
 
     controller.expectNone((r) => r.url.endsWith('/cancel'));
     expect(page.error()).toMatchObject({ kind: 'retry', title: 'That was not sent.' });
+  });
+
+  describe('what the order costs, and its receipts', () => {
+    const eur = (amount: number) => ({ amount, currency: 'EUR' });
+    const rowsOf = (fixture: ComponentFixture<OrderDetailPage>, id: string): string[] =>
+      [...fixture.nativeElement.querySelectorAll(`[data-testid="${id}"]`)].map((el: HTMLElement) =>
+        (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('shows what makes up the total, and what a line was discounted and taxed', async () => {
+      const [kettle] = order().lines;
+      const mounted = await mountWith(
+        order({
+          lines: [{ ...kettle, discount: eur(3), tax: eur(4) }],
+          breakdown: {
+            subtotal: eur(50), discount: eur(6), chargesTotal: eur(7), tax: eur(8),
+            pricesIncludeTax: false,
+            charges: [{ kind: 'delivery', amount: eur(9), discount: eur(1), tax: eur(2) }],
+          },
+        }),
+      );
+      controller = mounted.controller;
+
+      expect(rowsOf(mounted.fixture, 'line-discount')).toEqual(['Discount −€3.00']);
+      expect(rowsOf(mounted.fixture, 'line-tax')).toEqual(['Tax €4.00']);
+      expect(rowsOf(mounted.fixture, 'subtotal')).toEqual(['Items€50.00']);
+      expect(rowsOf(mounted.fixture, 'charge')).toEqual(['Delivery€9.00']);
+      expect(rowsOf(mounted.fixture, 'discount')).toEqual(['Discount−€6.00']);
+      expect(rowsOf(mounted.fixture, 'tax')).toEqual(['Tax€8.00']);
+    });
+
+    it('offers receipts only once one is issued, and drops them with the buyer', async () => {
+      const mounted = await mountWith(order());
+      controller = mounted.controller;
+      expect(rowsOf(mounted.fixture, 'receipts')).toEqual([]);
+
+      mounted.fixture.componentInstance.load();
+      controller
+        .expectOne(`${READ}${GUID_A}`)
+        .flush(order({ receiptIssuedAt: '2026-10-06T10:00:00Z' }));
+      await mounted.fixture.whenStable();
+      mounted.fixture.detectChanges();
+      expect(rowsOf(mounted.fixture, 'receipts')).toHaveLength(1);
+
+      mounted.user.set(null);
+      await mounted.fixture.whenStable();
+      mounted.fixture.detectChanges();
+      expect(rowsOf(mounted.fixture, 'receipts')).toEqual([]);
+    });
   });
 
   describe('what the packer changed, and the change put to the buyer', () => {

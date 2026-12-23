@@ -11,6 +11,7 @@ export * from './api/ordering.api';
 export * from './api/orders.api';
 export * from './api/packing.api';
 export * from './api/product-images.api';
+export * from './api/receipts.api';
 export * from './api/saved-address.api';
 export * from './api/sse';
 export * from './api/types';

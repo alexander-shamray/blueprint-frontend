@@ -36,6 +36,8 @@ function detail(orderId: string, status: string): OrderDetail {
     authorisationAmount: null,
     packedAt: null,
     proposal: null,
+    breakdown: null,
+    receiptIssuedAt: null,
   };
 }
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { IonItem, IonLabel, IonList, IonListHeader, IonNote } from '@ionic/angular';
 import { OrderDetail } from '@core/api/types';
+import { AmountBreakdown, AmountBreakdownComponent } from '@shared/amount-breakdown.component';
 import { MoneyPipe } from '@shared/money.pipe';
 import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
 import { changeOf, upperBound } from './order-changes';
@@ -19,6 +20,7 @@ import { changeOf, upperBound } from './order-changes';
     IonList,
     IonListHeader,
     IonNote,
+    AmountBreakdownComponent,
     MoneyPipe,
     PerUnitPipe,
     QuantityPipe,
@@ -35,6 +37,20 @@ import { changeOf, upperBound } from './order-changes';
               {{ line.quantity | quantity: line.unit }} ×
               {{ line.unitPrice.amount | money: line.unitPrice.currency }}{{ line.unit | perUnit }}
             </p>
+            @if (line.discount; as discount) {
+              @if (discount.amount > 0) {
+                <p data-testid="line-discount" i18n="@@amount.lineDiscount">
+                  Discount −{{ discount.amount | money: discount.currency }}
+                </p>
+              }
+            }
+            @if (line.tax; as tax) {
+              @if (tax.amount > 0) {
+                <p data-testid="line-tax" i18n="@@amount.lineTax">
+                  Tax {{ tax.amount | money: tax.currency }}
+                </p>
+              }
+            }
             @switch (changeOf(line)) {
               @case ('changed') {
                 @if (order().packedAt) {
@@ -73,6 +89,9 @@ import { changeOf, upperBound } from './order-changes';
           >
         </ion-item>
       }
+      @if (breakdown(); as amounts) {
+        <app-amount-breakdown [amounts]="amounts" />
+      }
       @if (order().total; as total) {
         <ion-item>
           <ion-label><strong i18n="@@detail.total">Total</strong></ion-label>
@@ -101,6 +120,22 @@ export class OrderLinesComponent {
 
   protected readonly upTo = computed(() => upperBound(this.order()));
   protected readonly changeOf = changeOf;
+
+  /** Ordering's own figures, reshaped to the quote's and none of them computed. */
+  protected readonly breakdown = computed<AmountBreakdown | null>(() => {
+    const facts = this.order().breakdown;
+    if (!facts) return null;
+
+    return {
+      currency: facts.subtotal.currency,
+      pricesIncludeTax: facts.pricesIncludeTax,
+      subtotal: facts.subtotal.amount,
+      discount: facts.discount.amount,
+      chargesTotal: facts.chargesTotal.amount,
+      tax: facts.tax.amount,
+      charges: facts.charges.map(({ kind, amount }) => ({ kind, amount: amount.amount })),
+    };
+  });
 
   /** The name a line shows when the read carries none. */
   protected readonly unnamedProduct = $localize`:@@orders.unnamed:Unnamed product`;
