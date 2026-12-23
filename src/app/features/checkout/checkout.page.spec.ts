@@ -1536,6 +1536,17 @@ describe('CheckoutPage', () => {
       expect(page().error()).toBeNull();
     });
 
+    it('clears the sign-in banner when the figures asked for again needed one', async () => {
+      await refuseTotal();
+      controller.expectOne(QUOTE).flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      controller.expectOne(QUOTE).flush(quoted({ total: 12 }));
+      await settle();
+
+      expect(page().error()).toBeNull();
+      expect(changedNote()).not.toBeNull();
+    });
+
     it('starts again for a different buyer, the code included', async () => {
       page().code.setValue('SPRING');
       page().quote.ask();
