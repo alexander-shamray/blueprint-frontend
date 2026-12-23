@@ -279,7 +279,8 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
    its line as *Resume* says. (why: docs/commands/dispatch.md, *Waking*)
 
    **A watch's exit**: `to place: #<n> …`, the placement below; `watched
-   <s> s: …`, `pairs: <k> to <m>` or `ready: #<n> …`, the loop again;
+   <s> s: …`, `pairs: <k> to <m>`, `ready: #<n> …` or `narrowed: <g>`, the
+   loop;
    `running: none` or `stop file: yes`, nothing.
 
    **On an executor's exit**, `run`'s exit 2 included, run
@@ -327,9 +328,11 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
    `task`, `labels`, `depends`, `model` and `conflicts` cells as JSON to
    `<dir>/place-<n>.json`, then `tasks place --tasks <list> --run <run>
    <wave> <group> <n>`, which reads it. A `Dependabot red: <cause>` issue is
-   a `/deps` night's for this run, `depends` `none`. One that needs a human,
-   or that a low batch left open, keeps `depends` at `OWNER`; it, a `heavy:`
-   one, to split, and `waits on the owner` from `place` go in the report.
+   a `/deps` night's for this run, `depends` `none`. One whose body says
+   `Depends on <owner>/<repo>#<n>` takes that, not `OWNER`. One that needs a
+   human, or that a low batch left open, keeps `depends` at `OWNER`; it, a
+   `heavy:` one, to split, and `waits on the owner` from `place` go in the
+   report.
    For a `part landed #<n>` line of `tasks done`, `depends` is what is left's
    own, or `none`, and `task` names what is left: write it to
    `<dir>/interview/<g>-<n>-left.txt` and `comment` as step 3 does.
