@@ -48,7 +48,8 @@ INDEX_GRANTS = ("Bash(bash .claude/skills/codebase-index/scripts/cbx search:*)",
 # run's own grants, since an ungranted command is the auto classifier's to refuse. The shard runner sits among them
 # for its place in the frontmatter: it serves a target's *Ship checks*, not the sync.
 SYNC_GRANTS = ("Bash(py -3.12 .claude/scripts/sync_pr.py:*)", "Bash(bash .claude/scripts/git-worktree-sync.sh:*)",
-               "Bash(bash .claude/scripts/gh-issue-harness.sh:*)", "Bash(bash .claude/scripts/gh-issue-batch.sh:*)",
+               "Bash(bash .claude/scripts/gh-issue-harness.sh:*)", "Bash(bash .claude/scripts/gh-issue-sibling.sh:*)",
+               "Bash(bash .claude/scripts/gh-issue-batch.sh:*)",
                "Bash(py -3.12 .claude/scripts/shard-harness-suite.py)",
                "Bash(py -3.12 .claude/scripts/shard-harness-suite.py --selective)",
                "Bash(bash .claude/scripts/gh-issue-list.sh)", "Bash(bash .claude/scripts/gh-issue-suppresses.sh:*)")
@@ -417,6 +418,21 @@ class LandedInParts(unittest.TestCase):
                          dispatch_run._parts([written.replace("<n>", "7")]))
         self.assertIn("#<n> left open: <why> instead", rule)
         self.assertEqual({}, dispatch_run._parts([written.replace("<n>", "7"), "#7 left open: needs a key"]))
+
+    def test_another_part_starts_only_on_the_helpers_go_on(self):
+        rule = between(flat(ship()), "Before a dispatched session starts another part", "(why:")
+        for kept in ("dispatch_board.py held <group> <path>... --part <run-dir>", "go on, exit 0",
+                     "on a new branch from origin/main", "those paths are its whole claim",
+                     "yield: <groups> or an exit 2, ends the session on #<n> part landed"):
+            with self.subTest(kept=kept):
+                self.assertIn(kept, rule)
+        outside = between(flat(ship()), "a path outside the group's claim asks held", "(why:")
+        self.assertIn(f"once {dispatch_run.PART_RECORD.as_posix()} exists, its paths replace text and rows", outside)
+        args = dispatch_board._parser().parse_args(["held", "P1", "a.py", "b.py", "--part", "artifacts/dispatch/x"])
+        self.assertEqual((["a.py", "b.py"], "artifacts/dispatch/x"), (args.paths, args.part))
+        watch = between(flat((ROOT / ".claude" / "commands" / "dispatch.md").read_text(encoding="utf-8")),
+                        "A watch's exit", "running: none")
+        self.assertIn("narrowed: <g>, the loop", watch)
 
     def test_the_dispatcher_places_the_rest_and_lists_it_on_the_issue(self):
         dispatch = flat((ROOT / ".claude" / "commands" / "dispatch.md").read_text(encoding="utf-8"))

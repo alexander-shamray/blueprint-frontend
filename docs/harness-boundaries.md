@@ -2379,6 +2379,32 @@ so a label the harness lacks fails the create rather than being made. Residual:
 `/ship` can file any text in the harness that names no private target, which is
 its whole use.
 
+**`gh-issue-sibling.sh` files a defect in the sibling whose code it is, and
+only /ship holds it.** `<repository> <security|bug|test-gap|enhancement>
+<critical|high|medium|low> <harness|code|documentation|harness,test|code,test>
+<file> <symbol>`, with the stdin shape and last line of
+`gh-issue-harness.sh`. Here a word does select the repository, so what bounds it
+is a list the caller cannot write: the harness's own of the repositories a
+conductor may work in, read from its main checkout beside this one and never
+from a branch under work. The private targets of the owner's list are added, but
+a repository GitHub does not read as public is refused unless this checkout's
+own reads as private, so no public repository's session files, or prints in its
+results, where a private target's issues are. A text naming a private target is
+refused with exit 5 before anything is searched or published, as
+`private-names.sh` judges from this checkout; the filing itself is
+`issue_filing.py`'s, the module a conductor files through too, which runs the
+sibling checkout's own `gh-issue-create.sh`, and with it the closed sets, the
+labels and the same refusal judged from there. It searches first: the owner's
+open issue there with the same title, or naming both the file and the symbol,
+takes the text as a comment, and not a tracker or a batch, which holds many
+defects by design. An issue anyone else opened takes nothing, as in
+`gh-issue-harness.sh`; a failed search, or a list that may be cut, files
+nothing. The settings do not allow it, and both sweeps deny it, as they deny
+`gh-issue-harness.sh`. Residual: `/ship` can file any text naming no private
+target in any listed repository; the code that files is what the sibling's main
+checkout holds; and two sessions filing one defect at the same moment both find
+no issue, so both file.
+
 **`gh-issue-batch.sh` puts a low finding on the one `Low findings batch`, and
 only /ship holds it.** `<harness|here>
 <harness|harness,test|documentation|code|code,test>`, with one item line on stdin that opens with its `file:line` in backticks and
@@ -3739,8 +3765,9 @@ filer that hears any other event reopens the reading. `main-red-retry.yml`
 hears the same event and files nothing: it runs `main`'s own script, reads of
 the run it heard only its conclusion, in the job's condition, and writes on the
 open issue only the job and step names of the default branch's workflow, a
-commit, a run link, an attempt's number and conclusion and fixed text, never a
-line of a log, which can hold outside text. Admitted on 2026-12-01
+commit, a run link, an attempt's number and conclusion, the event and id of a
+run no push started and fixed text, never a line of a log, which can hold
+outside text. Admitted on 2026-12-01
 (#741), and read again for the two added events on 2026-12-11 (#1151): the
 red-main titles by `main-red-open.sh`'s own rule, whose suffix is a workflow
 name in the repository's file and whose body holds a commit, a run link, the
@@ -3758,7 +3785,9 @@ may take from outside, never reach a title it admits; read again on 2026-12-11
 name whose theory arguments are dropped the same way; and the red-main issue's
 body on 2026-12-22 (#1259), above which the recorder writes the names of the
 jobs no runner took, their time in the queue, the names, conclusions and
-attempts of those that failed before, a commit and fixed text. Held:
+attempts of those that failed before, a commit and fixed text, and the same,
+with the run's link, in the comment `record.sh --beside` writes on an issue
+already open. Held:
 the NuGet audit, whose body quotes advisory text; the ruleset read-back,
 answered by a ruleset; and the deployed object store and realm checks,
 answered by a deployment.

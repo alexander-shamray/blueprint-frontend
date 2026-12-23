@@ -208,15 +208,22 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   An issue that opens by saying there is no commit to revert, since no runner
   took any red job, is answered otherwise: the runner is brought back and the
   failed jobs are rerun. The recorder writes that line,
-  `.github/main-red/record.sh`, where the target's main-red job runs it.
+  `.github/main-red/record.sh`, where the target's main-red job runs it; run
+  with `--beside`, it says so in a comment, for a red run an issue already
+  open only takes a comment on.
 - **A red `main` is tried again by a workflow, never by a night.** While the
   issue of a red push run is open, `main-red-retry.yml` reruns the failed jobs
   of that workflow's newest push run, on the same commit, 15, 30 and 60
   minutes after the attempt before ended, writes each try on the issue before
   it starts, and closes the issue with its `Cause:` line on a try that is
-  green. Three tries an issue are all there are, so a red that stays is not
-  hidden: the rerun and the close are then the owner's, as they are for a run
-  no push started and for a green no try made. A session reruns nothing on a
+  green. Where the target's main-red job hears later attempts and closes the
+  issue inside the run, that close comes first and its words are the ones
+  recorded. The retry leaves a green try's close to the owner while a
+  `schedule` or `workflow_dispatch` run of that workflow is red, or a `Red
+  again` comment on the issue names a run no push started. Three tries an
+  issue are all there are, so a red that stays is not hidden: the rerun and
+  the close are then the owner's, as they are for a run no push started and
+  for a green no try made. A session reruns nothing on a
   night, since a second caller would spend the same tries faster and a grant
   to rerun is one to hide a red with. The issue is answered meanwhile as
   above, its fix launched without waiting for a try. A green try is recorded
@@ -339,18 +346,40 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   Batch issues titled `Low findings left by #<n>: …` already open are
   drained as they are, not merged into the batch; a `nit` is not filed
   (`docs/commands/ship.md`, *Step 5: the local review*).
+- **Tests that stop at one limit under load are one issue.** Tests that fail
+  only on a loaded machine, each at the same limit, such as the test
+  runner's default timeout, are taken to share one cause, the load: the
+  first one to recur opens one issue for the repository, which names the
+  limit, and each later test at that limit is a line on it, not an issue. A
+  test with a cause of its own keeps its own issue: one that races a
+  deadline it sets itself, one that fails well inside the limit, or one
+  whose lost time was measured and is its own work. No test is skipped,
+  retried or loosened in what it asserts to answer either. The issue a red
+  `main`'s recorder files for a test it counted is by test, whatever the
+  limit, and stands (*CI*, above).
 - **An issue, comment or batch item in a public repository names no private
   target**: neither its repository nor a word its `.harness/config.json`
   lists under `own_words`; write `a private target` in its place.
-  `gh-issue-create.sh`, `gh-issue-harness.sh` and `gh-issue-batch.sh` refuse
-  such a text with exit 5 before anything is published, taking the private
-  targets, by each repository's visibility, from this checkout's config and
-  from the owner's list, `.private/harness-targets.json` beside the main
-  checkout. The harness names no private target in its own files, so its
-  checkout publishes nothing where that list is missing; a target's knows
-  itself alone there. So an
-  issue or comment in another repository goes through them, never a raw `gh
-  issue create` or `gh issue comment`.
+  `gh-issue-create.sh`, `gh-issue-harness.sh`, `gh-issue-sibling.sh` and
+  `gh-issue-batch.sh` refuse such a text with exit 5 before anything is
+  published, taking the private targets, by each repository's visibility,
+  from this checkout's config and from the owner's list,
+  `.private/harness-targets.json` beside the main checkout. The harness names
+  no private target in its own files, so its checkout publishes nothing where
+  that list is missing; a target's knows itself alone there. So an issue or
+  comment in another repository goes through them, never a raw `gh issue
+  create` or `gh issue comment`.
+- **A defect is filed once, in the repository whose code it is.** For a
+  sibling's, `gh-issue-sibling.sh <repo> <kind> <severity> <area> <file>
+  '<symbol>'` files it there, `<repo>` being one the harness lists as a
+  sibling and `<file>` a path from its root, or comments on the owner's open
+  issue there that names both. A private target is in reach of another
+  private one alone. No second issue is filed at home unless work is left
+  there; that one's body says `Depends on <owner>/<repo>#<n>`, and it is not
+  the owner's to answer. A `low` of the harness's is an item on its batch
+  instead (`gh-issue-batch.sh harness`), and one of any other sibling's is an
+  issue there, since no helper reaches that sibling's batch
+  (`docs/commands/ship.md`, *A sibling's defect is filed in the sibling*).
 - **An issue's comments are read before it is judged unblocked**: the
   owner records live measurements that block an issue as comments.
 - **A comment or review feed is read whole, never cut with `head` or
