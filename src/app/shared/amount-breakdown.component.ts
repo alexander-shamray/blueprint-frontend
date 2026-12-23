@@ -22,8 +22,8 @@ export interface AmountBreakdown {
 
 /**
  * The rows above a total: what the lines come to, each charge, the discount and the tax.
- * Every figure is shown as sent (`client-architecture.md` §25), and one of zero has no row,
- * but for a charge, which can be free and still be said. The total itself is the host's.
+ * Every figure is shown as sent, and a discount or a tax of zero has no row
+ * (`client-architecture.md` §25). The total itself is the host's.
  */
 @Component({
   selector: 'app-amount-breakdown',
