@@ -3262,9 +3262,17 @@ the whole breakdown at `POST /v1/orders/quote`, under the same rules as the
 order itself. The BFF's older quote knows only the lines and is to be retired.
 The design is `blueprint-backend`'s, in its spec
 `2026-12-04-order-amounts-and-receipts-design.md`, whose §5.6 and §6.5 are the
-client's part. This section supersedes §8 and the BFF's place in §9, and where
-§12 says that the cart asks for a quote or that the handoff holds one, this is
-what replaced it.
+client's part. This section supersedes §8 and the BFF's place in §9. It also
+replaces what other sections say of the older flow, each left as written:
+
+| Section | Said | Now |
+|---|---|---|
+| §10 | The cart binds the `authenticated` window | It sends nothing, so checkout does |
+| §12 | The cart asks for a quote and the handoff holds it | Checkout does both |
+| §14 | The drift check reads Catalog's and Ordering's documents | Receipts' too |
+| §16 | A reload drops the quote in `CheckoutHandoff` | It drops the currency there, and the page's quote |
+| §22 | `CartPage` keeps a generation that guards a quote | `CheckoutQuote` keeps it, and does replay after a sign-in |
+| §23 | The cart and checkout show "Up to" | Checkout alone does, before payment |
 
 **The quote moved from the cart to checkout.** A charge can depend on the
 destination, so Ordering refuses to quote without an address, and only checkout
