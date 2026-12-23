@@ -29,6 +29,7 @@ export interface Checked {
 export const SERVICES = {
   catalog: 'http://localhost:5102',
   ordering: 'http://localhost:5101',
+  receipts: 'http://localhost:5110',
 } as const;
 
 /**
@@ -73,6 +74,8 @@ export const CHECKED: Readonly<Record<string, Checked>> = {
   AmendedQuantity: { direction: 'sent', service: 'ordering', schema: 'AmendedQuantity' },
   AddedProduct: { direction: 'sent', service: 'ordering', schema: 'AddedProduct' },
   AmendOrderRequest: { direction: 'sent', service: 'ordering', schema: 'AmendOrderRequest' },
+  Receipt: { direction: 'read', service: 'receipts', schema: 'ReceiptView' },
+  OrderReceipts: { direction: 'read', service: 'receipts', schema: 'OrderReceiptsView' },
 };
 
 /**

@@ -606,7 +606,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">94,95</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="assistant.page.order" datatype="html">
@@ -805,7 +805,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">78,79</context>
+          <context context-type="linenumber">97,98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="checkout.upTo" datatype="html">
@@ -816,7 +816,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">87,88</context>
+          <context context-type="linenumber">106,107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="checkout.upToNote" datatype="html">
@@ -827,7 +827,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">89,91</context>
+          <context context-type="linenumber">108,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="checkout.currency" datatype="html">
@@ -953,7 +953,7 @@
         <source>Placed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">42</context>
+          <context context-type="linenumber">43</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/order-status.component.ts</context>
@@ -964,7 +964,7 @@
         <source>Confirmed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="linenumber">44</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/order-status.component.ts</context>
@@ -975,7 +975,7 @@
         <source>Dispatched</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">45</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/order-status.component.ts</context>
@@ -986,7 +986,7 @@
         <source>Delivered</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="linenumber">46</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/shared/order-status.component.ts</context>
@@ -997,14 +997,14 @@
         <source>Refunded</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="action.tryAgain" datatype="html">
         <source>Try again</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">107,110</context>
+          <context context-type="linenumber">108,111</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/orders.page.ts</context>
@@ -1043,140 +1043,154 @@
         <source>Order</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">113,114</context>
+          <context context-type="linenumber">114,115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.progress" datatype="html">
         <source>Progress</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">125</context>
+          <context context-type="linenumber">126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.notReached" datatype="html">
         <source>Not reached yet</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.tracking" datatype="html">
         <source>Carrier tracking number</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">145,146</context>
+          <context context-type="linenumber">146,147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.payment" datatype="html">
         <source>Payment</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">155</context>
+          <context context-type="linenumber">156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.authorised" datatype="html">
         <source>Authorised</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">160,161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.refunded" datatype="html">
         <source>Refunded</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">170,171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.cancelAccepted" datatype="html">
         <source> Cancellation accepted: the platform answered 204. The progress above changes once the order read records it. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">179,181</context>
+          <context context-type="linenumber">184,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.cancelNote" datatype="html">
         <source>Cancelling here is recorded as the customer&apos;s own request.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">190,191</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.cancel" datatype="html">
         <source> Cancel order </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">194,195</context>
+          <context context-type="linenumber">199,200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.asOf" datatype="html">
         <source> As the platform last recorded it, <x id="INTERPOLATION" equiv-text="{{ o.asOf | date: &apos;medium&apos; }}"/>. Pull down to check again. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">207,208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.cannotCancelDispatched" datatype="html">
         <source>This order has been dispatched, so it can no longer be cancelled.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">261</context>
+          <context context-type="linenumber">266</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.cannotCancelDelivered" datatype="html">
         <source>This order has been delivered, so it can no longer be cancelled.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-detail.page.ts</context>
-          <context context-type="linenumber">263</context>
+          <context context-type="linenumber">268</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.items" datatype="html">
         <source>Items</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">29</context>
+          <context context-type="linenumber">31</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.lineDiscount" datatype="html">
+        <source> Discount −<x id="INTERPOLATION" equiv-text="{{ discount.amount | money: discount.currency }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
+          <context context-type="linenumber">43,44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.lineTax" datatype="html">
+        <source> Tax <x id="INTERPOLATION" equiv-text="{{ tax.amount | money: tax.currency }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
+          <context context-type="linenumber">50,51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.linePacked" datatype="html">
         <source> Ordered <x id="INTERPOLATION" equiv-text="{{ line.orderedQuantity ?? 0 | quantity: line.unit }}"/>, packed <x id="INTERPOLATION_1" equiv-text="{{ line.quantity | quantity: line.unit }}"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">42,44</context>
+          <context context-type="linenumber">58,60</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.lineChanged" datatype="html">
         <source> Ordered <x id="INTERPOLATION" equiv-text="{{ line.orderedQuantity ?? 0 | quantity: line.unit }}"/>, now <x id="INTERPOLATION_1" equiv-text="{{ line.quantity | quantity: line.unit }}"/> </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">47,49</context>
+          <context context-type="linenumber">63,65</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.lineRemoved" datatype="html">
         <source> Ordered <x id="INTERPOLATION" equiv-text="{{ line.orderedQuantity ?? 0 | quantity: line.unit }}"/>, taken out of the order </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">54,55</context>
+          <context context-type="linenumber">70,71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.lineAdded" datatype="html">
         <source> Added while the order was packed </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="detail.noItems" datatype="html">
         <source>The platform has not recorded this order&apos;s items yet.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">72,74</context>
+          <context context-type="linenumber">88,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="orders.unnamed" datatype="html">
         <source>Unnamed product</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-lines.component.ts</context>
-          <context context-type="linenumber">106</context>
+          <context context-type="linenumber">141</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
@@ -1282,6 +1296,87 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/orders/order-proposal.component.ts</context>
           <context context-type="linenumber">124,126</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.title" datatype="html">
+        <source>Receipts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.sale" datatype="html">
+        <source>Receipt</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">53,54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.refund" datatype="html">
+        <source>Refund receipt</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">56,57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.issued" datatype="html">
+        <source>Issued <x id="INTERPOLATION" equiv-text="{{ at | date: &apos;medium&apos; }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">66,67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.pending" datatype="html">
+        <source>Not issued yet</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">70,72</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.failed" datatype="html">
+        <source>It could not be issued. The shop has to look at it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">73,75</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">76,78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.reference" datatype="html">
+        <source> Reference <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/><x id="INTERPOLATION" equiv-text="{{ reference }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">84,85</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.code" datatype="html">
+        <source> Verification code <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/><x id="INTERPOLATION" equiv-text="{{ code }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">89,90</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.verify" datatype="html">
+        <source>Open and verify this receipt</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">95,97</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.none" datatype="html">
+        <source>There is no receipt yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">104,105</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="receipts.show" datatype="html">
+        <source>Show receipts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/orders/order-receipts.component.ts</context>
+          <context context-type="linenumber">114,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="orders.emptyHeading" datatype="html">
@@ -2250,6 +2345,55 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/features/publish/publish.page.ts</context>
           <context context-type="linenumber">276</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.subtotal" datatype="html">
+        <source>Items</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">36,37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.delivery" datatype="html">
+        <source>Delivery</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">44,46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.tip" datatype="html">
+        <source>Tip</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">47,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.chargesTotal" datatype="html">
+        <source>Charges in all</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">59,60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.discount" datatype="html">
+        <source>Discount</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">65,66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.taxIncluded" datatype="html">
+        <source>Tax, included in the prices</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="amount.taxAdded" datatype="html">
+        <source>Tax</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/shared/amount-breakdown.component.ts</context>
+          <context context-type="linenumber">75,77</context>
         </context-group>
       </trans-unit>
       <trans-unit id="error.signIn" datatype="html">
