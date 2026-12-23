@@ -275,9 +275,11 @@ the same PR. It waives nothing else. In particular:
   so a red run nobody watched still reaches the repository's watchers and every
   `gh issue list`. Each filing, not a comment on an open one, runs
   `.github/main-red/record.sh`, which records it on the open *Red main
-  tracker*; the issue is closed on its cause once `main` is green, as
-  `docs/harness/working-rules.md` *CI* says: a pull request closing it carries
-  a `| Cause |` row, and a close by hand a `Cause:` line in its closing comment.
+  tracker*; a comment runs it with `--beside`, which records nothing and says
+  on the open issue which jobs no runner took. The issue is closed on its
+  cause once `main` is green, as `docs/harness/working-rules.md` *CI* says: a
+  pull request closing it carries a `| Cause |` row, and a close by hand a
+  `Cause:` line in its closing comment.
   `/ship` step 6 runs `main-red-guard.yml` once on a pull request's merge ref
   before it lands, for the legs `main`'s push runs that its own run skipped and
   each recurring cause it touches, as `tools/main-red-guard/README.md` says;
