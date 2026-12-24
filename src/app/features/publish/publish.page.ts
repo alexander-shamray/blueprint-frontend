@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   IonButton,
@@ -12,7 +11,6 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
-import { map, switchMap } from 'rxjs';
 import { CatalogApi } from '@core/api/catalog.api';
 import { ProductImagesApi } from '@core/api/product-images.api';
 import { AuthService } from '@core/auth/auth.service';
@@ -25,20 +23,9 @@ import { FormSends } from '@core/flows/form-sends';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { notSentError } from '@shared/not-sent-error';
-import { ImagePickError, ImageSource } from './image-source';
+import { ImageSource } from './image-source';
+import { ImageStatus, ImageUpload } from './image-upload';
 import { OwnProductsComponent } from './own-products.component';
-
-/**
- * Where the chosen image is. `uploading` covers both hops, the BFF's issue and
- * the store's PUT; `failed` is one that may succeed if tried again, and
- * `refused` one the BFF answered with a 400, which the same file never will.
- */
-type ImageStatus = 'uploading' | 'uploaded' | 'failed' | 'refused';
-
-interface ChosenImage {
-  readonly name: string;
-  readonly status: ImageStatus;
-}
 
 /**
  * Spec §5.5. Ionic never destroys this tab root and it never navigates away, so a
@@ -210,8 +197,6 @@ interface ChosenImage {
 })
 export class PublishPage {
   private readonly catalog = inject(CatalogApi);
-  private readonly images = inject(ProductImagesApi);
-  private readonly imageSource = inject(ImageSource);
   private readonly catalogRefresh = inject(CatalogRefresh);
   private readonly auth = inject(AuthService);
 
@@ -235,39 +220,6 @@ export class PublishPage {
   readonly error = this.errorState.asReadonly();
   readonly publishedId = this.publishedIdState.asReadonly();
 
-  // The image is not a form control, because no input renders it. Its key is
-  // still part of the command, so `setImageKey` reports each change of it to the
-  // identity as an edit, as `valueChanges` does for the form.
-  private readonly imageState = signal<ChosenImage | null>(null);
-  private readonly imageKeyState = signal<string | null>(null);
-  private readonly imageErrorState = signal<DisplayError | null>(null);
-  private readonly imageFieldErrorsState = signal<readonly string[]>([]);
-  private readonly imagePickRefusalState = signal<string | null>(null);
-  /** The file behind `image()`, kept so Try again sends the same bytes. */
-  private imageFile: File | null = null;
-  /** Bumped by every new upload and every removal, so a superseded reply lands on nothing. */
-  private uploads = 0;
-
-  /** The chosen image and where its upload is, or null for a product with none. */
-  readonly image = this.imageState.asReadonly();
-  /**
-   * The upload's key once its bytes are in the store, which the command carries.
-   * The store keeps an upload for a day (backend ADR-106), so a publish that fails
-   * is retried with the same key.
-   */
-  readonly imageKey = this.imageKeyState.asReadonly();
-  /** The BFF's refusal of the upload request, other than a 400's field messages. */
-  readonly imageError = this.imageErrorState.asReadonly();
-  /** A 400's messages for the image, under the control as a field's are. */
-  readonly imageFieldErrors = this.imageFieldErrorsState.asReadonly();
-  /** The device's refusal of the last pick, shown under the image; null after a dismissal. */
-  readonly imagePickRefusal = this.imagePickRefusalState.asReadonly();
-  /** An image is chosen and is not in the store, so Publish would leave it off. */
-  readonly imageBusy = computed(() => {
-    const image = this.imageState();
-    return image !== null && image.status !== 'uploaded';
-  });
-
   /**
    * Spec §6's 429 row. Get quote, Place order and Cancel order draw on the same
    * bucket, so a 429 to any of them disables Publish too, which the gateway would
@@ -275,9 +227,24 @@ export class PublishPage {
    */
   readonly rateLimit = inject(RateLimitWindows).authenticated;
 
-  /** The publish's one replay after a sign-in, and the upload's own. */
+  /** The publish's one replay after a sign-in; the upload has its own. */
   private readonly replay = new ReplayOnce(this.auth, this.rateLimit);
-  private readonly uploadReplay = new ReplayOnce(this.auth, this.rateLimit);
+
+  // A new key is reported to the identity as an edit of the draft, as
+  // `valueChanges` does for the form.
+  private readonly upload = new ImageUpload({
+    images: inject(ProductImagesApi),
+    imageSource: inject(ImageSource),
+    auth: this.auth,
+    rateLimit: this.rateLimit,
+    keyChanged: () => this.identity.onEdit(),
+  });
+  readonly image = this.upload.chosen;
+  readonly imageKey = this.upload.key;
+  readonly imageError = this.upload.error;
+  readonly imageFieldErrors = this.upload.fieldErrors;
+  readonly imagePickRefusal = this.upload.pickRefusal;
+  readonly imageBusy = this.upload.busy;
 
   /** Publishes out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
@@ -306,14 +273,14 @@ export class PublishPage {
         this.replay.rearm();
         // The key is under the last seller's prefix, so the next seller's
         // publish would be refused for carrying it.
-        this.clearImage();
+        this.upload.clear();
         this.identity.onSuccess();
       });
     });
   }
 
   protected chooseLabel(): string {
-    return this.imageState()
+    return this.image()
       ? $localize`:@@publish.chooseAnother:Choose another`
       : $localize`:@@publish.chooseImage:Choose image`;
   }
@@ -331,137 +298,16 @@ export class PublishPage {
     }
   }
 
-  /**
-   * The file is uploaded when it is chosen and not when Publish is pressed, so a
-   * failed upload never publishes a product without its image (spec §5.5).
-   */
-  async chooseImage(): Promise<void> {
-    let file: File | null;
-    try {
-      file = await this.imageSource.pick();
-    } catch (error) {
-      if (!(error instanceof ImagePickError)) throw error;
-      // The image already chosen, if any, stays as it was.
-      this.imagePickRefusalState.set(error.message);
-      return;
-    }
-    this.imagePickRefusalState.set(null);
-    if (file === null) return;
-    // A file the seller chose is a new entry, with its own one replay after a
-    // sign-in; the replay itself goes through `upload()`, so it cannot loop.
-    this.uploadReplay.rearm();
-    this.upload(file);
+  chooseImage(): Promise<void> {
+    return this.upload.choose();
   }
 
-  /** The image's own Try again: the same file, under a new key, since a key is single use. */
   retryUpload(): void {
-    if (this.imageFile !== null && this.imageState()?.status === 'failed') this.upload(this.imageFile);
+    this.upload.retry();
   }
 
   removeImage(): void {
-    this.clearImage();
-  }
-
-  private clearImage(): void {
-    this.uploads++;
-    // What is chosen next is a new entry, with its own one replay after a sign-in.
-    this.uploadReplay.rearm();
-    this.imageFile = null;
-    this.imageState.set(null);
-    this.imageErrorState.set(null);
-    this.imageFieldErrorsState.set([]);
-    this.imagePickRefusalState.set(null);
-    this.setImageKey(null);
-  }
-
-  private setImageKey(key: string | null): void {
-    if (this.imageKeyState() === key) return;
-    this.imageKeyState.set(key);
-    this.identity.onEdit();
-  }
-
-  /**
-   * A reply that lands while nobody is signed in is still read, because the draft
-   * waits for its owner: dropped, it would leave the image at `uploading`, with
-   * Publish held and no Try again. A different seller's sign-in bumps `uploads`.
-   */
-  private upload(file: File): void {
-    const upload = ++this.uploads;
-    const current = () => upload === this.uploads;
-
-    this.imageFile = file;
-    this.imageState.set({ name: file.name, status: 'uploading' });
-    this.imageErrorState.set(null);
-    this.imageFieldErrorsState.set([]);
-    this.setImageKey(null);
-
-    let issued = false;
-    this.images
-      .issue({ contentType: file.type, sizeBytes: file.size })
-      .pipe(
-        switchMap((granted) => {
-          issued = true;
-          return this.images.upload(granted, file).pipe(map(() => granted.key));
-        }),
-      )
-      .subscribe({
-        next: (key) => {
-          if (!current()) return;
-          this.uploadReplay.rearm();
-          this.imageState.set({ name: file.name, status: 'uploaded' });
-          this.setImageKey(key);
-        },
-        error: (failure: unknown) => {
-          if (!current()) return;
-
-          // The store's refusal is not the platform's: it answers in S3's XML,
-          // not a problem body, and a 403 there is an expired or mismatched
-          // signature rather than a missing permission. So it is not mapped.
-          // A new issue is the remedy for every way it fails, and the line
-          // under the image says to try again.
-          if (issued) {
-            this.imageState.set({ name: file.name, status: 'failed' });
-            return;
-          }
-
-          // Every 400 is the BFF refusing this file's type or size, keyed or
-          // not, and the same file sent again is refused again: so not
-          // `failed`, whose Try again would only ask the same question.
-          const displayed = mapError(failure, { permission: PERMISSIONS.catalogWrite });
-          if (failure instanceof HttpErrorResponse && failure.status === 400) {
-            this.imageState.set({ name: file.name, status: 'refused' });
-            this.imageFieldErrorsState.set(Object.values(displayed.fields ?? {}).flat());
-            // Keyed fields all landed under the image; a 400 with none says
-            // what it says in the banner, as any other 400 would.
-            if (!displayed.fields) this.imageErrorState.set(displayed);
-            return;
-          }
-
-          this.imageState.set({ name: file.name, status: 'failed' });
-          this.imageErrorState.set(displayed);
-
-          // Spec §6's 401 row, as for a publish: the issue was refused at the
-          // edge and wrote nothing, so the same file is asked about again once
-          // the seller has signed in.
-          if (displayed.kind === 'signIn') this.signInAndReupload(upload, file);
-        },
-      });
-  }
-
-  /**
-   * `signInAndReplay()`, for the upload, while it is still the one the page is
-   * waiting on. With nothing sent, the image line already says it did not upload.
-   */
-  private signInAndReupload(upload: number, file: File): void {
-    this.uploadReplay.signInAndReplay({
-      error: this.imageErrorState,
-      still: () => upload === this.uploads,
-      send: () => {
-        this.upload(file);
-        return true;
-      },
-      unsent: () => null,
-    });
+    this.upload.clear();
   }
 
   /** Returns whether a request went out, since only a send spends the one replay. */
@@ -477,7 +323,7 @@ export class PublishPage {
     this.publishedIdState.set(null);
 
     const value = this.form.getRawValue();
-    const imageKey = this.imageKeyState();
+    const imageKey = this.imageKey();
 
     const command: PublishProductCommand = {
       commandId: this.identity.begin(),
@@ -503,7 +349,7 @@ export class PublishPage {
         // an empty form disables the button.
         this.identity.onSuccess();
         this.form.reset({ name: '', amount: null, currency: '' });
-        this.clearImage();
+        this.upload.clear();
 
         // Navigating to the products tab would not reload it, because Ionic hands
         // back the cached page (`client-architecture.md` §12). Staying here also
@@ -524,7 +370,7 @@ export class PublishPage {
           this.publishedIdState.set(ALREADY_COMMITTED);
           this.identity.onSuccess();
           this.form.reset({ name: '', amount: null, currency: '' });
-          this.clearImage();
+          this.upload.clear();
           this.catalogRefresh.request();
           return;
         }
