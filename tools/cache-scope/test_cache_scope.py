@@ -50,6 +50,7 @@ class Rule(unittest.TestCase):
             checkout("${{ inputs.ref }}"),
             "- uses: actions/checkout@v7\n  with: { fetch-depth: 1, ref: '${{ inputs.ref }}' }",
             "- uses: actions/checkout@v7\n  with:\n    repository: ${{ inputs.fork }}",
+            "- { env: { ref: main }, uses: actions/checkout@v7, with: { ref: '${{ inputs.ref }}' } }",
             checkout(">-\n      ${{ inputs.ref }}"),
             checkout("\n      ${{ steps.ref.outputs.ref }}"),
             "- run: gh pr checkout 7",
