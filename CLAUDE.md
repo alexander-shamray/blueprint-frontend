@@ -131,9 +131,9 @@ The dialect is [`docs/style-guide.md`](docs/style-guide.md); **read it before
 forms a reviewer reads as oversights. These stay here because they have to be
 true before anyone opens it:
 
-- **Prose wraps at 80 columns** (tables, links and code may exceed it), **code
-  at 100**, in **British spelling** with literal dashes; **identifiers keep
-  their real spelling**: `ChangeDetectionStrategy`, never "corrected".
+- **Prose and code both wrap at 120 columns** (tables, links and code fences may exceed it), prose in **British
+  spelling** with literal dashes; **identifiers keep their real spelling**: `ChangeDetectionStrategy`, never
+  "corrected".
 - **`inject()` at field level**, **standalone `OnPush` components**, **signals**
   for state; **no `any`**, and no `!` on a value the server supplied. Quotes,
   semicolons and indent are Prettier's.

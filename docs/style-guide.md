@@ -17,7 +17,7 @@ never "which one" but "which of these, and why not the others".
 
 | | |
 |---|---|
-| `.prettierrc` | Layout Prettier owns outright: `printWidth: 100`, `singleQuote: true`, semicolons, trailing commas, and every wrapping decision in `.ts` and `.html` |
+| `.prettierrc` | Layout Prettier owns outright: `printWidth: 120`, `singleQuote: true`, semicolons, trailing commas, and every wrapping decision in `.ts` and `.html` |
 | `eslint.config.js` | Rules about the *program* rather than its layout: the import boundaries, the `app` selector prefixes, the Angular template accessibility set, that every template string is marked for translation, and how long a file may grow |
 | `.editorconfig` | What an editor applies before either runs: UTF-8, two-space indent, final newline, trimmed trailing whitespace, and `quote_type = single` for `.ts` |
 | [`.github/comment-gate/`](../.github/comment-gate/README.md) | The lines a pull request adds: how long a comment block runs, what a comment may not name, how much TypeScript comment is added against code, and the width of Markdown prose |
@@ -60,7 +60,8 @@ written down rather than left to be rediscovered.
 
 ## Prose
 
-- **Wraps at 80 columns.** Tables, links and code fences may exceed it.
+- **Wraps at 120 columns**, the width code has. Tables, links and code fences may exceed it. A paragraph wrapped
+  narrower stays as it is until a change touches it, and is wrapped anew then.
 - **British spelling**, and literal `—` and `…` rather than escapes.
 - **Cite by name, never by value** — this is
   [`change-locality.md`](change-locality.md) §2, and it is the rule most often
@@ -75,7 +76,7 @@ written down rather than left to be rediscovered.
 
 ## TypeScript
 
-- **100 columns**, single quotes, semicolons, trailing commas — Prettier's,
+- **120 columns**, single quotes, semicolons, trailing commas — Prettier's,
   all four, so do not argue them in a review.
 - **Two-space indent**, every continuation a multiple of two.
 - **`const` by default**, `let` only where the binding is reassigned, `var`
@@ -171,10 +172,9 @@ written down rather than left to be rediscovered.
 
 Kept here so a reviewer does not go hunting for a key that does not exist:
 
-- the 80-column prose wrap — Prettier does not format Markdown prose here, and
-  `.editorconfig` sets `max_line_length = off` for `.md` deliberately, because
-  a table cannot honour it; the comment gate holds only the lines a pull
-  request adds to it;
+- the 120-column prose wrap — Prettier does not format Markdown prose here, and `.editorconfig` sets
+  `max_line_length = off` for `.md` deliberately, because a table cannot honour it; the comment gate holds only the
+  lines a pull request adds to it;
 - British spelling, and the identifier carve-out from it;
 - `inject()` over constructor parameters;
 - the JSDoc-cites-a-spec-section rule;
