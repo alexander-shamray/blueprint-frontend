@@ -2197,6 +2197,18 @@ CodeQL reads neither without building it, so each would repeat the `android` or
 `ios-build` job's compile, Swift's on a macOS runner, to read the few files of
 native code the two shells hold.
 
+**One query is filtered out, and a gate stands where it stood** (#965).
+CodeQL's `actions/cache-poisoning/poisonable-step` judges a workflow by its
+trigger, so it reported each step of the main-red guard's run, which runs a
+pull request's code on `main` by design, and would have reported each step
+added to one. `main-red-guard.yml` now sets `cache-mode: read`, which leaves
+that run, the `ci.yml` it calls included, no cache to write, but the query does
+not read the key. Dismissing each alert as it came was the alternative and was
+rejected: a list that always shows a high hides a real one. The filter covers
+every workflow, so `tools/cache-scope/` refuses one that runs a pull request's
+code on `main` without that cap; its README owns the rule and what it cannot
+see.
+
 ---
 
 ## 15. The native shell: one scheme, two origins, and a round trip nobody has run
