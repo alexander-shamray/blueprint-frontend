@@ -52,7 +52,6 @@ module.exports = defineConfig([
       'src/app/features/publish/own-products.component.spec.ts',
       'src/app/features/publish/own-products.component.ts',
       'src/app/features/publish/publish.page.spec.ts',
-      'src/app/features/publish/publish.page.ts',
     ],
     rules: { 'max-lines': 'off' },
   },
