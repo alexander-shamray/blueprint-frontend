@@ -62,7 +62,8 @@ tools/                 token-usage/ — the report on where a session's tokens g
                        e2e-reach/ — whether a pull request's `e2e` run tests anything;
                        playwright-image/ — the browsers CI drives, held to npm's Playwright;
                        harness-slices/ — the hold of the `harness` job's Windows slices;
-                       release-check/ — a built shell's release hosts and its CSP
+                       release-check/ — a built shell's release hosts and its CSP;
+                       cache-scope/ — no pull request's code runs where it can save main's cache
 docs/                  this file's table, above
 ```
 

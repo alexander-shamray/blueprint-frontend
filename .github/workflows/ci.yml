@@ -759,6 +759,12 @@ jobs:
       - name: Test the main-red guard's decision
         working-directory: tools/main-red-guard
         run: python -m unittest
+      # tools/cache-scope/README.md owns what a workflow running a pull request's code is held to.
+      - name: Test the cache-scope gate, and hold every workflow to it
+        working-directory: tools/cache-scope
+        run: |
+          python -m unittest
+          python cache_scope.py
 
   # actionlint reads what the text gates do not: expression syntax, step-output references, action
   # input names and, through the runner's shellcheck, the shell in a `run:` block;
@@ -1095,5 +1101,5 @@ jobs:
           # those `gate-suites-all` runs, by name. Every other suite is filed `harness`: the managed
           # gates' and those under .claude/scripts, local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: '@(test_harness_slices|test_playwright_image|test_guard).*'
+          CODE_TESTS: '@(test_harness_slices|test_playwright_image|test_guard|test_cache_scope).*'
         run: bash .github/main-red/record.sh "$ISSUE"
