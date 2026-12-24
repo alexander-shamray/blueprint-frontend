@@ -197,6 +197,11 @@ class TheCspCheck(unittest.TestCase):
                 html = shell(APPEARANCE, extra=f"<script>{CRITICAL}{end}")
                 self.assertEqual(([CRITICAL], []), csp_mismatch(html))
 
+    def test_a_longer_tag_name_does_not_end_a_script(self):
+        body = f"{APPEARANCE}</script-x>{CRITICAL}"
+        html = shell(APPEARANCE, extra=f"<script>{body}</script>")
+        self.assertEqual(([body], []), csp_mismatch(html))
+
     def test_a_script_after_every_comment_end_a_browser_takes_is_read(self):
         for comment in ("<!-- x --!>", "<!-->", "<!--->"):
             with self.subTest(comment=comment):
