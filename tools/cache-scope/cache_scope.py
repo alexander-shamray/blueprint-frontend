@@ -44,7 +44,7 @@ def bare(text):
 def values(text, key):
     """Each value `key` is given at any depth, in block or flow style, unquoted."""
     found = re.findall(
-        rf"(?:^|[\s{{,])[\"']?{re.escape(key)}[\"']?[ \t]*:(?=\s)[ \t]*([\"']?)(\$\{{\{{.*?\}}\}}|[^\n,}}]*)\1(.*)", text)
+        rf"(?:^|[\s{{,])[\"']?{re.escape(key)}[\"']?[ \t]*:(?=\s)[ \t]*([\"']?)(\$\{{\{{.*?\}}\}}|[^\n,}}]*)\1(?=(.*))", text)
     return [bare(head + ("" if bare(tail).lstrip()[:1] in ("", ",", "}") else tail)).strip().strip("\"'")
             for _, head, tail in found]
 
