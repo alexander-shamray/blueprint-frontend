@@ -99,7 +99,9 @@ class Rule(unittest.TestCase):
         for text in (
             workflow("pull_request", HEAD),
             workflow("push", own, sibling, checkout("${{ github.sha }}"), checkout("main")),
+            workflow("push", checkout('"${{ github.sha }}"'), checkout("'${{ github.ref }}' # its own")),
             CALLEE,
+            CALLEE.replace("${{ inputs.ref }}", '"${{ inputs.ref }}"').replace("on:\n", "on:\n  push:\n"),
             CALLEE.replace("  workflow_call:\n", "  push:\n  workflow_call:\n"),
         ):
             with self.subTest(text=text):
