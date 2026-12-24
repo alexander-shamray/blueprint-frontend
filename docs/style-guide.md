@@ -76,8 +76,7 @@ written down rather than left to be rediscovered.
 
 ## TypeScript
 
-- **120 columns**, single quotes, semicolons, trailing commas — Prettier's,
-  all four, so do not argue them in a review.
+- **120 columns**, single quotes, semicolons, trailing commas — Prettier's, all four, so do not argue them in a review.
 - **Two-space indent**, every continuation a multiple of two.
 - **`const` by default**, `let` only where the binding is reassigned, `var`
   never.
