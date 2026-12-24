@@ -2007,6 +2007,19 @@ hashes the committed Gradle files and
 fetched afresh until a run passes and saves it: on the pull request that makes
 it, and again on `main`, which cannot restore a pull request's cache.
 
+Such a cold run asks Google's mirror of Maven Central before Central itself
+(#959), through `android/central-mirror.init.gradle`, which the job alone
+passes to Gradle. On 24 December 2026 Central refused a cold run's first
+requests to it, so the limit was on the runner's shared address before the job
+had asked for anything. A retry with a back-off was the alternative and was
+rejected for that: it waits on the same address for a window nobody publishes,
+and #865 records a rerun refused as well. Central stays behind the mirror for
+what the mirror answers 404 to; a mirror that fails outright fails the job, as
+Central did. It is an init script and not a line in `android/build.gradle`
+because the Capacitor projects, one in `node_modules` and one `cap sync`
+writes, declare repositories of their own. What the mirror serves is held to
+`android/gradle/verification-metadata.xml` as Central's artifacts are (§15).
+
 The steps named here retry a download from outside the repository before they
 fail (#513, #517). The two `main is red` issues filed before #513 (#405, #452)
 were each a failed download that passed on a rerun with no change, so the job
