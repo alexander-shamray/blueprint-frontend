@@ -259,8 +259,8 @@ the same PR. It waives nothing else. In particular:
 - the import boundaries: a feature never imports another feature, and `core`
   knows nothing about screens (spec §3), enforced by `eslint.config.js` and
   proved by `src/app/core/boundaries.spec.ts`;
-- the dialect in [`style-guide.md`](style-guide.md): British prose,
-  identifiers keep their real spelling, 80-column prose, 100-column code;
+- the dialect in [`style-guide.md`](style-guide.md): British prose, identifiers keep their real spelling, one line
+  width for prose and code;
 - `client-architecture.md` sections superseded with the old claim kept, never
   rewritten;
 - `main` stays green, and a red `main` is reverted first and fixed forward
