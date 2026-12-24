@@ -2177,7 +2177,9 @@ the workflows. A pull request analyses only the languages its files reach, so
 its `Analyze` checks are not among those `docs/harness-local.md` *Ship checks*
 says `/ship` step 6's wait must find, while a red one still stops the merge. A
 push to `main` and a weekly run analyse all three, which keeps the baseline a
-pull request's alerts are compared with. **Kotlin and Swift are left out**:
+pull request's alerts are compared with. A pull request's scan reports only on
+the lines it changes, so its zero says nothing of the rest; a manual run on the
+branch reads the whole tree. **Kotlin and Swift are left out**:
 CodeQL reads neither without building it, so each would repeat the `android` or
 `ios-build` job's compile, Swift's on a macOS runner, to read the few files of
 native code the two shells hold.
