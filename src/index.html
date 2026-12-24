@@ -9,7 +9,7 @@
          (client-architecture.md §16). -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="script-src 'self' 'sha256-wNJcDuv/emt5hpPhwyfFb2uAR1d900Y01q6pDFDCET4=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
+      content="script-src 'self' 'sha256-HZhljVvjHbwyhmJI04hwazO7+8x8bMIkuWSKcp9hy1g=' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; object-src 'none'; base-uri 'self'"
     />
     <title>BlueprintFrontend</title>
     <base href="/" />
@@ -35,9 +35,7 @@
       (function () {
         try {
           var stored = localStorage.getItem('CapacitorStorage.appearance');
-          var dark =
-            stored === 'dark' ||
-            (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark = stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('ion-palette-dark');
           var tags = document.querySelectorAll('meta[name="theme-color"]');
           var colour = tags[dark ? 1 : 0].content;
