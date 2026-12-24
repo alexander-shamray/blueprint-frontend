@@ -14,9 +14,7 @@ function configAppId(source: string): string | undefined {
 }
 
 function launcherAppId(source: string): string | undefined {
-  const script = (JSON.parse(source) as { scripts: Record<string, string> }).scripts[
-    'emulator:android:run:windows'
-  ];
+  const script = (JSON.parse(source) as { scripts: Record<string, string> }).scripts['emulator:android:run:windows'];
   return /\bam start -n ([\w.]+)\//.exec(script ?? '')?.[1];
 }
 
@@ -30,8 +28,7 @@ describe('the Windows emulator launcher', () => {
   it('is read by patterns that fail on a changed id rather than matching nothing', () => {
     expect(configAppId("const c = { appId: 'a.b.c' };")).toBe('a.b.c');
     expect(configAppId('const c = {};')).toBeUndefined();
-    const pkg = (script: string): string =>
-      JSON.stringify({ scripts: { 'emulator:android:run:windows': script } });
+    const pkg = (script: string): string => JSON.stringify({ scripts: { 'emulator:android:run:windows': script } });
     expect(launcherAppId(pkg('adb shell am start -n x.y.z/.MainActivity'))).toBe('x.y.z');
     expect(launcherAppId(pkg('adb shell am start x.y.z'))).toBeUndefined();
   });

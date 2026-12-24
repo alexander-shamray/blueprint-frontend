@@ -27,8 +27,7 @@ function postedOn(url: string): { message: unknown; targetOrigin: unknown } {
   runInNewContext(script, {
     location: { hash: at.hash, search: at.search, origin: at.origin },
     parent: {
-      postMessage: (message: unknown, targetOrigin: unknown) =>
-        posts.push({ message, targetOrigin }),
+      postMessage: (message: unknown, targetOrigin: unknown) => posts.push({ message, targetOrigin }),
     },
   });
   expect(posts).toHaveLength(1);
@@ -49,9 +48,7 @@ describe('silent-refresh.html posts the authorization response to its parent (#3
   });
 
   it('posts a prompt=none refusal from the query, so renewal ends at once, not on timeout', () => {
-    expect(postedOn(`${REDIRECT}?error=login_required&state=s1`).message).toBe(
-      '#error=login_required&state=s1',
-    );
+    expect(postedOn(`${REDIRECT}?error=login_required&state=s1`).message).toBe('#error=login_required&state=s1');
   });
 
   it('posts a fragment response as it stands, for a response mode that uses the hash', () => {
@@ -123,9 +120,7 @@ describe('silent-refresh.html posts the authorization response to its parent (#3
       deliver(postedOn(`${REDIRECT}?state=n1&code=after`).message);
 
       const after = await vi.waitFor(() =>
-        controller.expectOne(
-          (r) => r.url === TOKEN_ENDPOINT && (r.body as HttpParams).get('code') === 'after',
-        ),
+        controller.expectOne((r) => r.url === TOKEN_ENDPOINT && (r.body as HttpParams).get('code') === 'after'),
       );
       after.flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
       controller.expectNone(TOKEN_ENDPOINT);

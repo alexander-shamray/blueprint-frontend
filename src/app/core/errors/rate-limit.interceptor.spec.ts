@@ -27,10 +27,7 @@ describe('rateLimitInterceptor', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withInterceptors([rateLimitInterceptor])),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(withInterceptors([rateLimitInterceptor])), provideHttpClientTesting()],
     });
 
     http = TestBed.inject(HttpClient);
@@ -48,9 +45,7 @@ describe('rateLimitInterceptor', () => {
     headers: Record<string, string> = { 'Retry-After': '30' },
     body: object | string | null = null,
   ) => {
-    controller
-      .expectOne(match)
-      .flush(body, { status: 429, statusText: 'Too Many Requests', headers });
+    controller.expectOne(match).flush(body, { status: 429, statusText: 'Too Many Requests', headers });
   };
 
   /** The BFF's limiter refusal (`AssistantEndpoints.RateLimitedCode`): a code, no header. */
@@ -118,9 +113,7 @@ describe('rateLimitInterceptor', () => {
   });
 
   it('keeps a one-product read under the catalogue window', () => {
-    http
-      .get(`${LISTING}/0199b0c4-6f2e-7a31-8c5d-2e4f6a7b8c9d`)
-      .subscribe({ error: () => undefined });
+    http.get(`${LISTING}/0199b0c4-6f2e-7a31-8c5d-2e4f6a7b8c9d`).subscribe({ error: () => undefined });
 
     refuse(`${LISTING}/0199b0c4-6f2e-7a31-8c5d-2e4f6a7b8c9d`);
 
@@ -163,15 +156,9 @@ describe('rateLimitInterceptor', () => {
 
   it('reads the code from a text body too, as the assistant asks for one', () => {
     const context = new HttpContext().set(SERVICE_LIMITER, true);
-    http
-      .post(ASSISTANT, {}, { context, responseType: 'text' })
-      .subscribe({ error: () => undefined });
+    http.post(ASSISTANT, {}, { context, responseType: 'text' }).subscribe({ error: () => undefined });
 
-    refuse(
-      (r) => r.url === ASSISTANT,
-      {},
-      JSON.stringify({ ...BFF_REFUSAL, code: 'assistant.conversations_full' }),
-    );
+    refuse((r) => r.url === ASSISTANT, {}, JSON.stringify({ ...BFF_REFUSAL, code: 'assistant.conversations_full' }));
 
     expect(windows.authenticated.blocked()).toBe(false);
   });
@@ -180,9 +167,7 @@ describe('rateLimitInterceptor', () => {
     // A header lost on the way (`client-architecture.md` §10). With no `code`
     // the refusal is the gateway's, marked request or not.
     const context = new HttpContext().set(SERVICE_LIMITER, true);
-    http
-      .post(ASSISTANT, {}, { context, responseType: 'text' })
-      .subscribe({ error: () => undefined });
+    http.post(ASSISTANT, {}, { context, responseType: 'text' }).subscribe({ error: () => undefined });
 
     refuse((r) => r.url === ASSISTANT, {}, 'Too Many Requests');
 

@@ -59,10 +59,7 @@ const CONFLICT_KINDS: Readonly<Record<string, ErrorKind>> = {
   'command.id_reused': 'idReused',
 };
 
-export function mapError(
-  error: unknown,
-  context?: { readonly permission?: string },
-): DisplayError {
+export function mapError(error: unknown, context?: { readonly permission?: string }): DisplayError {
   if (!(error instanceof HttpErrorResponse)) {
     // A failed sign-in is mapped here too, and `WebAuthStrategy.signIn()` can
     // reject with a bare string, from angular-oauth2-oidc's
@@ -79,9 +76,7 @@ export function mapError(
 
   switch (error.status) {
     case 400:
-      return body.errors
-        ? { ...base, kind: 'validation', fields: body.errors }
-        : { ...base, kind: 'banner' };
+      return body.errors ? { ...base, kind: 'validation', fields: body.errors } : { ...base, kind: 'banner' };
 
     case 401:
       // The caller invokes AuthService.signIn() and replays. Nothing is

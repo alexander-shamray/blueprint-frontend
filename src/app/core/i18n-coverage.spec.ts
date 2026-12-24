@@ -37,16 +37,12 @@ function inlineTemplates(fileName: string, source: string): string[] {
  * one is the empty id, so it fails the id test rather than passing unseen.
  */
 function templateMarkers(template: string): string[] {
-  return [...template.matchAll(/(?<=\s)i18n(?:-[\w-]+)?(?:="([^"]*)")?(?=[\s>/])/g)].map(
-    (m) => m[1] ?? '',
-  );
+  return [...template.matchAll(/(?<=\s)i18n(?:-[\w-]+)?(?:="([^"]*)")?(?=[\s>/])/g)].map((m) => m[1] ?? '');
 }
 
 const files = sources(join(root, 'src', 'app'));
 const contents = files.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
-const templates = contents.flatMap(({ file, text }) =>
-  file.endsWith('.html') ? [text] : inlineTemplates(file, text),
-);
+const templates = contents.flatMap(({ file, text }) => (file.endsWith('.html') ? [text] : inlineTemplates(file, text)));
 const text = contents.map((c) => c.text).join('\n');
 
 const TEMPLATE_MARKERS = templates.flatMap(templateMarkers);
@@ -56,9 +52,7 @@ const LOCALIZE_TAGS = [...text.matchAll(/\$localize`(:[^:`]*:)?/g)].map((m) => m
 const ID = /^@@[A-Za-z][\w.]*$/;
 const idsInSource = new Set([
   ...TEMPLATE_MARKERS.filter((value) => ID.test(value)).map((value) => value.slice(2)),
-  ...LOCALIZE_TAGS.map((tag) => /^:@@([A-Za-z][\w.]*):$/.exec(tag)?.[1]).filter(
-    (id): id is string => id !== undefined,
-  ),
+  ...LOCALIZE_TAGS.map((tag) => /^:@@([A-Za-z][\w.]*):$/.exec(tag)?.[1]).filter((id): id is string => id !== undefined),
 ]);
 
 const extracted = readFileSync(join(root, 'src', 'locale', 'messages.xlf'), 'utf8');

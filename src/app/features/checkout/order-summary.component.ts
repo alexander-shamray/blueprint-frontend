@@ -13,31 +13,20 @@ import { QuantityPipe } from '@shared/quantity.pipe';
 @Component({
   selector: 'app-order-summary',
   standalone: true,
-  imports: [
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
-    AmountBreakdownComponent,
-    MoneyPipe,
-    QuantityPipe,
-  ],
+  imports: [IonItem, IonLabel, IonList, IonListHeader, IonNote, AmountBreakdownComponent, MoneyPipe, QuantityPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let q = quote();
     @if (changed()) {
       <ion-item data-testid="total-changed">
         <ion-note color="warning" i18n="@@checkout.totalChanged">
-          The order was not placed, because its total has changed. Check the new figures below, and
-          place the order again if you agree.
+          The order was not placed, because its total has changed. Check the new figures below, and place the order
+          again if you agree.
         </ion-note>
       </ion-item>
     }
     <ion-list data-testid="order-summary">
-      <ion-list-header
-        ><ion-label i18n="@@checkout.summary">Order summary</ion-label></ion-list-header
-      >
+      <ion-list-header><ion-label i18n="@@checkout.summary">Order summary</ion-label></ion-list-header>
       @for (line of q.lines; track line.productId) {
         <ion-item>
           <ion-label>
@@ -48,9 +37,7 @@ import { QuantityPipe } from '@shared/quantity.pipe';
               </p>
             }
             @if (line.tax > 0) {
-              <p data-testid="line-tax" i18n="@@amount.lineTax">
-                Tax {{ line.tax | money: q.currency }}
-              </p>
+              <p data-testid="line-tax" i18n="@@amount.lineTax">Tax {{ line.tax | money: q.currency }}</p>
             }
           </ion-label>
           <ion-note slot="end">
@@ -71,8 +58,8 @@ import { QuantityPipe } from '@shared/quantity.pipe';
           <ion-label>
             <h3 i18n="@@checkout.upTo">Up to</h3>
             <p i18n="@@checkout.upToNote">
-              You pay for what is packed. It can weigh more than you asked for, and never costs more
-              than this unless you agree.
+              You pay for what is packed. It can weigh more than you asked for, and never costs more than this unless
+              you agree.
             </p>
           </ion-label>
           <ion-note slot="end">{{ q.upperBound | money: q.currency }}</ion-note>
@@ -81,9 +68,7 @@ import { QuantityPipe } from '@shared/quantity.pipe';
     </ion-list>
 
     <ion-item>
-      <ion-note i18n="@@checkout.currency"
-        >Ordering in {{ q.currency }}, as chosen in the cart.</ion-note
-      >
+      <ion-note i18n="@@checkout.currency">Ordering in {{ q.currency }}, as chosen in the cart.</ion-note>
     </ion-item>
   `,
 })

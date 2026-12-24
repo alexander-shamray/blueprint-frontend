@@ -34,8 +34,8 @@ import { changeOf, upperBound } from './order-changes';
           <ion-label>
             <h3>{{ line.productName ?? unnamedProduct }}</h3>
             <p>
-              {{ line.quantity | quantity: line.unit }} ×
-              {{ line.unitPrice.amount | money: line.unitPrice.currency }}{{ line.unit | perUnit }}
+              {{ line.quantity | quantity: line.unit }} × {{ line.unitPrice.amount | money: line.unitPrice.currency
+              }}{{ line.unit | perUnit }}
             </p>
             @if (line.discount; as discount) {
               @if (discount.amount > 0) {
@@ -46,9 +46,7 @@ import { changeOf, upperBound } from './order-changes';
             }
             @if (line.tax; as tax) {
               @if (tax.amount > 0) {
-                <p data-testid="line-tax" i18n="@@amount.lineTax">
-                  Tax {{ tax.amount | money: tax.currency }}
-                </p>
+                <p data-testid="line-tax" i18n="@@amount.lineTax">Tax {{ tax.amount | money: tax.currency }}</p>
               }
             }
             @switch (changeOf(line)) {
@@ -67,26 +65,19 @@ import { changeOf, upperBound } from './order-changes';
               }
               @case ('removed') {
                 <p data-testid="line-change" i18n="@@detail.lineRemoved">
-                  Ordered {{ line.orderedQuantity ?? 0 | quantity: line.unit }}, taken out of the
-                  order
+                  Ordered {{ line.orderedQuantity ?? 0 | quantity: line.unit }}, taken out of the order
                 </p>
               }
               @case ('added') {
-                <p data-testid="line-change" i18n="@@detail.lineAdded">
-                  Added while the order was packed
-                </p>
+                <p data-testid="line-change" i18n="@@detail.lineAdded">Added while the order was packed</p>
               }
             }
           </ion-label>
-          <ion-note slot="end">{{
-            line.lineTotal.amount | money: line.lineTotal.currency
-          }}</ion-note>
+          <ion-note slot="end">{{ line.lineTotal.amount | money: line.lineTotal.currency }}</ion-note>
         </ion-item>
       } @empty {
         <ion-item>
-          <ion-note i18n="@@detail.noItems"
-            >The platform has not recorded this order's items yet.</ion-note
-          >
+          <ion-note i18n="@@detail.noItems">The platform has not recorded this order's items yet.</ion-note>
         </ion-item>
       }
       @if (breakdown(); as amounts) {
@@ -105,8 +96,8 @@ import { changeOf, upperBound } from './order-changes';
           <ion-label>
             <h3 i18n="@@checkout.upTo">Up to</h3>
             <p i18n="@@checkout.upToNote">
-              You pay for what is packed. It can weigh more than you asked for, and never costs more
-              than this unless you agree.
+              You pay for what is packed. It can weigh more than you asked for, and never costs more than this unless
+              you agree.
             </p>
           </ion-label>
           <ion-note slot="end">{{ most.amount | money: most.currency }}</ion-note>

@@ -19,8 +19,7 @@ export const APP = process.env['GAME_DAY_APP'] ?? 'http://localhost:5173';
  * workspace and points the variable at it; a developer's sibling checkout is
  * the default.
  */
-export const COMPOSE_FILE =
-  process.env['GAME_DAY_COMPOSE'] ?? '../blueprint-backend/deploy/compose/docker-compose.yml';
+export const COMPOSE_FILE = process.env['GAME_DAY_COMPOSE'] ?? '../blueprint-backend/deploy/compose/docker-compose.yml';
 
 export const POLL_MS = 1_000;
 

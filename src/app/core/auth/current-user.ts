@@ -35,10 +35,10 @@ function toPermissions(claim: unknown): readonly string[] {
 }
 
 function base64UrlDecode(segment: string): string {
-  const padded = segment.replace(/-/g, '+').replace(/_/g, '/').padEnd(
-    segment.length + ((4 - (segment.length % 4)) % 4),
-    '=',
-  );
+  const padded = segment
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+    .padEnd(segment.length + ((4 - (segment.length % 4)) % 4), '=');
 
   // `atob` returns one character per byte, which mangles a username outside
   // ASCII unless those bytes are then decoded as UTF-8.

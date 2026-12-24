@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -78,9 +70,7 @@ import { ProductPickerComponent } from './product-picker.component';
   template: `
     <ion-header>
       <ion-toolbar>
-        <ion-buttons slot="start"
-          ><ion-back-button defaultHref="/tabs/packing"></ion-back-button
-        ></ion-buttons>
+        <ion-buttons slot="start"><ion-back-button defaultHref="/tabs/packing"></ion-back-button></ion-buttons>
         <ion-title i18n="@@packing.orderTitle">Order to pack</ion-title>
       </ion-toolbar>
     </ion-header>
@@ -118,28 +108,17 @@ import { ProductPickerComponent } from './product-picker.component';
               <p data-testid="claim">
                 @if (o.claimLapsesAt; as at) {
                   <ng-container i18n="@@packing.yoursUntil"
-                    >Yours until {{ at | date: 'shortTime' }}, or longer once you change
-                    it</ng-container
+                    >Yours until {{ at | date: 'shortTime' }}, or longer once you change it</ng-container
                   >
                 } @else {
                   <ng-container i18n="@@packing.yours">You are packing this order</ng-container>
                 }
               </p>
             </ion-label>
-            <ion-button
-              slot="end"
-              fill="clear"
-              [disabled]="busy()"
-              (click)="claim()"
-              i18n="@@packing.keep"
+            <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="claim()" i18n="@@packing.keep"
               >Keep it longer</ion-button
             >
-            <ion-button
-              slot="end"
-              fill="clear"
-              [disabled]="busy()"
-              (click)="release()"
-              i18n="@@packing.release"
+            <ion-button slot="end" fill="clear" [disabled]="busy()" (click)="release()" i18n="@@packing.release"
               >Put back</ion-button
             >
           </ion-item>
@@ -149,17 +128,14 @@ import { ProductPickerComponent } from './product-picker.component';
           >
         } @else {
           <ion-item>
-            <ion-note data-testid="claim" i18n="@@packing.another"
-              >Someone else is packing this order.</ion-note
-            >
+            <ion-note data-testid="claim" i18n="@@packing.another">Someone else is packing this order.</ion-note>
           </ion-item>
         }
 
         @if (cleared()) {
           <ion-item>
             <ion-note data-testid="cleared" role="status" i18n="@@packing.cleared"
-              >The order changed, so the changes on this page were cleared. Check the lines
-              below.</ion-note
+              >The order changed, so the changes on this page were cleared. Check the lines below.</ion-note
             >
           </ion-item>
         }
@@ -234,9 +210,7 @@ import { ProductPickerComponent } from './product-picker.component';
           message="It may be packed or cancelled already."
           i18n-message="@@packing.goneMessage"
         >
-          <ion-button routerLink="/tabs/packing" fill="outline" i18n="@@packing.toQueue"
-            >Back to the queue</ion-button
-          >
+          <ion-button routerLink="/tabs/packing" fill="outline" i18n="@@packing.toQueue">Back to the queue</ion-button>
         </app-empty-state>
       } @else if (current.loading() && current.error() === null) {
         <app-skeleton-list [rows]="4" />
@@ -252,10 +226,9 @@ export class PackingOrderPage {
   private readonly packer = currentPacker();
 
   /** Reactive for the reason `OrderPlacedPage.orderId` gives. */
-  private readonly orderId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-    { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
-  );
+  private readonly orderId = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
+    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+  });
 
   protected readonly rateLimit = inject(RateLimitWindows).authenticated;
 

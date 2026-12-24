@@ -14,17 +14,7 @@ import { outcomeSentence, productNameOf } from './packing-words';
 @Component({
   selector: 'app-packing-proposal',
   standalone: true,
-  imports: [
-    DatePipe,
-    IonButton,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
-    MoneyPipe,
-    QuantityPipe,
-  ],
+  imports: [DatePipe, IonButton, IonItem, IonLabel, IonList, IonListHeader, IonNote, MoneyPipe, QuantityPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (proposal().state !== 'open') {
@@ -63,8 +53,7 @@ import { outcomeSentence, productNameOf } from './packing-words';
                 The order would come to {{ proposal().total | money: order().currency }}
               </p>
               <p i18n="@@packing.proposalExpiry">
-                With no answer by {{ proposal().expiresAt | date: 'medium' }}, the order stays as it
-                is.
+                With no answer by {{ proposal().expiresAt | date: 'medium' }}, the order stays as it is.
               </p>
             </ion-label>
           </ion-item>

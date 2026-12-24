@@ -285,11 +285,7 @@ export type BuyerStatus = (typeof BUYER_STATUSES)[number];
  * (`BuyerStatus.Of`). A screen that draws an order's ending reads them here
  * rather than restating them.
  */
-export const CANCELLATION_STATUSES: readonly BuyerStatus[] = [
-  'cancelled',
-  'out_of_stock',
-  'declined',
-];
+export const CANCELLATION_STATUSES: readonly BuyerStatus[] = ['cancelled', 'out_of_stock', 'declined'];
 
 /**
  * Where an order's stream is closed, since no later event moves it. A cancellation

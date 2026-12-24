@@ -61,18 +61,11 @@ import { orderReference } from './packing-words';
     </ion-header>
 
     <ion-content>
-      <ion-refresher
-        slot="fixed"
-        [disabled]="rateLimit.blocked()"
-        (ionRefresh)="list.refresh($event)"
-      >
+      <ion-refresher slot="fixed" [disabled]="rateLimit.blocked()" (ionRefresh)="list.refresh($event)">
         <ion-refresher-content></ion-refresher-content>
       </ion-refresher>
 
-      <app-error-banner
-        [error]="list.error() ?? rateLimit.refusal()"
-        [retryInSeconds]="rateLimit.remaining()"
-      />
+      <app-error-banner [error]="list.error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
       @if (list.error()) {
         <ion-button
@@ -101,11 +94,7 @@ import { orderReference } from './packing-words';
 
       <ion-list>
         @for (order of list.items(); track order.orderId) {
-          <ion-item
-            [routerLink]="['/tabs/packing', order.orderId]"
-            [detail]="true"
-            data-testid="packing-row"
-          >
+          <ion-item [routerLink]="['/tabs/packing', order.orderId]" [detail]="true" data-testid="packing-row">
             <ion-label>
               <h2>{{ reference(order.orderId) }}</h2>
               <p i18n="@@packing.rowFacts">
@@ -179,9 +168,7 @@ export class PackingPage {
 
   protected claimText(order: PackingQueueOrder): string | null {
     if (order.claimedBy === null) return null;
-    return order.claimedBy === 'caller'
-      ? $localize`:@@packing.rowYours:Yours`
-      : $localize`:@@packing.rowTaken:Taken`;
+    return order.claimedBy === 'caller' ? $localize`:@@packing.rowYours:Yours` : $localize`:@@packing.rowTaken:Taken`;
   }
 
   /** A restart would throw a later page away, so the timer waits while one is on screen. */

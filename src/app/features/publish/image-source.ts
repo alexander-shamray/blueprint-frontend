@@ -11,8 +11,7 @@ import { ActionSheetController } from '@ionic/angular';
  */
 @Injectable({
   providedIn: 'root',
-  useFactory: () =>
-    Capacitor.isNativePlatform() ? inject(NativeImageSource) : inject(WebImageSource),
+  useFactory: () => (Capacitor.isNativePlatform() ? inject(NativeImageSource) : inject(WebImageSource)),
 })
 export abstract class ImageSource {
   /**
@@ -93,21 +92,15 @@ export const READ_PHOTO = new InjectionToken<(webPath: string) => Promise<Blob>>
 
 /** The refusals the seller can act on. Any other code is shown as `unreadable()`. */
 const REFUSALS: Partial<Record<string, string>> = {
-  [CameraErrorCode.CameraPermissionDenied]:
-    $localize`:@@image.cameraDenied:Blueprint may not use the camera. Allow it in Settings, or choose from the library.`,
-  [CameraErrorCode.GalleryPermissionDenied]:
-    $localize`:@@image.galleryDenied:Blueprint may not open your photos. Allow it in Settings, or take a photo.`,
-  [CameraErrorCode.NoCameraAvailable]:
-    $localize`:@@image.noCamera:This device has no camera. Choose from the library.`,
+  [CameraErrorCode.CameraPermissionDenied]: $localize`:@@image.cameraDenied:Blueprint may not use the camera. Allow it in Settings, or choose from the library.`,
+  [CameraErrorCode.GalleryPermissionDenied]: $localize`:@@image.galleryDenied:Blueprint may not open your photos. Allow it in Settings, or take a photo.`,
+  [CameraErrorCode.NoCameraAvailable]: $localize`:@@image.noCamera:This device has no camera. Choose from the library.`,
 };
 
 const unreadable = () => $localize`:@@image.unreadable:The image could not be read. Try again.`;
 
 /** The seller backing out, which is a dismissal and not a refusal. */
-const CANCELLED: readonly string[] = [
-  CameraErrorCode.TakePhotoCancelled,
-  CameraErrorCode.ChooseMediaCancelled,
-];
+const CANCELLED: readonly string[] = [CameraErrorCode.TakePhotoCancelled, CameraErrorCode.ChooseMediaCancelled];
 
 /**
  * The sheet asks camera or library because the plugin's own prompt, `getPhoto`, is
@@ -147,9 +140,7 @@ export class NativeImageSource extends ImageSource {
     } catch (error) {
       const code = errorCode(error);
       if (code !== null && CANCELLED.includes(code)) return null;
-      throw new ImagePickError(
-        (code !== null && REFUSALS[code]) || unreadable(),
-      );
+      throw new ImagePickError((code !== null && REFUSALS[code]) || unreadable());
     }
     if (photo?.webPath === undefined) return null;
 

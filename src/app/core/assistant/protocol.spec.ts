@@ -111,9 +111,7 @@ describe('the assistant protocol mirror', () => {
     expect(golden('open-conversation')).toEqual({
       client: { name: 'blueprint-admin', version: '1' },
       locale: 'ru-RU',
-      catalogue: [
-        { id: 'logs', label: 'Logs', where: '/logs', help: "Follows the platform's log lines." },
-      ],
+      catalogue: [{ id: 'logs', label: 'Logs', where: '/logs', help: "Follows the platform's log lines." }],
       clientTools: [tool],
       hostOptions: { identity: 'demo' },
     } satisfies OpenConversation);

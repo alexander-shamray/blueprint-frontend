@@ -1,6 +1,4 @@
-import {
-  HttpClient, HttpErrorResponse, HttpEventType, HttpHeaders, HttpParams,
-} from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, catchError, concatMap, defer, from, throwError } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';

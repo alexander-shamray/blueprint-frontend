@@ -1,10 +1,20 @@
-import {
-  ChangeDetectionStrategy, Component, LOCALE_ID, effect, inject, signal, untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
-  IonButton, IonContent, IonHeader, IonItem, IonItemOption, IonItemOptions, IonItemSliding,
-  IonLabel, IonList, IonNote, IonSelect, IonSelectOption, IonTitle, IonToolbar,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonItemOption,
+  IonItemOptions,
+  IonItemSliding,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonSelect,
+  IonSelectOption,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { AuthService } from '@core/auth/auth.service';
 import { CartLine, CartStore } from '@core/cart/cart.store';
@@ -22,24 +32,45 @@ import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe
   selector: 'app-cart',
   standalone: true,
   imports: [
-    IonButton, IonContent, IonHeader, IonItem, IonItemOption, IonItemOptions, IonItemSliding,
-    IonLabel, IonList, IonNote, IonSelect, IonSelectOption, IonTitle, IonToolbar, RouterLink,
-    EmptyStateComponent, ErrorBannerComponent, MoneyPipe, PerUnitPipe, QuantityPipe,
+    IonButton,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonItemOption,
+    IonItemOptions,
+    IonItemSliding,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonSelect,
+    IonSelectOption,
+    IonTitle,
+    IonToolbar,
+    RouterLink,
+    EmptyStateComponent,
+    ErrorBannerComponent,
+    MoneyPipe,
+    PerUnitPipe,
+    QuantityPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header><ion-toolbar><ion-title i18n="@@cart.title">Cart</ion-title></ion-toolbar></ion-header>
+    <ion-header
+      ><ion-toolbar><ion-title i18n="@@cart.title">Cart</ion-title></ion-toolbar></ion-header
+    >
 
     <ion-content>
       <app-error-banner [error]="error()" />
 
       @if (store.isEmpty()) {
-        <app-empty-state heading="Your cart is empty" i18n-heading="@@cart.emptyHeading"
+        <app-empty-state
+          heading="Your cart is empty"
+          i18n-heading="@@cart.emptyHeading"
           icon="cart-outline"
           message="Add something from Products and it will wait here, even across restarts."
-          i18n-message="@@cart.emptyMessage">
-          <ion-button routerLink="/tabs/products" fill="outline"
-            i18n="@@product.browse">Browse products</ion-button>
+          i18n-message="@@cart.emptyMessage"
+        >
+          <ion-button routerLink="/tabs/products" fill="outline" i18n="@@product.browse">Browse products</ion-button>
         </app-empty-state>
       } @else {
         <ion-list>
@@ -53,7 +84,8 @@ import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe
                 <ion-label>
                   <h2>{{ line.name }}</h2>
                   <ion-note i18n="@@cart.listingPrice">
-                    Listing price {{ line.amount | money: line.currency }}{{ line.unit | perUnit }} — the quote at checkout is the price that counts
+                    Listing price {{ line.amount | money: line.currency }}{{ line.unit | perUnit }} — the quote at
+                    checkout is the price that counts
                   </ion-note>
                   <!-- A hint and no block: a product can have a price in a currency the
                        listing did not show, and only the quote knows. -->
@@ -71,26 +103,42 @@ import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe
                      would go on refusing baskets after that limit is raised. The
                      quote at checkout answers with a 400. The floor is this page's own: a stepper that deletes
                      on its last tap removes a line nobody asked to remove. -->
-                <ion-button slot="end" fill="clear" [disabled]="line.quantity <= line.quantityStep"
-                  (click)="step(line, -1)">−</ion-button>
+                <ion-button
+                  slot="end"
+                  fill="clear"
+                  [disabled]="line.quantity <= line.quantityStep"
+                  (click)="step(line, -1)"
+                  >−</ion-button
+                >
                 <ion-note slot="end">{{ line.quantity | quantity: line.unit }}</ion-note>
-                <ion-button slot="end" fill="clear"
-                  (click)="step(line, 1)">+</ion-button>
-                <ion-button slot="end" fill="clear" color="danger" class="remove-button"
-                  (click)="remove(line.productId)" i18n="@@cart.remove">Remove</ion-button>
+                <ion-button slot="end" fill="clear" (click)="step(line, 1)">+</ion-button>
+                <ion-button
+                  slot="end"
+                  fill="clear"
+                  color="danger"
+                  class="remove-button"
+                  (click)="remove(line.productId)"
+                  i18n="@@cart.remove"
+                  >Remove</ion-button
+                >
               </ion-item>
 
               <ion-item-options side="end">
-                <ion-item-option color="danger" (click)="remove(line.productId)"
-                  i18n="@@cart.remove">Remove</ion-item-option>
+                <ion-item-option color="danger" (click)="remove(line.productId)" i18n="@@cart.remove"
+                  >Remove</ion-item-option
+                >
               </ion-item-options>
             </ion-item-sliding>
           }
         </ion-list>
 
         <ion-item>
-          <ion-select label="Currency" i18n-label="@@cart.currency" [value]="currency()"
-            (ionChange)="setCurrency($any($event).detail.value)">
+          <ion-select
+            label="Currency"
+            i18n-label="@@cart.currency"
+            [value]="currency()"
+            (ionChange)="setCurrency($any($event).detail.value)"
+          >
             @for (code of currencies; track code) {
               <ion-select-option [value]="code">{{ code }}</ion-select-option>
             }
@@ -104,7 +152,9 @@ import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe
   styles: `
     /* A touch-only screen has the swipe; the button is for a pointer that hovers. */
     @media (hover: none) and (pointer: coarse) {
-      .remove-button { display: none; }
+      .remove-button {
+        display: none;
+      }
     }
   `,
 })

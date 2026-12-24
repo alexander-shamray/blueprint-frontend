@@ -18,11 +18,7 @@ export function isGatewayUrl(url: string, gatewayBaseUrl: string): boolean {
  * its `anonymous` policy. The route and the method select the policy, so this
  * holds for a signed-in caller's listing too (client-architecture.md §10).
  */
-export function isPublicCatalogueRead(
-  method: string,
-  url: string,
-  gatewayBaseUrl: string,
-): boolean {
+export function isPublicCatalogueRead(method: string, url: string, gatewayBaseUrl: string): boolean {
   // Publish POSTs to the URL the listing GETs, and draws on the other bucket.
   if (method.toUpperCase() !== 'GET') return false;
   // A seller's own list has a literal route, `authenticated`, which YARP prefers

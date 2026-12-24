@@ -25,10 +25,7 @@ import {
 
 test.describe('what the check looks at', () => {
   test('every exported wire interface is checked or cites a BFF file', () => {
-    expect(
-      uncovered(readWireTypes()),
-      'add each to CHECKED in e2e/wire-drift.ts, or give it a citation',
-    ).toEqual([]);
+    expect(uncovered(readWireTypes()), 'add each to CHECKED in e2e/wire-drift.ts, or give it a citation').toEqual([]);
   });
 
   test('no row of CHECKED names an interface that is gone', () => {
@@ -92,9 +89,7 @@ test.describe('the comparison', () => {
   });
 
   test('a removed or renamed field fails', () => {
-    const rest = Object.fromEntries(
-      Object.entries(base.properties).filter(([key]) => key !== 'id'),
-    );
+    const rest = Object.fromEntries(Object.entries(base.properties).filter(([key]) => key !== 'id'));
     const problems = compareShape(
       wire,
       read,
@@ -106,9 +101,7 @@ test.describe('the comparison', () => {
 
   test('a retyped field fails', () => {
     const retyped = { ...base, properties: { ...base.properties, id: { type: 'integer' } } };
-    expect(compareShape(wire, read, document(retyped))[0]).toContain(
-      '`id` is number in the document and string here',
-    );
+    expect(compareShape(wire, read, document(retyped))[0]).toContain('`id` is number in the document and string here');
   });
 
   test('a read field that silently becomes nullable fails, in every spelling', () => {
@@ -116,9 +109,9 @@ test.describe('the comparison', () => {
     expect(compareShape(wire, read, nullable({ type: ['null', 'string'] }))[0]).toContain(
       'can be null in the document',
     );
-    expect(
-      compareShape(wire, read, nullable({ oneOf: [{ type: 'null' }, { type: 'string' }] }))[0],
-    ).toContain('can be null in the document');
+    expect(compareShape(wire, read, nullable({ oneOf: [{ type: 'null' }, { type: 'string' }] }))[0]).toContain(
+      'can be null in the document',
+    );
   });
 
   test('a read field the document makes optional fails, unless the client says so', () => {
@@ -157,9 +150,7 @@ test.describe('the comparison', () => {
       ...base,
       properties: { ...base.properties, quantity: { type: 'integer' } },
     });
-    expect(compareShape(wire, sent, neverNull)[0]).toContain(
-      '`quantity` is never null in the document',
-    );
+    expect(compareShape(wire, sent, neverNull)[0]).toContain('`quantity` is never null in the document');
   });
 
   test('a reference to a string schema is a string, and to an object schema an object', () => {
@@ -231,11 +222,7 @@ test.describe('the comparison', () => {
       kind: 'unknown',
     });
     expect(
-      compareShape(
-        opaque,
-        sent,
-        document({ required: ['code'], properties: { code: { type: 'integer' } } }),
-      ),
+      compareShape(opaque, sent, document({ required: ['code'], properties: { code: { type: 'integer' } } })),
     ).toEqual([]);
   });
 
@@ -247,17 +234,12 @@ test.describe('the comparison', () => {
 test.describe('against the running stack', () => {
   test.beforeAll(async ({ request }) => requireGateway(request));
 
-  test('the BFF still publishes no document, so excluding its types is still honest', async ({
-    request,
-  }) => {
+  test('the BFF still publishes no document, so excluding its types is still honest', async ({ request }) => {
     const token = await demoToken(request);
     const response = await request.get(`${BFF_URL}/openapi/v1.json`, {
       headers: { authorization: `Bearer ${token}` },
     });
-    expect(
-      response.status(),
-      'the BFF now publishes a document: cover its types instead of excluding them',
-    ).toBe(404);
+    expect(response.status(), 'the BFF now publishes a document: cover its types instead of excluding them').toBe(404);
   });
 
   test('types.ts still matches what the services publish', async ({ request }) => {
@@ -276,9 +258,7 @@ test.describe('against the running stack', () => {
         expect(response.ok(), `${checked.service} did not serve its OpenAPI document`).toBe(true);
         documents.set(checked.service, (await response.json()) as OpenApiDocument);
       }
-      problems.push(
-        ...compareShape(type, checked, documents.get(checked.service) as OpenApiDocument),
-      );
+      problems.push(...compareShape(type, checked, documents.get(checked.service) as OpenApiDocument));
     }
     expect(problems).toEqual([]);
   });

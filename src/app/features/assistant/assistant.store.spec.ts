@@ -10,13 +10,7 @@ import { OpenConversation } from '@core/assistant/protocol';
 import { FakeHost, json, settle } from '@core/assistant/testing/assistant-fakes';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
 import { RateLimitWindows } from '@core/errors/rate-limit';
-import {
-  AssistantStore,
-  CLIENT,
-  CONVERSATION_KEY,
-  STATUS_RETRY_MS,
-  noticeKey,
-} from './assistant.store';
+import { AssistantStore, CLIENT, CONVERSATION_KEY, STATUS_RETRY_MS, noticeKey } from './assistant.store';
 
 const BASE = '/bff/v1/assistant';
 const ON = { enabled: true, provider: 'anthropic', model: 'm', reason: null };
@@ -36,9 +30,7 @@ function setup(options: { status?: object; user?: CurrentUser | null } = {}) {
     .on('POST', /\/conversations$/, () => json({ id: 'c1' }))
     .on('POST', /\/turns$/, () => new Response(null, { status: 202 }))
     .on('POST', /\/tool-results$/, () => new Response(null, { status: 204 }));
-  const user = signal<CurrentUser | null>(
-    options.user === undefined ? customer('s1') : options.user,
-  );
+  const user = signal<CurrentUser | null>(options.user === undefined ? customer('s1') : options.user);
 
   TestBed.configureTestingModule({
     providers: [
@@ -167,17 +159,11 @@ describe('AssistantStore', () => {
 
     await store.send('what is in my cart?');
 
-    const opening = host.requests.find((r) => r.url.endsWith('/conversations'))
-      ?.body as OpenConversation;
+    const opening = host.requests.find((r) => r.url.endsWith('/conversations'))?.body as OpenConversation;
     expect(opening.client).toEqual(CLIENT);
     expect(opening.locale).toBe('en-GB');
     expect(opening.catalogue.map((e) => e.id)).not.toContain('publish');
-    expect(opening.clientTools.map((t) => t.name)).toEqual([
-      'open_product',
-      'open_order',
-      'open_cart',
-      'open_page',
-    ]);
+    expect(opening.clientTools.map((t) => t.name)).toEqual(['open_product', 'open_order', 'open_cart', 'open_page']);
     expect(host.requests.find((r) => r.url.endsWith('/turns'))?.body).toEqual({
       text: 'what is in my cart?',
       context: { route: '/tabs/cart' },
@@ -211,8 +197,7 @@ describe('AssistantStore', () => {
 
     await store.send('how do I sell something?');
 
-    const opening = host.requests.find((r) => r.url.endsWith('/conversations'))
-      ?.body as OpenConversation;
+    const opening = host.requests.find((r) => r.url.endsWith('/conversations'))?.body as OpenConversation;
     expect(opening.catalogue.map((e) => e.id)).toContain('publish');
   });
 

@@ -1,5 +1,12 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, effect, inject, signal,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  LOCALE_ID,
+  computed,
+  effect,
+  inject,
+  signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -7,8 +14,18 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import {
-  IonButton, IonChip, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonNote, IonSegment,
-  IonSegmentButton, IonTitle, IonToolbar,
+  IonButton,
+  IonChip,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonNote,
+  IonSegment,
+  IonSegmentButton,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { Address, PERMISSIONS } from '@core/api/types';
@@ -29,18 +46,45 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
   selector: 'app-account',
   standalone: true,
   imports: [
-    IonButton, IonChip, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonNote, IonSegment,
-    IonSegmentButton, IonTitle, IonToolbar, ReactiveFormsModule, ErrorBannerComponent,
+    IonButton,
+    IonChip,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonNote,
+    IonSegment,
+    IonSegmentButton,
+    IonTitle,
+    IonToolbar,
+    ReactiveFormsModule,
+    ErrorBannerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
-    .field-error { display: block; padding: .25rem 1rem 0; font-size: .875rem; }
-    .country { flex: 0 0 auto; margin-right: 1rem; }
-    select { flex: 1; min-height: 2.75rem; background: transparent; color: inherit;
-             border: none; font: inherit; }
+    .field-error {
+      display: block;
+      padding: 0.25rem 1rem 0;
+      font-size: 0.875rem;
+    }
+    .country {
+      flex: 0 0 auto;
+      margin-right: 1rem;
+    }
+    select {
+      flex: 1;
+      min-height: 2.75rem;
+      background: transparent;
+      color: inherit;
+      border: none;
+      font: inherit;
+    }
   `,
   template: `
-    <ion-header><ion-toolbar><ion-title i18n="@@account.title">Account</ion-title></ion-toolbar></ion-header>
+    <ion-header
+      ><ion-toolbar><ion-title i18n="@@account.title">Account</ion-title></ion-toolbar></ion-header
+    >
 
     <ion-content>
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
@@ -50,9 +94,14 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
           <ion-label>
             <h2 i18n="@@account.refused">Route refused</h2>
             @if (deniedKnown()) {
-              <ion-note i18n="@@account.needsPermission">That page needs <code>{{ permission }}</code>, which this account does not hold.</ion-note>
+              <ion-note i18n="@@account.needsPermission"
+                >That page needs <code>{{ permission }}</code
+                >, which this account does not hold.</ion-note
+              >
             } @else {
-              <ion-note i18n="@@account.needsUnknownPermission">That page needs a permission this account does not hold.</ion-note>
+              <ion-note i18n="@@account.needsUnknownPermission"
+                >That page needs a permission this account does not hold.</ion-note
+              >
             }
           </ion-label>
         </ion-item>
@@ -62,13 +111,19 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
         <ion-item>
           <ion-label>
             <h2 i18n="@@account.refused">Route refused</h2>
-            <ion-note i18n="@@account.needsSignIn">That page shows one buyer's own orders, so it needs you to be signed in.</ion-note>
+            <ion-note i18n="@@account.needsSignIn"
+              >That page shows one buyer's own orders, so it needs you to be signed in.</ion-note
+            >
           </ion-label>
         </ion-item>
       }
 
       @if (username(); as name) {
-        <ion-item><ion-label><h2>{{ name }}</h2></ion-label></ion-item>
+        <ion-item
+          ><ion-label
+            ><h2>{{ name }}</h2></ion-label
+          ></ion-item
+        >
 
         <ion-item>
           <ion-label>
@@ -95,21 +150,29 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
                 {{ message }}
               </ion-note>
             }
-            <ion-item><ion-input label="Line 2" i18n-label="@@address.line2" formControlName="line2"></ion-input></ion-item>
+            <ion-item
+              ><ion-input label="Line 2" i18n-label="@@address.line2" formControlName="line2"></ion-input
+            ></ion-item>
             @for (message of addressMessages().line2 ?? []; track $index) {
               <ion-note class="field-error" color="danger" role="alert" data-field="line2">
                 {{ message }}
               </ion-note>
             }
-            <ion-item><ion-input label="City" i18n-label="@@address.city" formControlName="city" required></ion-input></ion-item>
+            <ion-item
+              ><ion-input label="City" i18n-label="@@address.city" formControlName="city" required></ion-input
+            ></ion-item>
             @for (message of addressMessages().city ?? []; track $index) {
               <ion-note class="field-error" color="danger" role="alert" data-field="city">
                 {{ message }}
               </ion-note>
             }
             <ion-item>
-              <ion-input label="Postal code" i18n-label="@@address.postalCode" formControlName="postalCode"
-                required></ion-input>
+              <ion-input
+                label="Postal code"
+                i18n-label="@@address.postalCode"
+                formControlName="postalCode"
+                required
+              ></ion-input>
             </ion-item>
             @for (message of addressMessages().postalCode ?? []; track $index) {
               <ion-note class="field-error" color="danger" role="alert" data-field="postalCode">
@@ -130,16 +193,27 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
                 {{ message }}
               </ion-note>
             }
-            <ion-button expand="block" type="submit" data-testid="save-address"
-              [disabled]="addressForm.invalid || savingAddress() || rateLimit.blocked()">
+            <ion-button
+              expand="block"
+              type="submit"
+              data-testid="save-address"
+              [disabled]="addressForm.invalid || savingAddress() || rateLimit.blocked()"
+            >
               @if (savingAddress()) {
                 <ng-container i18n="@@account.saving">Saving…</ng-container>
               } @else {
                 <ng-container i18n="@@account.saveAddress">Save address</ng-container>
               }
             </ion-button>
-            <ion-button expand="block" fill="clear" type="button" data-testid="cancel-address"
-              (click)="cancelEditAddress()" i18n="@@own.cancel">Cancel</ion-button>
+            <ion-button
+              expand="block"
+              fill="clear"
+              type="button"
+              data-testid="cancel-address"
+              (click)="cancelEditAddress()"
+              i18n="@@own.cancel"
+              >Cancel</ion-button
+            >
           </form>
         } @else {
           @if (savedAddress(); as address) {
@@ -151,24 +225,38 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
                   <p>{{ address.line2 }}</p>
                 }
                 <p>{{ address.postalCode }} {{ address.city }}, {{ address.country }}</p>
-                <ion-note i18n="@@account.offered">Offered at checkout, where you can also save a different one.</ion-note>
+                <ion-note i18n="@@account.offered"
+                  >Offered at checkout, where you can also save a different one.</ion-note
+                >
               </ion-label>
             </ion-item>
-            <ion-button expand="block" fill="outline" data-testid="edit-address"
+            <ion-button
+              expand="block"
+              fill="outline"
+              data-testid="edit-address"
               (click)="editAddress()"
-              i18n="@@account.change">
+              i18n="@@account.change"
+            >
               Change this address
             </ion-button>
-            <ion-button expand="block" fill="outline" data-testid="forget-address"
+            <ion-button
+              expand="block"
+              fill="outline"
+              data-testid="forget-address"
               [disabled]="rateLimit.blocked()"
               (click)="forgetAddress()"
-              i18n="@@account.forget">
+              i18n="@@account.forget"
+            >
               Forget this address
             </ion-button>
           } @else {
-            <ion-button expand="block" fill="outline" data-testid="add-address"
+            <ion-button
+              expand="block"
+              fill="outline"
+              data-testid="add-address"
               (click)="editAddress()"
-              i18n="@@account.add">
+              i18n="@@account.add"
+            >
               Add a delivery address
             </ion-button>
           }
@@ -178,22 +266,36 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
       } @else {
         @if (realmSessionLive()) {
           <ion-item lines="none" data-testid="realm-session-live">
-            <ion-note i18n="@@account.realmSessionLive">Signed out on this device. The sign-in server could not be reached, so its session may stay open in this device's browser until it times out.</ion-note>
+            <ion-note i18n="@@account.realmSessionLive"
+              >Signed out on this device. The sign-in server could not be reached, so its session may stay open in this
+              device's browser until it times out.</ion-note
+            >
           </ion-item>
         }
         <ion-button expand="block" (click)="signIn()" i18n="@@account.signIn">Sign in</ion-button>
         @if (storedSession()) {
-          <ion-button expand="block" fill="outline" data-testid="forget-session"
+          <ion-button
+            expand="block"
+            fill="outline"
+            data-testid="forget-session"
             (click)="signOut()"
-            i18n="@@account.forgetSession">
+            i18n="@@account.forgetSession"
+          >
             Forget the session saved on this device
           </ion-button>
         }
       }
 
-      <ion-item lines="none"><ion-label><h3 i18n="@@account.appearance">Appearance</h3></ion-label></ion-item>
-      <ion-segment aria-label="Appearance" i18n-aria-label="@@account.appearance" data-testid="appearance"
-        [value]="appearance()" (ionChange)="chooseAppearance($event)">
+      <ion-item lines="none"
+        ><ion-label><h3 i18n="@@account.appearance">Appearance</h3></ion-label></ion-item
+      >
+      <ion-segment
+        aria-label="Appearance"
+        i18n-aria-label="@@account.appearance"
+        data-testid="appearance"
+        [value]="appearance()"
+        (ionChange)="chooseAppearance($event)"
+      >
         <ion-segment-button value="system" data-testid="appearance-system">
           <ion-label i18n="@@account.system">System</ion-label>
         </ion-segment-button>
@@ -205,7 +307,9 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
         </ion-segment-button>
       </ion-segment>
 
-      <ion-item><ion-note>{{ tokenPosture() }}</ion-note></ion-item>
+      <ion-item
+        ><ion-note>{{ tokenPosture() }}</ion-note></ion-item
+      >
     </ion-content>
   `,
 })
@@ -255,9 +359,7 @@ export class AccountPage {
   });
   private readonly editingState = signal(false);
   private readonly savingState = signal(false);
-  private readonly addressMessagesState = signal<
-    Partial<Record<AddressField, readonly string[]>>
-  >({});
+  private readonly addressMessagesState = signal<Partial<Record<AddressField, readonly string[]>>>({});
   readonly editingAddress = this.editingState.asReadonly();
   readonly savingAddress = this.savingState.asReadonly();
   /** A 400's messages for the editor's controls, by control. */
@@ -271,10 +373,9 @@ export class AccountPage {
    * a change of query params alone reuses it, so `permissionGuard`'s `?denied=`
    * usually reaches a page already built (client-architecture.md §12).
    */
-  readonly denied = toSignal(
-    this.route.queryParamMap.pipe(map((params) => params.get('denied'))),
-    { initialValue: this.route.snapshot.queryParamMap.get('denied') },
-  );
+  readonly denied = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('denied'))), {
+    initialValue: this.route.snapshot.queryParamMap.get('denied'),
+  });
 
   /**
    * Only a permission this client knows is shown: anybody can send a `?denied=`

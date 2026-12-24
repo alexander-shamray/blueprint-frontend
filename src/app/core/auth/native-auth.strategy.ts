@@ -71,11 +71,7 @@ export const CLOSE_EVENT_BOUND_MS = 3_000;
  * resolved, and would dismiss the sign-in opened next. So a close waits for
  * that event, bounded, and consumes it (client-architecture.md §15).
  */
-export function adaptBrowser(
-  plugin: BrowserPlugin,
-  platform: string,
-  boundMs = CLOSE_EVENT_BOUND_MS,
-): SystemBrowser {
+export function adaptBrowser(plugin: BrowserPlugin, platform: string, boundMs = CLOSE_EVENT_BOUND_MS): SystemBrowser {
   let forward: (() => void) | null = null;
   // A tab opened through this adapter whose `browserFinished` has not arrived.
   let showing = false;
@@ -455,11 +451,7 @@ export class NativeAuthStrategy extends AuthService {
       await this.closeBrowserQuietly();
       const reason = params.get('error');
       flow.reject(
-        new Error(
-          reason
-            ? `Sign-in failed: ${reason}`
-            : 'The authorization server returned no code and no error.',
-        ),
+        new Error(reason ? `Sign-in failed: ${reason}` : 'The authorization server returned no code and no error.'),
       );
       return;
     }

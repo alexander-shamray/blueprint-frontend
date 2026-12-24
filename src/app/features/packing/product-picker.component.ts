@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  LOCALE_ID,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, output, signal } from '@angular/core';
 import {
   IonButton,
   IonInfiniteScroll,
@@ -20,13 +11,7 @@ import {
   IonSearchbar,
 } from '@ionic/angular';
 import { MAX_PACKING_SEARCH_LENGTH, PackingApi } from '@core/api/packing.api';
-import {
-  PERMISSIONS,
-  PackingLine,
-  PackingOrder,
-  PackingPrice,
-  PackingProduct,
-} from '@core/api/types';
+import { PERMISSIONS, PackingLine, PackingOrder, PackingPrice, PackingProduct } from '@core/api/types';
 import { stepQuantity } from '@core/cart/quantity-step';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { PagedList } from '@core/flows/paged-list';
@@ -71,18 +56,14 @@ import { packedLabel, productNameOf } from './packing-words';
           <h2 i18n="@@packing.pickAddition">Add a product</h2>
         }
       </ion-label>
-      <ion-button slot="end" fill="clear" (click)="cancelled.emit()" i18n="@@packing.cancel"
-        >Cancel</ion-button
-      >
+      <ion-button slot="end" fill="clear" (click)="cancelled.emit()" i18n="@@packing.cancel">Cancel</ion-button>
     </ion-item>
 
     @if (chosen(); as product) {
       <ion-item data-testid="chosen-product">
         <ion-label>
           <h3>{{ product.name }}</h3>
-          <p i18n="@@packing.step">
-            Sold in steps of {{ product.quantityStep | quantity: product.unit }}
-          </p>
+          <p i18n="@@packing.step">Sold in steps of {{ product.quantityStep | quantity: product.unit }}</p>
         </ion-label>
       </ion-item>
       <ion-item>
@@ -103,11 +84,7 @@ import { packedLabel, productNameOf } from './packing-words';
         i18n="@@packing.use"
         >Use this product</ion-button
       >
-      <ion-button
-        expand="block"
-        fill="clear"
-        (click)="chosen.set(null)"
-        i18n="@@packing.chooseAnother"
+      <ion-button expand="block" fill="clear" (click)="chosen.set(null)" i18n="@@packing.chooseAnother"
         >Choose another</ion-button
       >
     } @else {

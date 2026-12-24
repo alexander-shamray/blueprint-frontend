@@ -1,9 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { A11Y_ROUTES, type A11yRoute } from './a11y-routes';
-import {
-  publishProduct, quoteCheckout, requireGateway, signIn, stubPackingOrder,
-} from './helpers';
+import { publishProduct, quoteCheckout, requireGateway, signIn, stubPackingOrder } from './helpers';
 
 test.beforeAll(async ({ request }) => {
   await requireGateway(request);
@@ -58,9 +56,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} palette`, () => {
     test.use({ colorScheme });
 
-    test('every route, in the state a user sees it, has no serious or critical violation', async ({
-      page,
-    }) => {
+    test('every route, in the state a user sees it, has no serious or critical violation', async ({ page }) => {
       const scanned = new Set<A11yRoute>();
 
       /**
@@ -94,10 +90,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 await settle(page);
                 const { violations } = await new AxeBuilder({ page }).analyze();
                 const serious = violations
-                  .filter(
-                    (violation) =>
-                      violation.impact === 'serious' || violation.impact === 'critical',
-                  )
+                  .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
                   .map((violation) => ({
                     rule: violation.id,
                     impact: violation.impact,
@@ -112,10 +105,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
             )
             .toEqual([]);
         } catch (error) {
-          throw new Error(
-            `${route} (${state}), ${colorScheme}: the last scan to finish held ${last}`,
-            { cause: error },
-          );
+          throw new Error(`${route} (${state}), ${colorScheme}: the last scan to finish held ${last}`, {
+            cause: error,
+          });
         }
         scanned.add(route);
       }

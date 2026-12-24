@@ -176,9 +176,7 @@ describe('OrdersPage', () => {
         }),
       ),
     ).toBe('Unnamed product');
-    expect(page.headline(summary('o2', { lines: [], total: null }))).toBe(
-      'Order details not recorded yet',
-    );
+    expect(page.headline(summary('o2', { lines: [], total: null }))).toBe('Order details not recorded yet');
   });
 
   it('shows a failed load with Try again, which resumes at the page that failed', () => {
@@ -276,10 +274,7 @@ describe('OrdersPage', () => {
     const mounted = mount();
     controller = mounted.controller;
     mounted.fixture.componentInstance.ionViewWillEnter();
-    list(controller).flush(
-      { title: 'Unauthorized', status: 401 },
-      { status: 401, statusText: 'Unauthorized' },
-    );
+    list(controller).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
     expect(mounted.fixture.componentInstance.error()).toMatchObject({ kind: 'signIn' });
 
     // The native renewal lands: same buyer, a later expiry.

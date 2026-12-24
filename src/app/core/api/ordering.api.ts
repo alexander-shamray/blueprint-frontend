@@ -3,13 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';
 import { noSuchOrder, orderPathSegment } from './order-path';
-import {
-  CancelOrderReason,
-  CancelOrderRequest,
-  OrderQuote,
-  PlaceOrderCommand,
-  QuoteOrderQuery,
-} from './types';
+import { CancelOrderReason, CancelOrderRequest, OrderQuote, PlaceOrderCommand, QuoteOrderQuery } from './types';
 
 /** The last segment of Ordering's two proposal routes. */
 export type ProposalAnswer = 'accept' | 'decline';

@@ -17,8 +17,7 @@ export function provideAuth(): EnvironmentProviders {
     NativeAuthStrategy,
     {
       provide: AuthService,
-      useFactory: () =>
-        Capacitor.isNativePlatform() ? inject(NativeAuthStrategy) : inject(WebAuthStrategy),
+      useFactory: () => (Capacitor.isNativePlatform() ? inject(NativeAuthStrategy) : inject(WebAuthStrategy)),
     },
     // Bootstrap waits on this promise, so `initialize()` must never reject.
     provideAppInitializer(() => inject(AuthService).initialize()),

@@ -25,9 +25,7 @@ function reached(starts: readonly string[]): string[] {
   const visit = (file: string): void => {
     if (seen.has(file)) return;
     seen.add(file);
-    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(
-      /(?:from|import\()\s*'([^']+)'/g,
-    )) {
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g)) {
       const next = resolved(file, specifier);
       if (next !== null) visit(next);
     }

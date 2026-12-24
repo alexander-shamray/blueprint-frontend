@@ -1,12 +1,4 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import * as ts from 'typescript';
@@ -73,11 +65,7 @@ function findCommandSends(root: string): CommandSends {
         if (isBeginCall(node.initializer)) begun.add(name);
         else refuse(node);
       }
-      if (
-        ts.isShorthandPropertyAssignment(node) &&
-        node.name.text === 'commandId' &&
-        name !== READS_THE_FIELD
-      ) {
+      if (ts.isShorthandPropertyAssignment(node) && node.name.text === 'commandId' && name !== READS_THE_FIELD) {
         refuse(node);
       }
       ts.forEachChild(node, visit);
