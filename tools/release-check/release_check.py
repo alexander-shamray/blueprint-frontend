@@ -94,7 +94,7 @@ META = re.compile(
     r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']Content-Security-Policy[\"'][^>]*>", re.I
 )
 CONTENT = re.compile(r"\bcontent\s*=\s*(\"([^\"]*)\"|'([^']*)')", re.I)
-SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", re.I | re.S)
+SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script(?=[\s/>])[^>]*>", re.I | re.S)
 SRC = re.compile(r"\bsrc\s*=", re.I)
 
 
