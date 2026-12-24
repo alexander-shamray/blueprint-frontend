@@ -918,7 +918,9 @@ jobs:
             sleep 10
           done
           exit 1
-      - run: ./gradlew assembleDebug
+      # A run that misses the cache's key fetches every artifact, and Maven Central can refuse a
+      # hosted runner from its first request, so the init script asks a mirror of it first.
+      - run: ./gradlew -I central-mirror.init.gradle assembleDebug
         working-directory: android
 
   # Spec §8 step 4, and a CONFIGURATION check only: `cap sync ios` copies web

@@ -1,0 +1,16 @@
+// CI's init script: puts Google's mirror of Maven Central ahead of Central, which refuses the
+// hosted runners' shared addresses with a 429. Gradle asks Central only for what the mirror
+// answers 404 to. It is an init script because the Capacitor projects declare repositories of
+// their own. verification-metadata.xml holds what the mirror serves as it does Central's.
+def mirrored = { repositories ->
+    repositories.google()
+    repositories.maven {
+        name = 'CentralMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    }
+}
+
+allprojects {
+    mirrored(buildscript.repositories)
+    mirrored(repositories)
+}
