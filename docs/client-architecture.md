@@ -3148,10 +3148,10 @@ which `blueprint-core` may not reach, and no second client has asked for them.
 
 **File length is bounded, so a page does not grow back.** ESLint's `max-lines` counts code, not blanks or comments, and
 `eslint.config.js` owns the number and the list of files over it: those that were when it came in, and those whose
-packed layout hid their length until Prettier first formatted the whole tree. A file leaves that list when it is split,
-and `lint-coverage.spec.ts` fails on one that no longer needs to be there. `tsconfig.json` refuses an unused local or
-parameter, which the compiler reports in every build that reads the file. What duplication was measured at is
-[`duplication-baseline.md`](duplication-baseline.md)'s.
+packed layout hid their length until Prettier first formatted every `.ts` and `.html` file. A file leaves that list when
+it is split, and `lint-coverage.spec.ts` fails on one that no longer needs to be there. `tsconfig.json` refuses an
+unused local or parameter, which the compiler reports in every build that reads the file. What duplication was measured
+at is [`duplication-baseline.md`](duplication-baseline.md)'s.
 
 ---
 
