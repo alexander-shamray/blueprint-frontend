@@ -2016,7 +2016,7 @@ rejected for that: it waits on the same address for a window nobody publishes,
 and #865 records a rerun refused as well. Central stays behind the mirror for
 what the mirror answers 404 to; a mirror that fails outright fails the job, as
 Central did. It is an init script and not a line in `android/build.gradle`
-because the Capacitor projects, one in `node_modules` and one `cap sync`
+because the Capacitor projects, those in `node_modules` and the one `cap sync`
 writes, declare repositories of their own. What the mirror serves is held to
 `android/gradle/verification-metadata.xml` as Central's artifacts are (§15).
 
