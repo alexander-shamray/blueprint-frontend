@@ -1,0 +1,91 @@
+name: CodeQL
+
+# Code scanning in advanced setup. A pull request analyses only the languages its files reach; a
+# push to main, the weekly run and a manual one analyse all three, so main keeps a full baseline
+# in every category a pull request is compared against. docs/client-architecture.md §14 says why
+# Kotlin and Swift are left out.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '11 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency group: in a cancelling group that a ref's runs share, a rerun of an older head's
+# run would cancel the newest, leaving that head unanalysed.
+jobs:
+  languages:
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits. Headroom over the usual run, not a duration.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      languages: ${{ steps.pick.outputs.languages }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          all='["actions","javascript-typescript","python"]'
+          # The files endpoint lists at most 3000 files, so a longer pull request cannot be read
+          # whole and takes every language.
+          if [ "$EVENT" != pull_request ] || [ "$CHANGED" -ge 3000 ]; then
+            echo "languages=$all" >> "$GITHUB_OUTPUT"
+            echo "Analysing every language: $EVENT, $CHANGED files"
+            exit 0
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
+          actions=0 js=0 python=0
+          while IFS= read -r f; do
+            case "$f" in
+              .github/workflows/codeql.yml) actions=1 js=1 python=1 ;;
+              .github/workflows/*|.github/actions/*) actions=1 ;;
+              action.yml|action.yaml|*/action.yml|*/action.yaml) actions=1 ;;
+              *.js|*.mjs|*.cjs|*.jsx|*.ts|*.mts|*.cts|*.tsx|*.html|*.htm) js=1 ;;
+              *.py|*.pyi) python=1 ;;
+            esac
+          done < files.txt
+          picked=()
+          if [ "$actions" = 1 ]; then picked+=('"actions"'); fi
+          if [ "$js" = 1 ]; then picked+=('"javascript-typescript"'); fi
+          if [ "$python" = 1 ]; then picked+=('"python"'); fi
+          languages="[$(IFS=,; echo "${picked[*]}")]"
+          echo "languages=$languages" >> "$GITHUB_OUTPUT"
+          echo "Analysing $languages from $(wc -l < files.txt) paths"
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    needs: languages
+    if: needs.languages.outputs.languages != '[]'
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits. Headroom over the usual run, not a duration.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(needs.languages.outputs.languages) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
