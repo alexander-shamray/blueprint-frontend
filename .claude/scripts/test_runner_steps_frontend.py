@@ -66,6 +66,7 @@ class TheRunnersSteps(unittest.TestCase):
 
     def test_a_step_that_judges_the_change_is_its_own(self):
         for name in ("Run npm ci", "Run npm run lint", "Run npm run build", "Start the browsers",
+                     "The npm package.json declares", "Fetch the Gradle distribution",
                      "The suite, whole or one slice", "Install, refusing a deprecated package",
                      "Fetch the payload the manifest names", "Install the pinned jscpd and measure each slice"):
             with self.subTest(name):
