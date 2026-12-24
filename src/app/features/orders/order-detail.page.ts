@@ -23,7 +23,7 @@ import {
 } from '@ionic/angular';
 import { OrderingApi } from '@core/api/ordering.api';
 import { OrdersApi } from '@core/api/orders.api';
-import { CANCELLATION_STATUSES, CancelOrderReason, OrderDetail, PERMISSIONS } from '@core/api/types';
+import { CancelOrderReason, OrderDetail, PERMISSIONS } from '@core/api/types';
 import { AuthService } from '@core/auth/auth.service';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
@@ -31,65 +31,14 @@ import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { MoneyPipe } from '@shared/money.pipe';
 import { notSentError } from '@shared/not-sent-error';
-import { OrderStatusComponent, statusLabel } from '@shared/order-status.component';
+import { OrderStatusComponent } from '@shared/order-status.component';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { AMENDABLE_READ_MS, canBeAmended } from './order-changes';
 import { OrderLinesComponent } from './order-lines.component';
 import { OrderProposalComponent } from './order-proposal.component';
 import { OrderReceiptsComponent } from './order-receipts.component';
+import { OrderTimelineComponent } from './order-timeline.component';
 import { ProposalReply } from './proposal-reply';
-
-/** One row of the timeline: a fact the BFF supplied, or a step it has not reached. */
-export interface TimelineStep {
-  readonly key: string;
-  readonly label: string;
-  /** The BFF's timestamp, displayed as sent; null for a step not reached yet. */
-  readonly at: string | null;
-  /** An unhappy ending or a refund, drawn as a step rather than as an error. */
-  readonly ending: boolean;
-}
-
-/** The forward steps, in the BFF's rank order. Keyed by name, as `OrderTimeline` is. */
-const FORWARD = [
-  { key: 'placed', label: $localize`:@@status.placed:Placed` },
-  { key: 'confirmed', label: $localize`:@@status.confirmed:Confirmed` },
-  { key: 'dispatched', label: $localize`:@@status.dispatched:Dispatched` },
-  { key: 'delivered', label: $localize`:@@status.delivered:Delivered` },
-] as const;
-
-/**
- * The BFF's timestamps where it keys them, with no step or date derived
- * (`client-architecture.md` §7). The status decides the shape: a cancelled order
- * shows the steps it reached and its ending, any other every forward step.
- */
-export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
-  const ended = (CANCELLATION_STATUSES as readonly string[]).includes(order.status);
-  const steps: TimelineStep[] = FORWARD.filter((step) => !ended || order.timeline[step.key] !== null).map((step) => ({
-    ...step,
-    at: order.timeline[step.key],
-    ending: false,
-  }));
-
-  if (ended) {
-    steps.push({
-      key: order.status,
-      label: statusLabel(order.status),
-      at: order.timeline.cancelled,
-      ending: true,
-    });
-  }
-
-  if (order.refunded) {
-    steps.push({
-      key: 'refunded',
-      label: $localize`:@@timeline.refunded:Refunded`,
-      at: order.refundedAt,
-      ending: true,
-    });
-  }
-
-  return steps;
-}
 
 /**
  * Spec §5.7's tracking detail, pushed on the History tab's stack. The read's
@@ -122,6 +71,7 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
     OrderProposalComponent,
     OrderReceiptsComponent,
     OrderStatusComponent,
+    OrderTimelineComponent,
     SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -172,23 +122,7 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
           />
         }
 
-        <ion-list data-testid="timeline">
-          <ion-list-header><ion-label i18n="@@detail.progress">Progress</ion-label></ion-list-header>
-          @for (step of timeline(); track step.key) {
-            <ion-item [class.pending]="step.at === null" [class.ending]="step.ending">
-              <ion-label>
-                <h3>{{ step.label }}</h3>
-                <p>
-                  @if (step.at; as at) {
-                    {{ at | date: 'medium' }}
-                  } @else {
-                    <ng-container i18n="@@detail.notReached">Not reached yet</ng-container>
-                  }
-                </p>
-              </ion-label>
-            </ion-item>
-          }
-        </ion-list>
+        <app-order-timeline [order]="o" />
 
         @if (o.shipment?.trackingNumber; as tracking) {
           <ion-item>
@@ -265,15 +199,6 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
       }
     </ion-content>
   `,
-  styles: `
-    .pending h3,
-    .pending p {
-      color: var(--ion-color-medium);
-    }
-    .ending h3 {
-      font-weight: 600;
-    }
-  `,
 })
 export class OrderDetailPage {
   private readonly orders = inject(OrdersApi);
@@ -307,11 +232,6 @@ export class OrderDetailPage {
   readonly loadError = this.loadErrorState.asReadonly();
   readonly cancelled = this.cancelledState.asReadonly();
   readonly error = computed(() => this.commandErrorState() ?? this.loadErrorState());
-
-  readonly timeline = computed(() => {
-    const order = this.orderState();
-    return order === null ? [] : timelineOf(order);
-  });
 
   /**
    * Why there is no Cancel button. Only the two shipping statuses need a

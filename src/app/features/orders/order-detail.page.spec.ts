@@ -15,7 +15,8 @@ import { REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from '@core/errors/requ
 import { notSentError } from '@shared/not-sent-error';
 import { hydrated } from '@shared/testing/hydrated';
 import { AMENDABLE_READ_MS } from './order-changes';
-import { OrderDetailPage, timelineOf } from './order-detail.page';
+import { OrderDetailPage } from './order-detail.page';
+import { timelineOf } from './order-timeline.component';
 
 const GUID_A = '44444444-4444-4444-4444-444444444444';
 const GUID_B = '55555555-5555-5555-5555-555555555555';
