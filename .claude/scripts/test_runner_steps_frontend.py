@@ -12,7 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / ".harness" / "config.json"
 # The workflows whose jobs are a pull request's checks.
-WORKFLOWS = ("ci.yml", "codeql.yml", "game-day.yml", "gates.yml")
+WORKFLOWS = {path.name: text for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+             if re.search(r"^  pull_request:", text := path.read_text(encoding="utf-8"), re.MULTILINE)}
 STEP = re.compile(r"^      - (.*(?:\n(?:        .*)?(?=\n|$))*)", re.MULTILINE)
 
 
@@ -38,15 +39,14 @@ class TheRunnersSteps(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.named = json.loads(CONFIG.read_text(encoding="utf-8"))["runner_steps"]
-        cls.steps = {name for file in WORKFLOWS
-                     for name in steps((ROOT / ".github" / "workflows" / file).read_text(encoding="utf-8"))}
+        cls.steps = {name for text in WORKFLOWS.values() for name in steps(text)}
 
     def runners(self, name):
         return any(matches(entry, name) for entry in self.named)
 
     def test_the_reader_sees_every_step(self):
-        for file in WORKFLOWS:
-            text = (ROOT / ".github" / "workflows" / file).read_text(encoding="utf-8")
+        self.assertIn("ci.yml", WORKFLOWS)
+        for file, text in WORKFLOWS.items():
             with self.subTest(file):
                 begun = re.findall(r"^      - (?:name|uses|run|if|id):", text, re.MULTILINE)
                 self.assertEqual(len(list(steps(text))), len(begun))
