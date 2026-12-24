@@ -1,0 +1,6 @@
+# The pinned actionlint predates the `cache-mode` key and calls it unexpected. The ignore names
+# that one key at the workflow's level, and tools/cache-scope/ holds its value.
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      - 'unexpected key "cache-mode" for "workflow" section'

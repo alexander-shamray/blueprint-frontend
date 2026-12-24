@@ -57,9 +57,10 @@ merge's, as the pull request's run read it, so it runs in a job of its own,
 whose one verdict `guard.py` refuses unless `true` or `false`, and the drift
 gate refuses an edit to that managed file. That job also pins the merge
 commit, once it merges the reviewed head, and every later job checks out that
-commit rather than the ref, which a push rebuilds. Called, `ci.yml` saves no
-npm cache, since the run is `main`'s and a cache it saved would be
-`main`'s too. A pull request whose head is not a branch of this repository is
+commit rather than the ref, which a push rebuilds. The workflow sets
+`cache-mode: read`, which a called `ci.yml` cannot widen, so no job of the run
+saves a cache of any kind: the run is `main`'s and a cache it saved would be
+`main`'s too. `tools/cache-scope/README.md` owns that rule. A pull request whose head is not a branch of this repository is
 refused before anything is checked out. What is left runs the pull request's
 code in `main`'s scope on the word of whoever dispatched it, which takes write
 access: under `/ship`, the reviewed head about to land, which `main`'s push
