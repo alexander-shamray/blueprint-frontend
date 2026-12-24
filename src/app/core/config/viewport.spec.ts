@@ -8,11 +8,10 @@ import { describe, expect, it } from 'vitest';
 // here (client-architecture.md §15).
 const html = readFileSync(join(process.cwd(), 'src', 'index.html'), 'utf8');
 
-/** The `content` of the live viewport meta tag, whatever order its attributes are in. */
+/** The `content` of the live viewport meta tag. */
 function viewport(source: string): string | undefined {
-  const live = source.replace(/<!--[\s\S]*?-->/g, '');
-  const tag = /<meta\b[^>]*\bname="viewport"[^>]*>/.exec(live)?.[0];
-  return tag && /\bcontent="([^"]*)"/.exec(tag)?.[1];
+  const page = new DOMParser().parseFromString(source, 'text/html');
+  return page.querySelector<HTMLMetaElement>('meta[name="viewport"]')?.content;
 }
 
 describe('the viewport lets the page draw under the notch (#86)', () => {

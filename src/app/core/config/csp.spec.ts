@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 // appearance script a dark page flashes light; without the build's critical-CSS
 // script the stylesheet is never switched on and the production app is unstyled.
 const html = readFileSync(join(process.cwd(), 'src', 'index.html'), 'utf8');
-const live = html.replace(/<!--[\s\S]*?-->/g, '');
+const page = new DOMParser().parseFromString(html, 'text/html');
+const POLICY = 'meta[http-equiv="Content-Security-Policy"]';
 
 /**
  * What `@angular/build`'s critical-CSS inlining writes into the production
@@ -23,8 +24,7 @@ function hash(script: string): string {
 }
 
 function policy(): string {
-  const meta = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/.exec(live);
-  return meta?.[1] ?? '';
+  return page.head.querySelector(POLICY)?.getAttribute('content') ?? '';
 }
 
 function directive(name: string): string[] {
@@ -36,12 +36,10 @@ function directive(name: string): string[] {
 }
 
 describe('the web shell Content-Security-Policy (#691)', () => {
-  it('is the first thing in <head> after the charset', () => {
-    const head = live.slice(live.indexOf('<head>'));
-    const firstScript = head.indexOf('<script');
-    const meta = head.indexOf('http-equiv="Content-Security-Policy"');
-    expect(meta).toBeGreaterThan(-1);
-    expect(meta).toBeLessThan(firstScript);
+  it('is in <head>, above every script', () => {
+    const [first, ...rest] = page.querySelectorAll(`${POLICY}, script`);
+    expect(first.matches(`head > ${POLICY}`)).toBe(true);
+    expect(rest.length).toBeGreaterThan(0);
   });
 
   it('admits script from this origin, inline only by hash, and never unsafe-inline or eval', () => {
@@ -53,7 +51,7 @@ describe('the web shell Content-Security-Policy (#691)', () => {
   });
 
   it("lists exactly the hash of every inline script in the source and the build's", () => {
-    const inline = [...live.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    const inline = [...page.querySelectorAll('script:not([src])')].map((tag) => tag.textContent);
     expect(inline.length).toBeGreaterThan(0);
     const expected = [...inline, CRITICAL_CSS_SCRIPT].map(hash).sort();
     expect(directive('script-src').slice(1).sort()).toEqual(expected);

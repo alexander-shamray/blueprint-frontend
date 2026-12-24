@@ -27,13 +27,13 @@ function fakeMediaQuery(initiallyDark: boolean) {
 
 const onRoot = () => document.documentElement.classList.contains(DARK_CLASS);
 
-const html = readFileSync('src/index.html', 'utf8');
-const themeTags = html.match(/<meta name="theme-color"[^>]*>/g) ?? [];
+const page = new DOMParser().parseFromString(readFileSync('src/index.html', 'utf8'), 'text/html');
+const themeTags = [...page.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
 
 /** Puts the page's own `theme-color` tags in the head, as a fresh load has them. */
 function loadThemeTags(): void {
   removeThemeTags();
-  document.head.insertAdjacentHTML('beforeend', themeTags.join(''));
+  document.head.append(...themeTags.map((tag) => tag.cloneNode()));
 }
 
 function removeThemeTags(): void {
@@ -195,9 +195,9 @@ describe('AppearanceStore', () => {
 
 describe('the first-paint script in index.html', () => {
   const script = (() => {
-    const match = /<script>([\s\S]*?)<\/script>/.exec(html);
-    if (!match) throw new Error('index.html carries no inline script');
-    return match[1];
+    const inline = page.querySelector('script:not([src])')?.textContent;
+    if (!inline) throw new Error('index.html carries no inline script');
+    return inline;
   })();
 
   beforeEach(loadThemeTags);
@@ -265,9 +265,9 @@ describe('the theme colours', () => {
   });
 
   it('are what the page’s own tags say, each for its device', () => {
-    expect(themeTags).toEqual([
-      `<meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)" />`,
-      `<meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)" />`,
+    expect(themeTags.map((tag) => [tag.content, tag.getAttribute('media')])).toEqual([
+      [light, '(prefers-color-scheme: light)'],
+      [dark, '(prefers-color-scheme: dark)'],
     ]);
   });
 });
