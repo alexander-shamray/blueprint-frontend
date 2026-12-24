@@ -174,6 +174,9 @@ each proves.
 - **Selective end-to-end runs**: a pull request that reaches nothing the
   browser suites test skips them, and `main` never does
   ([`tools/e2e-reach/`](../tools/e2e-reach/README.md)).
+- **A cache-scope gate**: a workflow that runs a pull request's code in `main`'s
+  scope is capped to a cache it cannot write
+  ([`tools/cache-scope/`](../tools/cache-scope/README.md)).
 - **A red `main`** is rerun once, and an issue is opened when it stays red
   ([`main-red-rerun.yml`](../.github/workflows/main-red-rerun.yml),
   [`change-locality.md`](change-locality.md) §6).
