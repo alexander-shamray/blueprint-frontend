@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The cases run the script read from the file, so they see an edit to the page.
  */
 const page = readFileSync(join(process.cwd(), 'public/silent-refresh.html'), 'utf8');
-const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
+const scripts = new DOMParser().parseFromString(page, 'text/html').querySelectorAll('script');
+const script = scripts[0]?.textContent ?? '';
 
 const ORIGIN = 'http://localhost:5173';
 const REDIRECT = `${ORIGIN}/silent-refresh.html`;
@@ -36,6 +37,7 @@ function postedOn(url: string): { message: unknown; targetOrigin: unknown } {
 
 describe('silent-refresh.html posts the authorization response to its parent (#373)', () => {
   it('holds one inline script, so the cases below run the page rather than nothing', () => {
+    expect(scripts).toHaveLength(1);
     expect(script.trim()).not.toBe('');
   });
 
