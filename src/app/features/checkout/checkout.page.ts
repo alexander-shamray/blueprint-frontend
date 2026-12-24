@@ -10,7 +10,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -31,19 +30,20 @@ import {
 import { OrderingApi } from '@core/api/ordering.api';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { AuthService } from '@core/auth/auth.service';
-import { Address, PERMISSIONS, PlaceOrderCommand, QuoteOrderQuery, SubstitutionPolicy } from '@core/api/types';
+import { PERMISSIONS, PlaceOrderCommand, QuoteOrderQuery, SubstitutionPolicy } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
-import { DisplayError, mapError } from '@core/errors/error-mapper';
+import { mapError } from '@core/errors/error-mapper';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { FormSends } from '@core/flows/form-sends';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { notSentError } from '@shared/not-sent-error';
-import { ADDRESS_FIELDS, AddressField, splitAddressErrors } from '@shared/address/address-errors';
 import { countryOptions } from '@shared/address/countries';
 import { CheckoutQuote, orderContent } from './checkout-quote';
+import { CheckoutRefusal } from './checkout-refusal';
+import { CheckoutSavedAddress } from './checkout-saved-address';
 import { OrderSummaryComponent } from './order-summary.component';
 
 /** The order costs more than the quote it was sent with (Ordering's `OrderErrors.TotalChanged`). */
@@ -252,9 +252,6 @@ const TOTAL_CHANGED = 'order.total_changed';
 })
 export class CheckoutPage {
   private readonly ordering = inject(OrderingApi);
-  private readonly savedAddressApi = inject(SavedAddressApi);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
 
   /**
@@ -301,30 +298,16 @@ export class CheckoutPage {
    */
   readonly code = new FormControl('', { nonNullable: true });
 
-  private readonly errorState = signal<DisplayError | null>(null);
-  private readonly fieldErrorsState = signal<Partial<Record<AddressField, readonly string[]>>>({});
   // A count, not a flag: placeOrder() lets a double-click send two requests,
   // and the first answer to land must not clear the busy state while the
   // second is still out.
   private readonly inFlightState = signal(0);
 
-  readonly error = this.errorState.asReadonly();
-  /** A 400's messages for the controls on this form, by control. */
-  readonly fieldErrors = this.fieldErrorsState.asReadonly();
+  private readonly refusal = new CheckoutRefusal(this.form);
+  readonly error = this.refusal.error.asReadonly();
+  readonly fieldErrors = this.refusal.fields;
+  readonly bannerError = this.refusal.banner;
   readonly submitting = computed(() => this.inFlightState() > 0);
-
-  /**
-   * The error less the field messages a control already shows. A validation
-   * error whose every key landed on a control keeps its title, so the banner
-   * still says that the order was refused.
-   */
-  readonly bannerError = computed<DisplayError | null>(() => {
-    const error = this.errorState();
-    if (error?.kind !== 'validation') return error;
-
-    const { rest } = splitAddressErrors(error.fields);
-    return { ...error, fields: Object.keys(rest).length > 0 ? rest : undefined };
-  });
 
   protected readonly countries = countryOptions(inject(LOCALE_ID));
 
@@ -344,12 +327,23 @@ export class CheckoutPage {
     rateLimit: this.rateLimit,
     cartVersion: this.cart.version,
     content: () => this.content(),
-    error: this.errorState,
-    show: (error) => this.show(error),
+    error: this.refusal.error,
+    show: (error) => this.refusal.show(error),
   });
 
   /** Something to price and a currency to price it in; the form's own state is not a signal. */
   protected readonly canPrice = computed(() => !this.cart.isEmpty() && this.handoff.currency() !== null);
+
+  private readonly savedAddress = new CheckoutSavedAddress({
+    savedAddressApi: inject(SavedAddressApi),
+    auth: this.auth,
+    rateLimit: this.rateLimit,
+    form: this.form,
+    save: this.saveAddress,
+    destroyRef: inject(DestroyRef),
+    changeDetector: inject(ChangeDetectorRef),
+    filled: () => this.quote.drop(),
+  });
 
   /** Orders out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
@@ -361,17 +355,6 @@ export class CheckoutPage {
     });
     // Not part of what is priced, so the quote stands.
     this.substitution.valueChanges.subscribe(() => this.identity.onEdit());
-
-    for (const field of ADDRESS_FIELDS) {
-      this.form.controls[field].valueChanges.subscribe(() => {
-        if (this.fieldErrorsState()[field] === undefined) return;
-        this.fieldErrorsState.update((errors) => {
-          const remaining = { ...errors };
-          delete remaining[field];
-          return remaining;
-        });
-      });
-    }
 
     // The form and its id belong to whoever was signed in when the page was
     // built, or the first to sign in after it. The page outlives a native
@@ -390,12 +373,12 @@ export class CheckoutPage {
       untracked(() => {
         this.sends.startAgain();
         this.form.reset();
-        this.prefilled = false;
+        this.savedAddress.forget();
         this.saveAddress.reset();
         this.substitution.reset();
         this.code.reset();
         this.quote.drop();
-        this.show(null);
+        this.refusal.show(null);
         this.replay.rearmAll();
         // A new form entry, as after a success: the old id was the previous
         // buyer's command, and idempotency keys on the subject anyway.
@@ -407,87 +390,7 @@ export class CheckoutPage {
     // above, so that a different buyer's form has been started again by the time
     // this asks. Through a computed, so that a token renewal, which hands over a
     // new user object for the same buyer, does not ask again.
-    const signedInSubject = computed(() => user()?.subject ?? null);
-    effect(() => {
-      const subject = signedInSubject();
-      untracked(() => {
-        if (subject === null) {
-          this.prefillHeld.set(null);
-          this.dropPrefill();
-        } else this.prefillFromSaved(subject);
-      });
-    });
-
-    // A read held back by an open window is sent once the window closes.
-    effect(() => {
-      const held = this.prefillHeld();
-      if (held === null || this.rateLimit.blocked()) return;
-      untracked(() => this.prefillFromSaved(held));
-    });
-  }
-
-  /** The subject whose saved-address read waits for an open rate-limit window to close. */
-  private readonly prefillHeld = signal<string | null>(null);
-
-  /**
-   * This page filled the form from the saved address. An edit does not clear it:
-   * `form.dirty` says whether the buyer has touched the address since.
-   */
-  private prefilled = false;
-
-  /**
-   * On native this page outlives a sign-out, and a saved address the buyer never
-   * touched must not be kept after it: their return asks for it again. One they
-   * typed or edited stays, since nothing else holds it.
-   */
-  private dropPrefill(): void {
-    if (!this.prefilled) return;
-    this.prefilled = false;
-    if (!this.form.dirty) {
-      this.form.reset();
-      this.changeDetector.markForCheck();
-    }
-  }
-
-  /**
-   * A convenience and never a gate: a buyer with none saved, a failed read and a
-   * slow one all leave the form usable, with nothing shown. What the buyer is
-   * typing is never replaced, and only the buyer who asked gets the address.
-   */
-  private prefillFromSaved(subject: string): void {
-    // A read sent inside the window is one the client already expects to be
-    // refused, and a refusal restarts the window for every screen on the bucket.
-    if (this.rateLimit.blocked()) {
-      this.prefillHeld.set(subject);
-      return;
-    }
-    this.prefillHeld.set(null);
-    this.savedAddressApi
-      .read()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (saved) => {
-          if (saved === null || this.form.dirty) return;
-          if ((this.auth.user()()?.subject ?? null) !== subject) return;
-          this.prefilled = true;
-          // Without an event, because `identity.onEdit()` would take the prefill
-          // for the buyer's own edit, and after a validation refusal mint a new id.
-          this.form.patchValue(
-            {
-              line1: saved.line1,
-              line2: saved.line2 ?? '',
-              city: saved.city,
-              postalCode: saved.postalCode,
-              country: saved.country,
-            },
-            { emitEvent: false },
-          );
-          this.quote.drop();
-          // With no event nothing else tells this OnPush view the form changed.
-          this.changeDetector.markForCheck();
-        },
-        error: () => undefined,
-      });
+    this.savedAddress.watch(computed(() => user()?.subject ?? null));
   }
 
   /** Whether an order was sent; a sign-in's one replay is spent only on true. */
@@ -523,17 +426,17 @@ export class CheckoutPage {
         this.inFlightState.update((count) => count - 1);
         if (!landed()) return;
         this.replay.rearm();
-        this.show(null);
+        this.refusal.show(null);
         this.identity.onSuccess();
         this.spendQuote();
-        this.keepAddressIfAsked(command.shippingAddress);
+        this.savedAddress.keepIfAsked(command.shippingAddress);
         void this.router.navigate(['/tabs/cart/placed', orderId]);
       },
       error: (failure: HttpErrorResponse) => {
         this.inFlightState.update((count) => count - 1);
         if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
-        this.show(displayed);
+        this.refusal.show(displayed);
         this.identity.onFailure(displayed);
 
         // The order exists, and the platform has let its result go, so there is
@@ -575,22 +478,13 @@ export class CheckoutPage {
   }
 
   /**
-   * Replaced, not merged: each response is the whole of what the platform says about
-   * what was just sent.
-   */
-  private show(displayed: DisplayError | null): void {
-    this.errorState.set(displayed);
-    this.fieldErrorsState.set(displayed?.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {});
-  }
-
-  /**
    * A sign-in somebody else completes sends nothing, since idempotency keys on the
    * subject too (`client-architecture.md` §4), nor does one that finds the form
    * started again. Pressing Place order again is safe: the command id is held.
    */
   private signInAndReplay(): void {
     this.replay.signInAndReplay({
-      error: this.errorState,
+      error: this.refusal.error,
       still: this.sends.entry(),
       send: () => this.placeOrder(),
       unsent: () => {
@@ -600,17 +494,6 @@ export class CheckoutPage {
         return this.quote.current() === null ? { ...unsent, detail: null } : unsent;
       },
     });
-  }
-
-  /**
-   * Only after a 200: on `command.already_committed` and `command.id_reused` the
-   * address on screen may not be the one the order has. A refusal is not shown,
-   * since the order is placed and only the convenience is lost.
-   */
-  private keepAddressIfAsked(address: Address): void {
-    if (!this.saveAddress.value) return;
-    this.saveAddress.reset();
-    this.savedAddressApi.save(address).subscribe({ error: () => undefined });
   }
 
   /**
