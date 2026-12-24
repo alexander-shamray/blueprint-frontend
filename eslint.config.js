@@ -48,7 +48,6 @@ module.exports = defineConfig([
       'src/app/features/checkout/checkout.page.spec.ts',
       'src/app/features/order-placed/order-placed.page.spec.ts',
       'src/app/features/orders/order-detail.page.spec.ts',
-      'src/app/features/orders/order-detail.page.ts',
       'src/app/features/products/products.page.spec.ts',
       'src/app/features/publish/own-products.component.spec.ts',
       'src/app/features/publish/own-products.component.ts',
