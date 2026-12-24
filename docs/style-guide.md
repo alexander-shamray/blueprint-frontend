@@ -29,6 +29,11 @@ Prettier-owned rule below is enforced by editors and by review. That is a gap,
 stated rather than assumed; wiring `npx prettier --check .` into the `web` job
 would close it.
 
+**A commit that is Prettier's output alone goes into `.git-blame-ignore-revs`**, by the hash it has on `main`. A pull
+request lands by rebase, which gives its commits new hashes, so the line is added by a later pull request. GitHub's
+blame view reads the file by itself; a local `git blame` does once
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` has run in the checkout.
+
 ## Settled choices
 
 The forms a reviewer flags most often. Each is a decision, not an oversight.

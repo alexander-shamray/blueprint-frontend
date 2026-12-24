@@ -1,0 +1,4 @@
+# Commits git blame looks past, since each changed layout alone. docs/style-guide.md says what belongs here.
+
+# Prettier's output at 120 columns over every .ts and .html file.
+34ed999eb428587ff6ac86de5e5a741806f406b8
