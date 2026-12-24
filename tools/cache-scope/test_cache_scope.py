@@ -53,6 +53,9 @@ class Rule(unittest.TestCase):
             checkout(">-\n      ${{ inputs.ref }}"),
             checkout("\n      ${{ steps.ref.outputs.ref }}"),
             "- run: gh pr checkout 7",
+            "- run: echo 'pull request #7' && gh pr checkout 7",
+            '- run: |\n    echo "pull request #7" && \\\n      gh pr checkout 7',
+            "- { name: 'pull request #7', with: { ref: '${{ inputs.ref }}' } }",
             '- run: |\n    git fetch origin \\\n      "refs/pull/$PR/head"',
             '- run: git -C x fetch origin "pull/$PR/merge"',
         ):
