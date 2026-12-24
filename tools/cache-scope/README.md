@@ -21,7 +21,8 @@ action's own alike.
 
 ## What it reads
 
-Every file under `.github/workflows/`, as text without its comments:
+Every file under `.github/workflows/`, as text without its comment
+lines; a command named in a trailing comment is read as one, and refused:
 
 | | |
 |---|---|
