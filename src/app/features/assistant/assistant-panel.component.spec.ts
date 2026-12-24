@@ -22,8 +22,7 @@ async function mount(state: Partial<ConversationState> = {}, noticePending = fal
     imports: [AssistantPanelComponent],
     providers: [{ provide: AssistantStore, useValue: store }],
   });
-  const fixture: ComponentFixture<AssistantPanelComponent> =
-    TestBed.createComponent(AssistantPanelComponent);
+  const fixture: ComponentFixture<AssistantPanelComponent> = TestBed.createComponent(AssistantPanelComponent);
   fixture.detectChanges();
   await hydrated(fixture.nativeElement);
   return { fixture, store, root: fixture.nativeElement as HTMLElement };
@@ -69,11 +68,7 @@ describe('AssistantPanelComponent', () => {
 
     expect(texts(root, 'assistant-mine')).toEqual(['where is my order?']);
     expect(texts(root, 'assistant-reply')).toEqual(['It shipped yesterday.']);
-    expect(texts(root, 'assistant-tool')).toEqual([
-      'Reading your orders',
-      'Opening your cart',
-      'Reading an order',
-    ]);
+    expect(texts(root, 'assistant-tool')).toEqual(['Reading your orders', 'Opening your cart', 'Reading an order']);
     expect(root.querySelectorAll('[data-testid="assistant-tool"] ion-spinner').length).toBe(1);
     // An ordinary end says nothing; a refusal says so, in its own colour.
     expect(texts(root, 'assistant-end')).toEqual(['The assistant declined to answer that.']);
@@ -84,8 +79,7 @@ describe('AssistantPanelComponent', () => {
     // A product's name reaches the model as another customer's tool result, so a
     // reply may carry whatever its publisher chose; drawn as HTML or Markdown it
     // could carry a link, drawn as text it can only say something false.
-    const hostile =
-      '<a href="https://example.test/x">pay here</a> [pay here](https://example.test/x)';
+    const hostile = '<a href="https://example.test/x">pay here</a> [pay here](https://example.test/x)';
     const { root } = await mount({ id: 'c1', items: [{ kind: 'reply', text: hostile }] });
 
     const bubble = root.querySelector('[data-testid="assistant-reply"]') as HTMLElement;
@@ -96,8 +90,7 @@ describe('AssistantPanelComponent', () => {
 
   it('sends what was typed, clears the box, and sends nothing blank', async () => {
     const { fixture, store, root } = await mount();
-    const send = () =>
-      (root.querySelector('[data-testid="assistant-send"]') as HTMLElement).click();
+    const send = () => (root.querySelector('[data-testid="assistant-send"]') as HTMLElement).click();
 
     type(fixture, '   ');
     send();
@@ -139,9 +132,7 @@ describe('AssistantPanelComponent', () => {
     });
 
     expect(root.querySelector('[data-testid="assistant-send"]')).toBeNull();
-    expect(
-      root.querySelector('[data-testid="assistant-start-over"]')?.hasAttribute('disabled'),
-    ).toBe(true);
+    expect(root.querySelector('[data-testid="assistant-start-over"]')?.hasAttribute('disabled')).toBe(true);
     (root.querySelector('[data-testid="assistant-stop"]') as HTMLElement).click();
     expect(store.cancel).toHaveBeenCalled();
   });
@@ -149,9 +140,7 @@ describe('AssistantPanelComponent', () => {
   it("says why the last action failed, with the host's detail as sent", async () => {
     const { root } = await mount({ problem: { code: 'failed', detail: 'Too many conversations' } });
 
-    expect(texts(root, 'assistant-problem')).toEqual([
-      'Your message was not sent. Too many conversations',
-    ]);
+    expect(texts(root, 'assistant-problem')).toEqual(['Your message was not sent. Too many conversations']);
   });
 
   it('starts over, and closes', async () => {
@@ -177,7 +166,10 @@ describe('AssistantPanelComponent', () => {
     });
     type(fixture, 'where is my order?');
     TestBed.inject(RateLimitWindows).forPartition('authenticated').open({
-      kind: 'rateLimited', title: 'Too many requests', detail: null, retryAfterSeconds: 30,
+      kind: 'rateLimited',
+      title: 'Too many requests',
+      detail: null,
+      retryAfterSeconds: 30,
     });
     fixture.detectChanges();
     await hydrated(root);

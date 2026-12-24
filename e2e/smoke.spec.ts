@@ -122,7 +122,9 @@ test('a published product reaches the catalogue without a reload', async ({ page
   await expect(page.locator('app-products').getByText(name)).toBeVisible();
 });
 
-test('browser holds no permissions: the publish tab is absent, and a direct navigation — which reloads, so it arrives anonymous — is refused', async ({ page }) => {
+test('browser holds no permissions: the publish tab is absent, and a direct navigation — which reloads, so it arrives anonymous — is refused', async ({
+  page,
+}) => {
   await signIn(page, 'browser', 'browser');
 
   // Not getByText('browser'): the catalogue accumulates published products

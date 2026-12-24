@@ -1,10 +1,16 @@
-import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  IonButton, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonNote, IonTitle, IonToolbar,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonNote,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { map, switchMap } from 'rxjs';
 import { CatalogApi } from '@core/api/catalog.api';
@@ -43,12 +49,24 @@ interface ChosenImage {
   selector: 'app-publish',
   standalone: true,
   imports: [
-    IonButton, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonNote, IonTitle, IonToolbar,
-    ReactiveFormsModule, ErrorBannerComponent, OwnProductsComponent,
+    IonButton,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonNote,
+    IonTitle,
+    IonToolbar,
+    ReactiveFormsModule,
+    ErrorBannerComponent,
+    OwnProductsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header><ion-toolbar><ion-title i18n="@@publish.title">Publish</ion-title></ion-toolbar></ion-header>
+    <ion-header
+      ><ion-toolbar><ion-title i18n="@@publish.title">Publish</ion-title></ion-toolbar></ion-header
+    >
 
     <ion-content>
       @if (signedOut()) {
@@ -59,16 +77,27 @@ interface ChosenImage {
           <ion-note i18n="@@publish.signedOut">Sign in to publish a product.</ion-note>
         </ion-item>
       } @else {
-        <app-error-banner [error]="error() ?? imageError() ?? rateLimit.refusal()"
-          [retryInSeconds]="rateLimit.remaining()" />
+        <app-error-banner
+          [error]="error() ?? imageError() ?? rateLimit.refusal()"
+          [retryInSeconds]="rateLimit.remaining()"
+        />
 
         <form [formGroup]="form" (ngSubmit)="publish()">
-          <ion-item><ion-input label="Name" i18n-label="@@publish.name" formControlName="name" required></ion-input></ion-item>
+          <ion-item
+            ><ion-input label="Name" i18n-label="@@publish.name" formControlName="name" required></ion-input
+          ></ion-item>
           <ion-item>
-            <ion-input label="Amount" i18n-label="@@publish.amount" type="number" formControlName="amount"
-              required></ion-input>
+            <ion-input
+              label="Amount"
+              i18n-label="@@publish.amount"
+              type="number"
+              formControlName="amount"
+              required
+            ></ion-input>
           </ion-item>
-          <ion-item><ion-input label="Currency" i18n-label="@@cart.currency" formControlName="currency" required></ion-input></ion-item>
+          <ion-item
+            ><ion-input label="Currency" i18n-label="@@cart.currency" formControlName="currency" required></ion-input
+          ></ion-item>
 
           <ion-item>
             <ion-label>
@@ -80,18 +109,34 @@ interface ChosenImage {
               }
             </ion-label>
             @if (image()?.status === 'failed') {
-              <ion-button slot="end" fill="clear" data-testid="retry-upload"
-                [disabled]="rateLimit.blocked()" (click)="retryUpload()"
-                i18n="@@action.tryAgain">Try again</ion-button>
+              <ion-button
+                slot="end"
+                fill="clear"
+                data-testid="retry-upload"
+                [disabled]="rateLimit.blocked()"
+                (click)="retryUpload()"
+                i18n="@@action.tryAgain"
+                >Try again</ion-button
+              >
             }
-            <ion-button slot="end" fill="clear" data-testid="choose-image"
-              [disabled]="rateLimit.blocked()" (click)="chooseImage()">
+            <ion-button
+              slot="end"
+              fill="clear"
+              data-testid="choose-image"
+              [disabled]="rateLimit.blocked()"
+              (click)="chooseImage()"
+            >
               {{ chooseLabel() }}
             </ion-button>
             @if (image()) {
-              <ion-button slot="end" fill="clear" data-testid="remove-image"
+              <ion-button
+                slot="end"
+                fill="clear"
+                data-testid="remove-image"
                 (click)="removeImage()"
-                i18n="@@cart.remove">Remove</ion-button>
+                i18n="@@cart.remove"
+                >Remove</ion-button
+              >
             }
           </ion-item>
 
@@ -115,9 +160,12 @@ interface ChosenImage {
           <!-- rateLimit.blocked(): the banner above is counting down the wait
                the gateway asked for (spec §6). imageBusy(): the image chosen is
                not yet in the store, and publishing now would leave it off. -->
-          <ion-button expand="block" type="submit"
+          <ion-button
+            expand="block"
+            type="submit"
             [disabled]="form.invalid || identity.isSpent() || rateLimit.blocked() || imageBusy()"
-            i18n="@@publish.submit">
+            i18n="@@publish.submit"
+          >
             Publish
           </ion-button>
         </form>
@@ -126,22 +174,25 @@ interface ChosenImage {
           @if (id === alreadyCommitted) {
             <ion-item>
               <ion-note i18n="@@publish.alreadyCommitted">
-                The platform reported that this command id had already been applied, and it no
-                longer holds the result. The product was published; its id is not recoverable
-                from here.
+                The platform reported that this command id had already been applied, and it no longer holds the result.
+                The product was published; its id is not recoverable from here.
               </ion-note>
             </ion-item>
           } @else {
-            <ion-item><ion-note i18n="@@publish.published">Published as <code>{{ id }}</code>.</ion-note></ion-item>
+            <ion-item
+              ><ion-note i18n="@@publish.published"
+                >Published as <code>{{ id }}</code
+                >.</ion-note
+              ></ion-item
+            >
           }
         }
 
         @if (error()?.kind === 'idReused') {
           <ion-item>
             <ion-note i18n="@@publish.idReused">
-              An earlier publish from this form already went through, so any changes you made since
-              were not applied. Check Products before publishing again: publishing now creates a
-              second product.
+              An earlier publish from this form already went through, so any changes you made since were not applied.
+              Check Products before publishing again: publishing now creates a second product.
             </ion-note>
           </ion-item>
         }
@@ -151,7 +202,10 @@ interface ChosenImage {
     </ion-content>
   `,
   styles: `
-    .field-error { display: block; padding: .25rem 1rem; }
+    .field-error {
+      display: block;
+      padding: 0.25rem 1rem;
+    }
   `,
 })
 export class PublishPage {

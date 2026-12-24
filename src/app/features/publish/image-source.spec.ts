@@ -30,9 +30,7 @@ describe('ImageSource', () => {
     /** The input `pick()` attached, caught at its click so the test can answer for the user. */
     function opened(): Promise<HTMLInputElement> {
       return new Promise((resolve) => {
-        vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
-          this: HTMLInputElement,
-        ) {
+        vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
           resolve(this);
         });
       });
@@ -92,8 +90,7 @@ describe('ImageSource', () => {
     function source(
       choice: 'camera' | 'library' | undefined,
       camera: Partial<CameraPlugin> = {},
-      read: (webPath: string) => Promise<Blob> = async () =>
-        new Blob(['jpeg'], { type: 'image/jpeg' }),
+      read: (webPath: string) => Promise<Blob> = async () => new Blob(['jpeg'], { type: 'image/jpeg' }),
     ) {
       const create = vi.fn(async () => ({
         present: async () => undefined,
@@ -122,9 +119,7 @@ describe('ImageSource', () => {
       const { source: native, create } = source(undefined);
       await native.pick();
 
-      const buttons = (
-        create.mock.calls[0] as unknown as [{ buttons: { text: string; role?: string }[] }]
-      )[0].buttons;
+      const buttons = (create.mock.calls[0] as unknown as [{ buttons: { text: string; role?: string }[] }])[0].buttons;
       expect(buttons.map((b) => b.text)).toEqual(['Take a photo', 'Choose from library', 'Cancel']);
       expect(buttons[2].role).toBe('cancel');
     });
@@ -260,15 +255,11 @@ describe('ImageSource', () => {
         ],
       });
 
-      await expect(TestBed.inject(NativeImageSource).pick()).rejects.toBeInstanceOf(
-        ImagePickError,
-      );
+      await expect(TestBed.inject(NativeImageSource).pick()).rejects.toBeInstanceOf(ImagePickError);
     });
 
     it('rejects a photo whose bytes cannot be read back', async () => {
-      const picked = source('camera', {}, async () =>
-        Promise.reject(new TypeError('fetch')),
-      ).source.pick();
+      const picked = source('camera', {}, async () => Promise.reject(new TypeError('fetch'))).source.pick();
 
       await expect(picked).rejects.toThrow('could not be read');
     });

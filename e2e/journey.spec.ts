@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {
-  GATEWAY, demoToken, publishProduct, publishedId, quoteCheckout, requireGateway, signIn,
-} from './helpers';
+import { GATEWAY, demoToken, publishProduct, publishedId, quoteCheckout, requireGateway, signIn } from './helpers';
 
 /**
  * #97: an order walked to `Delivered`, the client twin of the backend's
@@ -49,9 +47,7 @@ test('demo orders a stocked product and follows it to Delivered', async ({ page,
     headers: { authorization: `Bearer ${await demoToken(request)}` },
     data: { onHand: STOCKED },
   });
-  expect(stocked.ok(), `Inventory refused the stock for ${productId}: ${stocked.status()}`).toBe(
-    true,
-  );
+  expect(stocked.ok(), `Inventory refused the stock for ${productId}: ${stocked.status()}`).toBe(true);
 
   // Newest first, so the product just published is on the first page.
   await page.getByRole('tab', { name: 'Products' }).click();
@@ -70,9 +66,7 @@ test('demo orders a stocked product and follows it to Delivered', async ({ page,
   // is not final (#158), so `Delivered` is the one status that ends the wait
   // for the page itself.
   await expect(placed.getByText('Delivered')).toBeVisible({ timeout: DELIVERED_WITHIN_MS });
-  await expect(placed.getByTestId('status-note')).toHaveText(
-    'This order has reached its last status.',
-  );
+  await expect(placed.getByTestId('status-note')).toHaveText('This order has reached its last status.');
 
   await page.getByRole('link', { name: 'Track this order' }).click();
   const timeline = page.locator('app-order-detail').getByTestId('timeline');
@@ -86,7 +80,5 @@ test('demo orders a stocked product and follows it to Delivered', async ({ page,
   await expect(timeline.locator('ion-item.pending')).toHaveCount(0);
   await expect(timeline).not.toContainText('Not reached yet');
   await expect(timeline).not.toContainText('Out of stock');
-  await expect(
-    page.locator('app-order-detail').getByRole('button', { name: 'Cancel order' }),
-  ).toHaveCount(0);
+  await expect(page.locator('app-order-detail').getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
 });

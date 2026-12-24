@@ -49,17 +49,14 @@ export class PackingDraft {
   );
 
   readonly isEmpty = computed(() => this.moved().length === 0 && this.pickedState().length === 0);
-  readonly isSendable = computed(
-    () => !this.isEmpty() && this.moved().every(({ quantity }) => quantity !== null),
-  );
+  readonly isSendable = computed(() => !this.isEmpty() && this.moved().every(({ quantity }) => quantity !== null));
 
   /** Whether the platform is expected to ask the customer. Words a button, and no more. */
   readonly asks = computed(
     () =>
       (this.pickedState().length > 0 && this.order()?.substitution === 'ask') ||
       this.moved().some(
-        ({ line, quantity }) =>
-          quantity !== null && quantity > line.upperBound && quantity > line.quantity,
+        ({ line, quantity }) => quantity !== null && quantity > line.upperBound && quantity > line.quantity,
       ),
   );
 

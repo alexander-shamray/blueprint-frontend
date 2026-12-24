@@ -1,7 +1,5 @@
 import { HttpEventType, provideHttpClient, withInterceptors } from '@angular/common/http';
-import {
-  HttpTestingController, TestRequest, provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { DOCUMENT, WritableSignal, signal } from '@angular/core';
@@ -44,7 +42,10 @@ function detail(orderId: string, status: string): OrderDetail {
 const demo: CurrentUser = { username: 'demo', subject: 'a', permissions: [], expiresAt: 0 };
 const other: CurrentUser = { username: 'other', subject: 'b', permissions: [], expiresAt: 0 };
 
-function mount(id: string, signedIn: CurrentUser | null = demo): {
+function mount(
+  id: string,
+  signedIn: CurrentUser | null = demo,
+): {
   fixture: ComponentFixture<OrderPlacedPage>;
   paramMap: BehaviorSubject<string>;
   user: WritableSignal<CurrentUser | null>;

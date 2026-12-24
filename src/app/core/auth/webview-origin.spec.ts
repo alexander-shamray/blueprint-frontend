@@ -215,9 +215,7 @@ describe('the origin a config asks for', () => {
    */
   it('reports what the config asked for, even where the platform would refuse it', () => {
     expect(webViewOrigin({ server: { androidScheme: 'data' } }, 'android')).toBe('data://localhost');
-    expect(webViewOrigin({ server: { androidScheme: 'ionic' } }, 'android')).toBe(
-      'ionic://localhost',
-    );
+    expect(webViewOrigin({ server: { androidScheme: 'ionic' } }, 'android')).toBe('ionic://localhost');
   });
 });
 
@@ -329,9 +327,7 @@ describe('an emulator sync and the bundle it copies', () => {
   });
 
   it('is refused where there is no web build', async () => {
-    await expect(loadConfig({ BLUEPRINT_EMULATOR: '1' }, null)).rejects.toThrow(
-      /does not hold the emulator bundle/,
-    );
+    await expect(loadConfig({ BLUEPRINT_EMULATOR: '1' }, null)).rejects.toThrow(/does not hold the emulator bundle/);
   });
 
   it('says on stderr what it relaxes', async () => {

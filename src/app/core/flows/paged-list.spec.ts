@@ -286,8 +286,6 @@ describe('PagedList', () => {
     list.loadMore();
     land(2, ['z'], 'c3');
 
-    expect(order).toEqual([
-      'restarting before read 0', 'a true', 'b false', 'restarting before read 2', 'z true',
-    ]);
+    expect(order).toEqual(['restarting before read 0', 'a true', 'b false', 'restarting before read 2', 'z true']);
   });
 });

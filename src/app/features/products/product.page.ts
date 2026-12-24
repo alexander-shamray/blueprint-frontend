@@ -1,12 +1,26 @@
 import {
-  ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, signal, untracked,
+  ChangeDetectionStrategy,
+  Component,
+  LOCALE_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonNote, IonText, IonTitle,
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonNote,
+  IonText,
+  IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { CatalogApi } from '@core/api/catalog.api';
@@ -39,9 +53,22 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
   selector: 'app-product',
   standalone: true,
   imports: [
-    IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonNote, IonText, IonTitle,
-    IonToolbar, RouterLink, EmptyStateComponent, ErrorBannerComponent, MoneyPipe,
-    PerUnitPipe, QuantityPipe, SkeletonListComponent,
+    IonBackButton,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonNote,
+    IonText,
+    IonTitle,
+    IonToolbar,
+    RouterLink,
+    EmptyStateComponent,
+    ErrorBannerComponent,
+    MoneyPipe,
+    PerUnitPipe,
+    QuantityPipe,
+    SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -56,25 +83,38 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
       @if (error()) {
-        <ion-button expand="block" fill="outline" [disabled]="rateLimit.blocked()"
-          (click)="load()" i18n="@@action.tryAgain">Try again</ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          [disabled]="rateLimit.blocked()"
+          (click)="load()"
+          i18n="@@action.tryAgain"
+          >Try again</ion-button
+        >
       }
 
       @if (notAvailable()) {
-        <app-empty-state heading="This product is not available"
+        <app-empty-state
+          heading="This product is not available"
           i18n-heading="@@product.unavailableHeading"
           message="It may have been withdrawn, or the link may be wrong."
-          i18n-message="@@product.unavailableMessage">
-          <ion-button routerLink="/tabs/products" fill="outline"
-            i18n="@@product.browse">Browse products</ion-button>
+          i18n-message="@@product.unavailableMessage"
+        >
+          <ion-button routerLink="/tabs/products" fill="outline" i18n="@@product.browse">Browse products</ion-button>
         </app-empty-state>
       } @else if (product(); as p) {
         @if (p.thumbnailUrl; as url) {
           <img class="hero" [src]="url" [alt]="p.name" />
         }
 
-        <ion-text><h2 data-testid="product-name">{{ p.name }}</h2></ion-text>
-        <ion-text><p class="price" data-testid="product-price">{{ p.amount | money: p.currency }}{{ p.unit | perUnit }}</p></ion-text>
+        <ion-text
+          ><h2 data-testid="product-name">{{ p.name }}</h2></ion-text
+        >
+        <ion-text
+          ><p class="price" data-testid="product-price">
+            {{ p.amount | money: p.currency }}{{ p.unit | perUnit }}
+          </p></ion-text
+        >
 
         @if (label(); as text) {
           <ion-note data-testid="product-stock" [color]="stock().kind === 'out' ? 'danger' : 'medium'">
@@ -83,8 +123,14 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
         }
 
         <div class="stepper">
-          <ion-button fill="outline" aria-label="Less" i18n-aria-label="@@product.fewer" [disabled]="quantity() <= p.quantityStep"
-            (click)="step(-1)">−</ion-button>
+          <ion-button
+            fill="outline"
+            aria-label="Less"
+            i18n-aria-label="@@product.fewer"
+            [disabled]="quantity() <= p.quantityStep"
+            (click)="step(-1)"
+            >−</ion-button
+          >
           <span data-testid="product-quantity" aria-live="polite">{{ quantity() | quantity: p.unit }}</span>
           <ion-button fill="outline" aria-label="More" i18n-aria-label="@@product.more" (click)="step(1)">+</ion-button>
         </div>
@@ -95,8 +141,7 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
           </ion-note>
         }
 
-        <ion-button expand="block" [disabled]="stock().kind === 'out'" (click)="addToCart()"
-          i18n="@@product.addToCart">
+        <ion-button expand="block" [disabled]="stock().kind === 'out'" (click)="addToCart()" i18n="@@product.addToCart">
           Add to cart
         </ion-button>
 
@@ -111,10 +156,25 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
     </ion-content>
   `,
   styles: `
-    .hero { display: block; width: 100%; max-height: 50vh; object-fit: contain; }
-    .price { font-size: 1.25rem; margin: .25rem 0; }
-    .stepper { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; }
-    .added { color: var(--ion-color-medium); }
+    .hero {
+      display: block;
+      width: 100%;
+      max-height: 50vh;
+      object-fit: contain;
+    }
+    .price {
+      font-size: 1.25rem;
+      margin: 0.25rem 0;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1rem 0;
+    }
+    .added {
+      color: var(--ion-color-medium);
+    }
   `,
 })
 export class ProductPage {
@@ -125,10 +185,9 @@ export class ProductPage {
   private readonly locale = inject(LOCALE_ID);
 
   /** Not the snapshot alone: a reused route hands the same instance its next id. */
-  readonly productId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-    { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
-  );
+  readonly productId = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
+    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+  });
 
   private readonly productState = signal<ProductSummary | null>(null);
   private readonly loadingState = signal(false);

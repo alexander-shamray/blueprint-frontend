@@ -53,9 +53,7 @@ function tabIds(subject: () => string | null): IdStore {
           subject?: unknown;
           id?: unknown;
         } | null;
-        return own !== null && stored?.subject === own && typeof stored.id === 'string'
-          ? stored.id
-          : null;
+        return own !== null && stored?.subject === own && typeof stored.id === 'string' ? stored.id : null;
       } catch {
         return null;
       }

@@ -120,9 +120,7 @@ function slowAndQuick(tools: ClientToolRegistry) {
 }
 
 function answeredCalls(host: FakeHost): string[] {
-  return host.requests
-    .filter((r) => r.url.endsWith('/tool-results'))
-    .map((r) => (r.body as { callId: string }).callId);
+  return host.requests.filter((r) => r.url.endsWith('/tool-results')).map((r) => (r.body as { callId: string }).callId);
 }
 
 describe('AssistantConversation', () => {
@@ -270,16 +268,8 @@ describe('AssistantConversation', () => {
 
     stream.emit('text', { delta: 'Opening ' }, 1);
     stream.emit('text', { delta: 'the cart. ' }, 2);
-    stream.emit(
-      'tool_started',
-      { callId: 'k1', name: 'open_page', side: 'client', args: { page: 'cart' } },
-      3,
-    );
-    stream.emit(
-      'client_tool_call',
-      { callId: 'k1', name: 'open_page', input: { page: 'cart' } },
-      4,
-    );
+    stream.emit('tool_started', { callId: 'k1', name: 'open_page', side: 'client', args: { page: 'cart' } }, 3);
+    stream.emit('client_tool_call', { callId: 'k1', name: 'open_page', input: { page: 'cart' } }, 4);
     await settle();
 
     expect(opened).toEqual(['cart']);
@@ -320,11 +310,7 @@ describe('AssistantConversation', () => {
     const { host, conversation } = setup();
     await conversation.send('a cart for soup?', null, 'en-US');
 
-    host.stream.emit(
-      'tool_started',
-      { callId: 'k1', name: 'propose_cart', side: 'server', args: {} },
-      1,
-    );
+    host.stream.emit('tool_started', { callId: 'k1', name: 'propose_cart', side: 'server', args: {} }, 1);
     host.stream.emit('tool_finished', { callId: 'k1', ok: true, result: { total: 12.5 } }, 2);
 
     expect(conversation.current.items.at(-1)).toEqual({
@@ -342,16 +328,8 @@ describe('AssistantConversation', () => {
     const { host, conversation, opened } = setup();
     await conversation.send('cart?', null, 'en-US');
 
-    host.stream.emit(
-      'client_tool_call',
-      { callId: 'k1', name: 'open_page', input: { page: 'cart' } },
-      1,
-    );
-    host.stream.emit(
-      'client_tool_call',
-      { callId: 'k1', name: 'open_page', input: { page: 'cart' } },
-      2,
-    );
+    host.stream.emit('client_tool_call', { callId: 'k1', name: 'open_page', input: { page: 'cart' } }, 1);
+    host.stream.emit('client_tool_call', { callId: 'k1', name: 'open_page', input: { page: 'cart' } }, 2);
     await settle();
 
     expect(opened).toEqual(['cart']);
@@ -509,11 +487,8 @@ describe('AssistantConversation', () => {
       if ((init?.method ?? 'GET') === 'GET' && input.endsWith('/conversations/c1')) {
         reads++;
         if (reads === 1) return Promise.resolve(json({ title: 'Bad Gateway' }, 502));
-        if (reads === 2)
-          return new Promise((_, reject) => (failA = () => reject(new Error('down'))));
-        return Promise.resolve(
-          json({ id: 'c1', items: [], running: false, lastEventId: 4, pendingCalls: [] }),
-        );
+        if (reads === 2) return new Promise((_, reject) => (failA = () => reject(new Error('down'))));
+        return Promise.resolve(json({ id: 'c1', items: [], running: false, lastEventId: 4, pendingCalls: [] }));
       }
       return host.fetch(input, init);
     };
@@ -604,9 +579,7 @@ describe('AssistantConversation', () => {
   it('keeps the id and says so when a reload cannot read the conversation', async () => {
     const ids = memoryIds('c1');
     const { host, conversation } = setup(ids);
-    host.on('GET', /\/conversations\/c1$/, () =>
-      json({ title: 'Bad Gateway', detail: 'the host is restarting' }, 502),
-    );
+    host.on('GET', /\/conversations\/c1$/, () => json({ title: 'Bad Gateway', detail: 'the host is restarting' }, 502));
 
     await conversation.resume();
 
@@ -664,11 +637,7 @@ describe('AssistantConversation', () => {
     const answers: ((answer: Response) => void)[] = [];
     const host = new FakeHost();
     const conversation = new AssistantConversation(
-      new AssistantClient(
-        BASE,
-        () => new Promise<Response>((resolve) => answers.push(resolve)),
-        host.openStream,
-      ),
+      new AssistantClient(BASE, () => new Promise<Response>((resolve) => answers.push(resolve)), host.openStream),
       new ClientToolRegistry(),
       () => OPENING,
       memoryIds('c1'),
@@ -787,11 +756,7 @@ describe('AssistantConversation', () => {
     const { host, conversation } = setup();
     await conversation.send('help', null, 'en-US');
 
-    host.stream.emit(
-      'error',
-      { type: 'provider-error', title: 'failed', status: 502, detail: 'connection reset' },
-      1,
-    );
+    host.stream.emit('error', { type: 'provider-error', title: 'failed', status: 502, detail: 'connection reset' }, 1);
 
     expect(conversation.current.problem).toEqual({ code: 'provider', detail: 'connection reset' });
   });
@@ -816,11 +781,7 @@ describe('AssistantConversation', () => {
 
   for (const [failure, answer, detail] of [
     ['reaches no host', unreached, 'The request reached no host.'],
-    [
-      'is refused',
-      () => json({ title: 'Broken', detail: 'the host broke' }, 500),
-      'the host broke',
-    ],
+    ['is refused', () => json({ title: 'Broken', detail: 'the host broke' }, 500), 'the host broke'],
   ] as const) {
     it(`says so, and keeps the turn running, when the cancel ${failure}`, async () => {
       const { host, conversation } = setup();
@@ -959,11 +920,7 @@ describe('AssistantConversation', () => {
     const asked = host.requests.length;
 
     conversation.abandon();
-    stream.emit(
-      'client_tool_call',
-      { callId: 'k1', name: 'open_page', input: { page: 'cart' } },
-      1,
-    );
+    stream.emit('client_tool_call', { callId: 'k1', name: 'open_page', input: { page: 'cart' } }, 1);
     await settle();
 
     expect(ids.id).toBeNull();

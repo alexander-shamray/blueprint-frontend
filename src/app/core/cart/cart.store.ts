@@ -1,12 +1,4 @@
-import {
-  DestroyRef,
-  Injectable,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { PIECE_UNIT, ProductSummary } from '@core/api/types';
 import { CartPersistence } from './cart.persistence';
 import { stepQuantity } from './quantity-step';

@@ -8,12 +8,7 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Subscription } from 'rxjs';
-import {
-  ENVIRONMENT,
-  mapError,
-  readSseFrames,
-  SERVICE_LIMITER,
-} from '@alexander-shamray/blueprint-core';
+import { ENVIRONMENT, mapError, readSseFrames, SERVICE_LIMITER } from '@alexander-shamray/blueprint-core';
 import { AssistantClient, EventSourceLike, Fetch, STREAM_CLOSED } from './assistant-client';
 
 /**
@@ -79,9 +74,7 @@ export class AssistantTransport {
           next: (response) => resolve(toResponse(response.status, response.body)),
           error: (error: unknown) => {
             if (error instanceof HttpErrorResponse && error.status !== 0) {
-              resolve(
-                toResponse(error.status, typeof error.error === 'string' ? error.error : null),
-              );
+              resolve(toResponse(error.status, typeof error.error === 'string' ? error.error : null));
             } else {
               reject(new TypeError('The request reached no host.'));
             }
@@ -182,9 +175,7 @@ export class HttpEventSource implements EventSourceLike {
           // A 429 is waited out for as long as it says, never retried into:
           // `mapError` reads its Retry-After, and its fallback when it has none.
           const waitMs =
-            status === 429 && error instanceof HttpErrorResponse
-              ? (mapError(error).retryAfterSeconds ?? 0) * 1_000
-              : 0;
+            status === 429 && error instanceof HttpErrorResponse ? (mapError(error).retryAfterSeconds ?? 0) * 1_000 : 0;
           if (status === 0 || status === 429 || status >= 500) this.reconnect(true, waitMs);
           else this.giveUp();
         },
@@ -205,10 +196,7 @@ export class HttpEventSource implements EventSourceLike {
     this.readyState = CONNECTING;
     this.subscription = null;
     if (failed) {
-      this.failureMs = Math.min(
-        Math.max(this.failureMs * 2, ASSISTANT_STREAM.initialMs),
-        ASSISTANT_STREAM.maxMs,
-      );
+      this.failureMs = Math.min(Math.max(this.failureMs * 2, ASSISTANT_STREAM.initialMs), ASSISTANT_STREAM.maxMs);
       // A dropped connection fires EventSource's own `error`, with no data.
       this.fireError();
     }

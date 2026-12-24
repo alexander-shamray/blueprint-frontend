@@ -22,9 +22,7 @@ describe('OrdersApi', () => {
     const seen = vi.fn();
     api.list(null).subscribe(seen);
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/bff/v1/orders',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/bff/v1/orders');
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.has('cursor')).toBe(false);

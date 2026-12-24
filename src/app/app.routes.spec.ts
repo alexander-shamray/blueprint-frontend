@@ -9,9 +9,7 @@ import { routes } from './app.routes';
  */
 function renderedTabPaths(): string[] {
   const tabs = routes.find((route) => route.path === 'tabs');
-  return (tabs?.children ?? [])
-    .filter((route) => route.redirectTo === undefined)
-    .map((route) => route.path ?? '');
+  return (tabs?.children ?? []).filter((route) => route.redirectTo === undefined).map((route) => route.path ?? '');
 }
 
 describe('the accessibility walk', () => {

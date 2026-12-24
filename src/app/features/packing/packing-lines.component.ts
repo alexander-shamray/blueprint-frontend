@@ -1,21 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  LOCALE_ID,
-  inject,
-  input,
-  output,
-} from '@angular/core';
-import {
-  IonButton,
-  IonCheckbox,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
-} from '@ionic/angular';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, inject, input, output } from '@angular/core';
+import { IonButton, IonCheckbox, IonInput, IonItem, IonLabel, IonList, IonListHeader, IonNote } from '@ionic/angular';
 import { PackingLine, PackingOrder } from '@core/api/types';
 import { QuantityPipe } from '@shared/quantity.pipe';
 import { PackingDraft } from './packing-draft';
@@ -28,17 +12,7 @@ import { packedLabel, productNameOf } from './packing-words';
 @Component({
   selector: 'app-packing-lines',
   standalone: true,
-  imports: [
-    IonButton,
-    IonCheckbox,
-    IonInput,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
-    QuantityPipe,
-  ],
+  imports: [IonButton, IonCheckbox, IonInput, IonItem, IonLabel, IonList, IonListHeader, IonNote, QuantityPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-list>
@@ -60,13 +34,9 @@ import { packedLabel, productNameOf } from './packing-words';
             }
 
             @if (line.quantity === 0) {
-              <p i18n="@@packing.lineOut">
-                Ordered {{ line.orderedQuantity | quantity: line.unit }}, taken out
-              </p>
+              <p i18n="@@packing.lineOut">Ordered {{ line.orderedQuantity | quantity: line.unit }}, taken out</p>
             } @else if (line.orderedQuantity === 0) {
-              <p i18n="@@packing.lineAdded">
-                {{ line.quantity | quantity: line.unit }}, added while packing
-              </p>
+              <p i18n="@@packing.lineAdded">{{ line.quantity | quantity: line.unit }}, added while packing</p>
             } @else if (line.orderedQuantity !== line.quantity) {
               <p i18n="@@packing.lineChanged">
                 Ordered {{ line.orderedQuantity | quantity: line.unit }}, now
@@ -88,14 +58,9 @@ import { packedLabel, productNameOf } from './packing-words';
               @if (draft().replacementOf(line); as swap) {
                 <div class="controls" data-testid="replacement">
                   <span i18n="@@packing.replacedBy"
-                    >To be replaced by {{ swap.name }},
-                    {{ swap.quantity | quantity: swap.unit }}</span
+                    >To be replaced by {{ swap.name }}, {{ swap.quantity | quantity: swap.unit }}</span
                   >
-                  <ion-button
-                    fill="clear"
-                    [disabled]="disabled()"
-                    (click)="draft().unpick(swap)"
-                    i18n="@@packing.undo"
+                  <ion-button fill="clear" [disabled]="disabled()" (click)="draft().unpick(swap)" i18n="@@packing.undo"
                     >Undo</ion-button
                   >
                 </div>
@@ -110,11 +75,7 @@ import { packedLabel, productNameOf } from './packing-words';
                     (ionInput)="draft().type(line, $event.detail.value ?? '')"
                   ></ion-input>
                   @if (draft().isMoved(line)) {
-                    <ion-button
-                      fill="clear"
-                      [disabled]="disabled()"
-                      (click)="draft().undo(line)"
-                      i18n="@@packing.undo"
+                    <ion-button fill="clear" [disabled]="disabled()" (click)="draft().undo(line)" i18n="@@packing.undo"
                       >Undo</ion-button
                     >
                   } @else if (line.quantity > 0) {
@@ -152,9 +113,7 @@ import { packedLabel, productNameOf } from './packing-words';
         <ion-item data-testid="addition">
           <ion-label>
             <strong>{{ product.name }}</strong>
-            <p i18n="@@packing.toBeAdded">
-              {{ product.quantity | quantity: product.unit }}, to be added
-            </p>
+            <p i18n="@@packing.toBeAdded">{{ product.quantity | quantity: product.unit }}, to be added</p>
           </ion-label>
           <ion-button
             slot="end"

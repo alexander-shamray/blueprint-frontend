@@ -17,9 +17,7 @@ describe('ErrorBannerComponent', () => {
     // Called directly, because the template reads it only inside
     // `@if (error(); as e)`, so rendering a null error would not reach it.
     expect(() => (fixture.componentInstance as unknown as { heading: () => string }).heading()).not.toThrow();
-    expect((fixture.componentInstance as unknown as { heading: () => string }).heading()).toBe(
-      'Something went wrong.',
-    );
+    expect((fixture.componentInstance as unknown as { heading: () => string }).heading()).toBe('Something went wrong.');
   });
 
   it('says an earlier submission went through when a reused id is refused without a title', () => {

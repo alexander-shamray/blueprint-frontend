@@ -1,14 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { IonButton, IonItem, IonLabel, IonList, IonListHeader, IonNote } from '@ionic/angular';
 import { ReceiptsApi } from '@core/api/receipts.api';
 import { Receipt } from '@core/api/types';
@@ -28,17 +20,7 @@ import { notSentError } from '@shared/not-sent-error';
 @Component({
   selector: 'app-order-receipts',
   standalone: true,
-  imports: [
-    DatePipe,
-    IonButton,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
-    ErrorBannerComponent,
-    MoneyPipe,
-  ],
+  imports: [DatePipe, IonButton, IonItem, IonLabel, IonList, IonListHeader, IonNote, ErrorBannerComponent, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-list data-testid="receipts">

@@ -9,9 +9,7 @@ function problem(status: number, body: ProblemDetails, headers?: Record<string, 
     statusText: '',
     url: 'http://localhost:5000/api/v1/orders',
     error: body,
-    headers: headers
-      ? ({ get: (name: string) => headers[name] ?? null } as never)
-      : undefined,
+    headers: headers ? ({ get: (name: string) => headers[name] ?? null } as never) : undefined,
   });
 }
 
@@ -162,20 +160,15 @@ describe('mapError', () => {
 
   it('409 with a code this client does not know falls back to the same kind', () => {
     // The backend can add a producer that a shipped client has not heard of.
-    expect(mapError(problem(409, { status: 409, code: 'request.something_new' })).kind).toBe(
-      'alreadyCommitted',
-    );
+    expect(mapError(problem(409, { status: 409, code: 'request.something_new' })).kind).toBe('alreadyCommitted');
   });
 
-  it.each(['constructor', '__proto__'])(
-    '409 with code %s, a name every object inherits, is unknown too',
-    (code) => {
-      // The map is an object literal, so a lookup that reads inherited keys
-      // finds a function or Object.prototype here, not a kind: the id would
-      // not be spent and no page branch would fire.
-      expect(mapError(problem(409, { status: 409, code })).kind).toBe('alreadyCommitted');
-    },
-  );
+  it.each(['constructor', '__proto__'])('409 with code %s, a name every object inherits, is unknown too', (code) => {
+    // The map is an object literal, so a lookup that reads inherited keys
+    // finds a function or Object.prototype here, not a kind: the id would
+    // not be spent and no page branch would fire.
+    expect(mapError(problem(409, { status: 409, code })).kind).toBe('alreadyCommitted');
+  });
 
   it('422 shows the backend title and detail verbatim', () => {
     const result = mapError(
@@ -196,9 +189,7 @@ describe('mapError', () => {
   });
 
   it('429 parses Retry-After when the gateway exposes it', () => {
-    const result = mapError(
-      problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '17' }),
-    );
+    const result = mapError(problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '17' }));
 
     expect(result.kind).toBe('rateLimited');
     expect(result.retryAfterSeconds).toBe(17);
@@ -213,27 +204,21 @@ describe('mapError', () => {
   });
 
   it('429 falls back when Retry-After is present but empty', () => {
-    const result = mapError(
-      problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '' }),
-    );
+    const result = mapError(problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '' }));
 
     expect(result.retryAfterSeconds).toBe(RATE_LIMIT_FALLBACK_SECONDS);
     expect(result.retryAfterIsFallback).toBe(true);
   });
 
   it('429 falls back when Retry-After is whitespace-only', () => {
-    const result = mapError(
-      problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '   ' }),
-    );
+    const result = mapError(problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': '   ' }));
 
     expect(result.retryAfterSeconds).toBe(RATE_LIMIT_FALLBACK_SECONDS);
     expect(result.retryAfterIsFallback).toBe(true);
   });
 
   it('429 falls back when Retry-After is non-numeric', () => {
-    const result = mapError(
-      problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': 'soon' }),
-    );
+    const result = mapError(problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': 'soon' }));
 
     expect(result.retryAfterSeconds).toBe(RATE_LIMIT_FALLBACK_SECONDS);
     expect(result.retryAfterIsFallback).toBe(true);
@@ -241,11 +226,7 @@ describe('mapError', () => {
 
   it('429 falls back when Retry-After is an HTTP-date (out of contract; the gateway only sends seconds)', () => {
     const result = mapError(
-      problem(
-        429,
-        { title: 'Too many requests', status: 429 },
-        { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' },
-      ),
+      problem(429, { title: 'Too many requests', status: 429 }, { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' }),
     );
 
     expect(result.retryAfterSeconds).toBe(RATE_LIMIT_FALLBACK_SECONDS);
@@ -253,15 +234,11 @@ describe('mapError', () => {
   });
 
   it('503 becomes unavailable', () => {
-    expect(mapError(problem(503, { title: 'Service Unavailable', status: 503 })).kind).toBe(
-      'unavailable',
-    );
+    expect(mapError(problem(503, { title: 'Service Unavailable', status: 503 })).kind).toBe('unavailable');
   });
 
   it('500 becomes retry and carries the correlation id from the body', () => {
-    const result = mapError(
-      problem(500, { title: 'An error occurred', status: 500, correlationId: 'abc-123' }),
-    );
+    const result = mapError(problem(500, { title: 'An error occurred', status: 500, correlationId: 'abc-123' }));
 
     expect(result.kind).toBe('retry');
     expect(result.correlationId).toBe('abc-123');

@@ -11,16 +11,12 @@ function guardWith(user: CurrentUser | null): boolean | UrlTree {
     providers: [provideRouter([]), { provide: AuthService, useValue: { user: () => signal(user) } }],
   });
 
-  return TestBed.runInInjectionContext(
-    () => signedInGuard(null as never, null as never) as boolean | UrlTree,
-  );
+  return TestBed.runInInjectionContext(() => signedInGuard(null as never, null as never) as boolean | UrlTree);
 }
 
 describe('signedInGuard', () => {
   it('admits a signed-in caller whatever permissions they hold, including none', () => {
-    expect(
-      guardWith({ username: 'browser', subject: 's', permissions: [], expiresAt: 0 }),
-    ).toBe(true);
+    expect(guardWith({ username: 'browser', subject: 's', permissions: [], expiresAt: 0 })).toBe(true);
   });
 
   it('redirects a signed-out caller to Account, saying why, rather than showing an empty list', () => {

@@ -1,14 +1,25 @@
-import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList,
-  IonListHeader, IonNote, IonRefresher, IonRefresherContent, IonText, IonTitle, IonToolbar,
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonListHeader,
+  IonNote,
+  IonRefresher,
+  IonRefresherContent,
+  IonText,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { OrderingApi } from '@core/api/ordering.api';
 import { OrdersApi } from '@core/api/orders.api';
@@ -53,9 +64,11 @@ const FORWARD = [
  */
 export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
   const ended = (CANCELLATION_STATUSES as readonly string[]).includes(order.status);
-  const steps: TimelineStep[] = FORWARD.filter(
-    (step) => !ended || order.timeline[step.key] !== null,
-  ).map((step) => ({ ...step, at: order.timeline[step.key], ending: false }));
+  const steps: TimelineStep[] = FORWARD.filter((step) => !ended || order.timeline[step.key] !== null).map((step) => ({
+    ...step,
+    at: order.timeline[step.key],
+    ending: false,
+  }));
 
   if (ended) {
     steps.push({
@@ -67,7 +80,12 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
   }
 
   if (order.refunded) {
-    steps.push({ key: 'refunded', label: $localize`:@@timeline.refunded:Refunded`, at: order.refundedAt, ending: true });
+    steps.push({
+      key: 'refunded',
+      label: $localize`:@@timeline.refunded:Refunded`,
+      at: order.refundedAt,
+      ending: true,
+    });
   }
 
   return steps;
@@ -82,10 +100,29 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
   selector: 'app-order-detail',
   standalone: true,
   imports: [
-    DatePipe, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel,
-    IonList, IonListHeader, IonNote, IonRefresher, IonRefresherContent, IonText, IonTitle,
-    IonToolbar, ErrorBannerComponent, MoneyPipe, OrderLinesComponent, OrderProposalComponent,
-    OrderReceiptsComponent, OrderStatusComponent, SkeletonListComponent,
+    DatePipe,
+    IonBackButton,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonListHeader,
+    IonNote,
+    IonRefresher,
+    IonRefresherContent,
+    IonText,
+    IonTitle,
+    IonToolbar,
+    ErrorBannerComponent,
+    MoneyPipe,
+    OrderLinesComponent,
+    OrderProposalComponent,
+    OrderReceiptsComponent,
+    OrderStatusComponent,
+    SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -104,22 +141,35 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
       @if (loadError()) {
-        <ion-button expand="block" fill="outline" [disabled]="rateLimit.blocked()"
-          (click)="load()" i18n="@@action.tryAgain">Try again</ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          [disabled]="rateLimit.blocked()"
+          (click)="load()"
+          i18n="@@action.tryAgain"
+          >Try again</ion-button
+        >
       }
 
       @if (order(); as o) {
         <ion-item>
           <ion-label>
             <h2 i18n="@@detail.order">Order</h2>
-            <ion-text><code>{{ o.orderId }}</code></ion-text>
+            <ion-text
+              ><code>{{ o.orderId }}</code></ion-text
+            >
           </ion-label>
           <app-order-status slot="end" [status]="o.status" />
         </ion-item>
 
         @if (o.proposal; as proposal) {
-          <app-order-proposal [order]="o" [proposal]="proposal" [answered]="reply.answered()"
-            [disabled]="reply.sending() || rateLimit.blocked()" (answer)="reply.send($event)" />
+          <app-order-proposal
+            [order]="o"
+            [proposal]="proposal"
+            [answered]="reply.answered()"
+            [disabled]="reply.sending() || rateLimit.blocked()"
+            (answer)="reply.send($event)"
+          />
         }
 
         <ion-list data-testid="timeline">
@@ -144,7 +194,9 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
           <ion-item>
             <ion-label>
               <h3 i18n="@@detail.tracking">Carrier tracking number</h3>
-              <ion-text><code>{{ tracking }}</code></ion-text>
+              <ion-text
+                ><code>{{ tracking }}</code></ion-text
+              >
             </ion-label>
           </ion-item>
         }
@@ -181,8 +233,8 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
         @if (cancelled()) {
           <ion-item>
             <ion-note i18n="@@detail.cancelAccepted">
-              Cancellation accepted: the platform answered 204. The progress above changes once the
-              order read records it.
+              Cancellation accepted: the platform answered 204. The progress above changes once the order read records
+              it.
             </ion-note>
           </ion-item>
         } @else if (o.cancellable) {
@@ -194,12 +246,13 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
             Disabled for the length of a 429 window as well (spec §6). The
             banner above is counting the window down.
           -->
-          <ion-button expand="block" [disabled]="rateLimit.blocked()" (click)="cancel()"
-            i18n="@@detail.cancel">
+          <ion-button expand="block" [disabled]="rateLimit.blocked()" (click)="cancel()" i18n="@@detail.cancel">
             Cancel order
           </ion-button>
         } @else if (cannotCancelReason(); as reason) {
-          <ion-item><ion-note data-testid="cannot-cancel">{{ reason }}</ion-note></ion-item>
+          <ion-item
+            ><ion-note data-testid="cannot-cancel">{{ reason }}</ion-note></ion-item
+          >
         }
 
         <ion-item>
@@ -213,8 +266,13 @@ export function timelineOf(order: OrderDetail): readonly TimelineStep[] {
     </ion-content>
   `,
   styles: `
-    .pending h3, .pending p { color: var(--ion-color-medium); }
-    .ending h3 { font-weight: 600; }
+    .pending h3,
+    .pending p {
+      color: var(--ion-color-medium);
+    }
+    .ending h3 {
+      font-weight: 600;
+    }
   `,
 })
 export class OrderDetailPage {
@@ -233,10 +291,9 @@ export class OrderDetailPage {
   private static readonly USER_REASON: CancelOrderReason = 'customer_request';
 
   /** Reactive for the reason `OrderPlacedPage.orderId` gives: a reused route keeps emitting. */
-  readonly orderId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-    { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
-  );
+  readonly orderId = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
+    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+  });
 
   private readonly orderState = signal<OrderDetail | null>(null);
   private readonly loadingState = signal(false);

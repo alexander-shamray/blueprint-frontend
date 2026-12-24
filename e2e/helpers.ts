@@ -12,10 +12,9 @@ export const KEYCLOAK = 'http://localhost:8080';
  */
 export async function requireGateway(request: import('@playwright/test').APIRequestContext) {
   const health = await request.get(`${GATEWAY}/health/ready`);
-  expect(
-    health.ok(),
-    `The gateway is not answering at ${GATEWAY}. Start the backend's Compose stack first.`,
-  ).toBe(true);
+  expect(health.ok(), `The gateway is not answering at ${GATEWAY}. Start the backend's Compose stack first.`).toBe(
+    true,
+  );
 }
 
 export async function signIn(page: Page, username: string, password: string) {
@@ -92,18 +91,14 @@ export async function publishProduct(page: Page, amount: string) {
 
 /** The id the Publish page reports for the product it published last. */
 export async function publishedId(page: Page): Promise<string> {
-  return (
-    await page.locator('app-publish').getByText('Published as').locator('code').innerText()
-  ).trim();
+  return (await page.locator('app-publish').getByText('Published as').locator('code').innerText()).trim();
 }
 
 /**
  * The `demo` user's token, by the realm's direct grant on `web-app` (the same
  * client the smoke signs in through).
  */
-export async function demoToken(
-  request: import('@playwright/test').APIRequestContext,
-): Promise<string> {
+export async function demoToken(request: import('@playwright/test').APIRequestContext): Promise<string> {
   const response = await request.post(`${KEYCLOAK}/realms/commerce/protocol/openid-connect/token`, {
     form: { grant_type: 'password', client_id: 'web-app', username: 'demo', password: 'demo' },
   });
@@ -121,9 +116,7 @@ export async function stubPackingOrder(page: Page): Promise<void> {
   const placedAt = '2026-12-14T08:00:00Z';
   const claimLapsesAt = '2026-12-14T08:40:00Z';
   const queue: CursorPage<PackingQueueOrder> = {
-    items: [
-      { orderId, placedAt, lineCount: 2, claimedBy: 'caller', claimLapsesAt, proposalOpen: false },
-    ],
+    items: [{ orderId, placedAt, lineCount: 2, claimedBy: 'caller', claimLapsesAt, proposalOpen: false }],
     nextCursor: null,
   };
   const order: PackingOrder = {

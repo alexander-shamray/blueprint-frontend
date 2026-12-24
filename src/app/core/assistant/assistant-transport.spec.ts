@@ -1,17 +1,9 @@
-import {
-  HttpClient,
-  HttpEventType,
-  provideHttpClient,
-  withInterceptors,
-} from '@angular/common/http';
+import { HttpClient, HttpEventType, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVICE_LIMITER } from '@core/errors/rate-limit.interceptor';
-import {
-  REQUEST_TIMEOUT_MS,
-  requestTimeoutInterceptor,
-} from '@core/errors/request-timeout.interceptor';
+import { REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from '@core/errors/request-timeout.interceptor';
 import { AssistantConversation, STREAM_CLOSED } from './assistant-client';
 import { ASSISTANT_STREAM, AssistantTransport, HttpEventSource } from './assistant-transport';
 import { ClientToolRegistry } from './client-tools';
@@ -22,10 +14,7 @@ describe('AssistantTransport', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withInterceptors([requestTimeoutInterceptor])),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(withInterceptors([requestTimeoutInterceptor])), provideHttpClientTesting()],
     });
     transport = TestBed.inject(AssistantTransport);
     controller = TestBed.inject(HttpTestingController);
@@ -75,9 +64,7 @@ describe('AssistantTransport', () => {
     it('gives a 204 no body', async () => {
       const answer = transport.fetch(`${transport.base}/x`, { method: 'DELETE' });
 
-      controller
-        .expectOne(`${transport.base}/x`)
-        .flush(null, { status: 204, statusText: 'No Content' });
+      controller.expectOne(`${transport.base}/x`).flush(null, { status: 204, statusText: 'No Content' });
 
       const response = await answer;
       expect(response.status).toBe(204);
@@ -102,9 +89,7 @@ describe('AssistantTransport', () => {
       await expect(answer).rejects.toThrow('timed out');
       expect(request.cancelled).toBe(true);
 
-      await expect(transport.fetch(transport.base, { signal: abort.signal })).rejects.toThrow(
-        'timed out',
-      );
+      await expect(transport.fetch(transport.base, { signal: abort.signal })).rejects.toThrow('timed out');
     });
   });
 
@@ -175,9 +160,7 @@ describe('AssistantTransport', () => {
       const seen: string[] = [];
       for (const name of ['text', 'error']) {
         source.addEventListener(name, (e) =>
-          seen.push(
-            `${name}:${String(e.data ?? '-')}:${e.lastEventId ?? '-'}:${source.readyState}`,
-          ),
+          seen.push(`${name}:${String(e.data ?? '-')}:${e.lastEventId ?? '-'}:${source.readyState}`),
         );
       }
       return { source, seen };

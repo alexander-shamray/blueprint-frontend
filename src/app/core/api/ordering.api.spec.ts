@@ -39,7 +39,10 @@ describe('OrderingApi', () => {
   it('posts what an order would hold and hands back its quote, a repeated product kept', () => {
     // Ordering merges a repeated product, so deduplicating here would price a smaller basket.
     const content = {
-      items: [{ productId: 'p1', quantity: 2 }, { productId: 'p1', quantity: 3 }],
+      items: [
+        { productId: 'p1', quantity: 2 },
+        { productId: 'p1', quantity: 3 },
+      ],
       shippingAddress: command.shippingAddress,
       currency: 'EUR',
       codes: [],
@@ -76,7 +79,13 @@ describe('OrderingApi', () => {
     // caller sets to somebody else's GUID; PlaceOrderCommand omits it on
     // purpose and the client must not offer one back.
     expect(Object.keys(request.request.body)).toEqual([
-      'commandId', 'items', 'shippingAddress', 'currency', 'substitution', 'codes', 'quotedTotal',
+      'commandId',
+      'items',
+      'shippingAddress',
+      'currency',
+      'substitution',
+      'codes',
+      'quotedTotal',
       'quotedUpperBound',
     ]);
 
@@ -122,9 +131,7 @@ describe('OrderingApi', () => {
     const done = vi.fn();
     api.answerProposal('o1', 'q1', answer).subscribe({ complete: done });
 
-    const request = controller.expectOne(
-      `http://localhost:5000/api/v1/orders/o1/proposals/q1/${answer}`,
-    );
+    const request = controller.expectOne(`http://localhost:5000/api/v1/orders/o1/proposals/q1/${answer}`);
     expect(request.request.method).toBe('POST');
 
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -132,7 +139,11 @@ describe('OrderingApi', () => {
   });
 
   it('answers nothing for an order or a proposal id that is not one path segment', () => {
-    for (const [order, proposal] of [['..', 'q1'], ['o1', '..'], ['o1', '']]) {
+    for (const [order, proposal] of [
+      ['..', 'q1'],
+      ['o1', '..'],
+      ['o1', ''],
+    ]) {
       const failed = vi.fn();
       api.answerProposal(order, proposal, 'accept').subscribe({ error: failed });
 

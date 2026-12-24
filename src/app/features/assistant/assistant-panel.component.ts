@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, viewChild } from '@angular/core';
 import {
   IonButton,
   IonButtons,
@@ -126,11 +117,7 @@ type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
             i18n="@@assistant.startOver"
             >Start over</ion-button
           >
-          <ion-button
-            (click)="closed.emit()"
-            aria-label="Close the assistant"
-            i18n-aria-label="@@assistant.close"
-          >
+          <ion-button (click)="closed.emit()" aria-label="Close the assistant" i18n-aria-label="@@assistant.close">
             <ion-icon slot="icon-only" name="close-outline" aria-hidden="true"></ion-icon>
           </ion-button>
         </ion-buttons>
@@ -141,29 +128,18 @@ type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
       @if (noticePending()) {
         <div class="notice" data-testid="assistant-notice">
           <p i18n="@@assistant.notice">
-            Your questions, and the orders and products the assistant reads to answer them, are sent
-            to {{ provider() }}.
+            Your questions, and the orders and products the assistant reads to answer them, are sent to
+            {{ provider() }}.
           </p>
-          <ion-button
-            (click)="acknowledge()"
-            data-testid="assistant-notice-ok"
-            i18n="@@assistant.noticeOk"
+          <ion-button (click)="acknowledge()" data-testid="assistant-notice-ok" i18n="@@assistant.noticeOk"
             >I understand</ion-button
           >
         </div>
       } @else if (empty()) {
-        <ion-note i18n="@@assistant.empty"
-          >Ask about your orders, a product or how the shop works.</ion-note
-        >
+        <ion-note i18n="@@assistant.empty">Ask about your orders, a product or how the shop works.</ion-note>
       }
 
-      <div
-        class="log"
-        role="log"
-        aria-live="polite"
-        i18n-aria-label="@@assistant.log"
-        aria-label="Conversation"
-      >
+      <div class="log" role="log" aria-live="polite" i18n-aria-label="@@assistant.log" aria-label="Conversation">
         @for (item of items(); track $index) {
           @if (item.kind === 'operator') {
             <div class="bubble mine" data-testid="assistant-mine">{{ item.text }}</div>
@@ -219,19 +195,11 @@ type ToolItem = Extract<ConversationItem, { kind: 'tool' }>;
           i18n-placeholder="@@assistant.placeholder"
         ></ion-input>
         @if (running()) {
-          <ion-button
-            (click)="cancel()"
-            color="medium"
-            data-testid="assistant-stop"
-            i18n="@@assistant.stop"
+          <ion-button (click)="cancel()" color="medium" data-testid="assistant-stop" i18n="@@assistant.stop"
             >Stop</ion-button
           >
         } @else {
-          <ion-button
-            (click)="send()"
-            [disabled]="!canSend()"
-            data-testid="assistant-send"
-            i18n="@@assistant.send"
+          <ion-button (click)="send()" [disabled]="!canSend()" data-testid="assistant-send" i18n="@@assistant.send"
             >Send</ion-button
           >
         }
@@ -256,11 +224,7 @@ export class AssistantPanelComponent {
   /** Spec §6's 429 row: a turn is a POST under `/bff/`, the gateway's authenticated bucket. */
   protected readonly rateLimit = inject(RateLimitWindows).authenticated;
   protected readonly canSend = computed(
-    () =>
-      !this.noticePending() &&
-      !this.running() &&
-      !this.rateLimit.blocked() &&
-      this.draft().trim() !== '',
+    () => !this.noticePending() && !this.running() && !this.rateLimit.blocked() && this.draft().trim() !== '',
   );
 
   constructor() {

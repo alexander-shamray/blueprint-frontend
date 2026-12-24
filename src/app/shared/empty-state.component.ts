@@ -14,7 +14,9 @@ import { IonIcon, IonText } from '@ionic/angular';
   template: `
     <div class="empty" data-testid="empty-state">
       <ion-icon [name]="icon()" aria-hidden="true"></ion-icon>
-      <ion-text><h2>{{ heading() }}</h2></ion-text>
+      <ion-text
+        ><h2>{{ heading() }}</h2></ion-text
+      >
       @if (message()) {
         <p>{{ message() }}</p>
       }
@@ -22,11 +24,24 @@ import { IonIcon, IonText } from '@ionic/angular';
     </div>
   `,
   styles: `
-    .empty { display: flex; flex-direction: column; align-items: center; text-align: center;
-             gap: .5rem; padding: 3rem 1.5rem; color: var(--ion-color-medium); }
-    ion-icon { font-size: 3rem; }
-    h2 { margin: 0; }
-    p { margin: 0; }
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.5rem;
+      padding: 3rem 1.5rem;
+      color: var(--ion-color-medium);
+    }
+    ion-icon {
+      font-size: 3rem;
+    }
+    h2 {
+      margin: 0;
+    }
+    p {
+      margin: 0;
+    }
   `,
 })
 export class EmptyStateComponent {

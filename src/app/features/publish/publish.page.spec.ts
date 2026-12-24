@@ -19,8 +19,7 @@ import { PublishPage } from './publish.page';
  * list is not swapped for a stub, because overriding the page's imports recompiles
  * it from metadata and its template's coverage goes with the compiled code.
  */
-const isOwnList = (r: HttpRequest<unknown>) =>
-  r.url === 'http://localhost:5000/api/v1/catalog/products/mine';
+const isOwnList = (r: HttpRequest<unknown>) => r.url === 'http://localhost:5000/api/v1/catalog/products/mine';
 
 const ISSUE = 'http://localhost:5000/bff/v1/product-images';
 const STORE = 'http://127.0.0.1:8333/product-images/uploads/s/k.png?X-Amz-Signature=abc';
@@ -48,7 +47,10 @@ describe('PublishPage', () => {
     refused = null;
     signIn = vi.fn(async () => undefined);
     user = signal<CurrentUser | null>({
-      username: 'demo', subject: 'subject-demo', permissions: ['catalog:write'], expiresAt: 0,
+      username: 'demo',
+      subject: 'subject-demo',
+      permissions: ['catalog:write'],
+      expiresAt: 0,
     });
 
     TestBed.configureTestingModule({
@@ -84,7 +86,9 @@ describe('PublishPage', () => {
     await hydrated(fixture.nativeElement);
 
     fixture.componentInstance.form.setValue({
-      name: 'A widget', amount: 12.5, currency: 'EUR',
+      name: 'A widget',
+      amount: 12.5,
+      currency: 'EUR',
     });
   });
 
@@ -192,7 +196,9 @@ describe('PublishPage', () => {
     expect(fixture.componentInstance.form.invalid).toBe(true);
 
     fixture.componentInstance.form.setValue({
-      name: 'Another widget', amount: 3, currency: 'EUR',
+      name: 'Another widget',
+      amount: 3,
+      currency: 'EUR',
     });
     fixture.componentInstance.publish();
 
@@ -244,10 +250,12 @@ describe('PublishPage', () => {
 
   it('shows field errors from a 400 keyed as the validator keyed them', async () => {
     fixture.componentInstance.publish();
-    controller.expectOne('http://localhost:5000/api/v1/catalog/products').flush(
-      { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/catalog/products')
+      .flush(
+        { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await fixture.whenStable();
 
     expect(fixture.componentInstance.error()?.fields).toEqual({
@@ -275,7 +283,9 @@ describe('PublishPage', () => {
 
   it('publishes a free product, because the backend allows an amount of zero', async () => {
     fixture.componentInstance.form.setValue({
-      name: 'A free widget', amount: 0, currency: 'EUR',
+      name: 'A free widget',
+      amount: 0,
+      currency: 'EUR',
     });
 
     // `Validators.required` checks for null and length and not for a falsy value,
@@ -335,7 +345,12 @@ describe('PublishPage', () => {
     const page = fixture.componentInstance;
     const demo = { username: 'demo', subject: 'subject-demo', permissions: [], expiresAt: 0 };
     let settle: () => void = () => undefined;
-    signIn.mockImplementation(() => new Promise<void>((resolve) => { settle = resolve; }));
+    signIn.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    );
 
     page.publish();
     controller
@@ -480,10 +495,12 @@ describe('PublishPage', () => {
 
     page.form.controls.amount.setValue(1);
     page.publish();
-    controller.expectOne('http://localhost:5000/api/v1/catalog/products').flush(
-      { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/catalog/products')
+      .flush(
+        { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await fixture.whenStable();
 
     page.form.controls.amount.setValue(2);
@@ -512,10 +529,12 @@ describe('PublishPage', () => {
     await fixture.whenStable();
 
     page.publish();
-    controller.expectOne('http://localhost:5000/api/v1/catalog/products').flush(
-      { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/catalog/products')
+      .flush(
+        { status: 400, errors: { Amount: ["'Amount' must be greater than or equal to '0'."] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await fixture.whenStable();
 
     page.form.controls.amount.setValue(2);
@@ -584,10 +603,9 @@ describe('PublishPage', () => {
 
   it('disables Publish while a 429 window is open', async () => {
     fixture.componentInstance.publish();
-    controller.expectOne('http://localhost:5000/api/v1/catalog/products').flush(
-      { title: 'Too many requests', status: 429 },
-      { status: 429, statusText: 'Too Many Requests' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/catalog/products')
+      .flush({ title: 'Too many requests', status: 429 }, { status: 429, statusText: 'Too Many Requests' });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -626,7 +644,9 @@ describe('PublishPage', () => {
     expect(fixture.componentInstance.publishedId()).not.toBeNull();
 
     fixture.componentInstance.form.setValue({
-      name: 'Another widget', amount: 3, currency: 'EUR',
+      name: 'Another widget',
+      amount: 3,
+      currency: 'EUR',
     });
     fixture.componentInstance.publish();
 
@@ -660,9 +680,9 @@ describe('PublishPage', () => {
       controller.expectOne(STORE).flush(null, { status: 200, statusText: 'OK' });
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(
-        fixture.nativeElement.querySelector('[data-testid="image-status"]').textContent,
-      ).toContain('lamp.png: ready');
+      expect(fixture.nativeElement.querySelector('[data-testid="image-status"]').textContent).toContain(
+        'lamp.png: ready',
+      );
     }
 
     it('asks the BFF for an upload with the file’s own type and size, and leaves the limits to it', async () => {
@@ -683,9 +703,7 @@ describe('PublishPage', () => {
       expect(fixture.componentInstance.imageBusy()).toBe(true);
       fixture.componentInstance.publish();
       controller.expectNone('http://localhost:5000/api/v1/catalog/products');
-      expect(
-        fixture.nativeElement.querySelector('ion-button[type="submit"]').getAttribute('disabled'),
-      ).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('ion-button[type="submit"]').getAttribute('disabled')).not.toBeNull();
 
       controller.expectOne(STORE).flush(null);
       await fixture.whenStable();
@@ -697,9 +715,7 @@ describe('PublishPage', () => {
       fixture.componentInstance.publish();
       const request = controller.expectOne('http://localhost:5000/api/v1/catalog/products');
 
-      expect(Object.keys(request.request.body).sort()).toEqual([
-        'amount', 'commandId', 'currency', 'imageKey', 'name',
-      ]);
+      expect(Object.keys(request.request.body).sort()).toEqual(['amount', 'commandId', 'currency', 'imageKey', 'name']);
       expect(request.request.body.imageKey).toBe('uploads/s/k.png');
       request.flush('55555555-5555-5555-5555-555555555555');
       await fixture.whenStable();
@@ -774,9 +790,7 @@ describe('PublishPage', () => {
     it('puts a 400 with no field keys in the banner', async () => {
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Bad', status: 400 }, { status: 400, statusText: 'Bad Request' });
+      controller.expectOne(ISSUE).flush({ title: 'Bad', status: 400 }, { status: 400, statusText: 'Bad Request' });
       await fixture.whenStable();
 
       expect(fixture.componentInstance.image()?.status).toBe('refused');
@@ -786,18 +800,16 @@ describe('PublishPage', () => {
     it('shows the BFF’s other refusals in the banner, and lets the upload be tried again', async () => {
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Service Unavailable', status: 503 }, { status: 503, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Service Unavailable', status: 503 }, { status: 503, statusText: '' });
       await fixture.whenStable();
 
       expect(fixture.componentInstance.image()?.status).toBe('failed');
       expect(fixture.componentInstance.imageError()?.kind).toBe('unavailable');
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('app-error-banner [role="alert"]')).not.toBeNull();
-      expect(
-        fixture.nativeElement.querySelector('[data-testid="choose-image"]').textContent.trim(),
-      ).toBe('Choose another');
+      expect(fixture.nativeElement.querySelector('[data-testid="choose-image"]').textContent.trim()).toBe(
+        'Choose another',
+      );
 
       fixture.componentInstance.retryUpload();
       controller.expectOne(ISSUE).flush(GRANT);
@@ -859,7 +871,10 @@ describe('PublishPage', () => {
       await uploaded();
 
       user.set({
-        username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'other',
+        subject: 'subject-other',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
       fixture.detectChanges();
       await fixture.whenStable();
@@ -871,7 +886,10 @@ describe('PublishPage', () => {
     it('drops an upload reply that lands after a different seller signed in', async () => {
       await chooseAndIssue(png());
       user.set({
-        username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'other',
+        subject: 'subject-other',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
       fixture.detectChanges();
       await fixture.whenStable();
@@ -894,7 +912,10 @@ describe('PublishPage', () => {
       expect(fixture.componentInstance.imageKey()).toBe('uploads/s/k.png');
 
       user.set({
-        username: 'demo', subject: 'subject-demo', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'demo',
+        subject: 'subject-demo',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
       fixture.detectChanges();
       expect(fixture.componentInstance.imageBusy()).toBe(false);
@@ -904,9 +925,7 @@ describe('PublishPage', () => {
       const file = png();
       picked = file;
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await fixture.whenStable();
 
       expect(signIn).toHaveBeenCalledTimes(1);
@@ -930,9 +949,7 @@ describe('PublishPage', () => {
       signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await fixture.whenStable();
 
       expect(signIn).toHaveBeenCalledOnce();
@@ -954,9 +971,7 @@ describe('PublishPage', () => {
       );
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await fixture.whenStable();
 
       expect(signIn).toHaveBeenCalledTimes(1);
@@ -970,14 +985,15 @@ describe('PublishPage', () => {
     it('asks again for nobody but the seller who was refused', async () => {
       signIn.mockImplementation(async () => {
         user.set({
-          username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+          username: 'other',
+          subject: 'subject-other',
+          permissions: ['catalog:write'],
+          expiresAt: 0,
         });
       });
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await fixture.whenStable();
 
       controller.expectNone(ISSUE);
@@ -985,9 +1001,7 @@ describe('PublishPage', () => {
 
     it('gives a new owner’s upload its own replay, after the last owner spent theirs', async () => {
       const unauthorized = () =>
-        controller
-          .expectOne(ISSUE)
-          .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+        controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
 
       picked = png();
       await fixture.componentInstance.chooseImage();
@@ -998,7 +1012,10 @@ describe('PublishPage', () => {
       controller.expectNone(ISSUE);
 
       user.set({
-        username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'other',
+        subject: 'subject-other',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
       fixture.detectChanges();
       await fixture.whenStable();
@@ -1015,9 +1032,7 @@ describe('PublishPage', () => {
 
     it('gives a newly chosen file its own replay, after the last file spent its own', async () => {
       const unauthorized = () =>
-        controller
-          .expectOne(ISSUE)
-          .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+        controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
 
       picked = png();
       await fixture.componentInstance.chooseImage();
@@ -1045,17 +1060,14 @@ describe('PublishPage', () => {
       });
       picked = png();
       await fixture.componentInstance.chooseImage();
-      controller
-        .expectOne(ISSUE)
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(ISSUE).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await fixture.whenStable();
 
       expect(fixture.componentInstance.imageError()?.kind).toBe('retry');
     });
 
     it('names the status on the image line', () => {
-      const text = (s: Parameters<PublishPage['statusText']>[0]) =>
-        fixture.componentInstance.statusText(s);
+      const text = (s: Parameters<PublishPage['statusText']>[0]) => fixture.componentInstance.statusText(s);
       expect(text('uploading')).toBe('uploading');
       expect(text('uploaded')).toBe('ready');
       expect(text('failed')).toContain('Try again');
@@ -1070,9 +1082,9 @@ describe('PublishPage', () => {
       fixture.detectChanges();
 
       controller.expectNone(ISSUE);
-      expect(
-        fixture.nativeElement.querySelector('[data-testid="image-refusal"]').textContent.trim(),
-      ).toBe('Blueprint may not use the camera.');
+      expect(fixture.nativeElement.querySelector('[data-testid="image-refusal"]').textContent.trim()).toBe(
+        'Blueprint may not use the camera.',
+      );
       // Spec §6: banner text is the backend's, so a sentence this client wrote is not one.
       expect(fixture.componentInstance.imageError()).toBeNull();
       expect(fixture.componentInstance.image()).toEqual({ name: 'lamp.png', status: 'uploaded' });

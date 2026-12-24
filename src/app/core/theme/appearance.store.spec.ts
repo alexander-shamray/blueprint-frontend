@@ -42,9 +42,7 @@ function removeThemeTags(): void {
 
 /** What each tag says, the light device's first: a browser takes the one its device matches. */
 const themeColours = () =>
-  [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(
-    (tag) => tag.content,
-  );
+  [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((tag) => tag.content);
 
 const { light, dark } = THEME_COLOURS;
 

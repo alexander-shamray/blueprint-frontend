@@ -46,9 +46,7 @@ describe('OwnProductsComponent', () => {
 
   const page = () => fixture.componentInstance;
   const mine = (match?: (cursor: string | null) => boolean) =>
-    controller.expectOne(
-      (r) => r.url === MINE && (match ? match(r.params.get('cursor')) : true),
-    );
+    controller.expectOne((r) => r.url === MINE && (match ? match(r.params.get('cursor')) : true));
 
   async function settle(): Promise<void> {
     await within('fixture.whenStable()', fixture.whenStable(), WAIT_MS);
@@ -58,7 +56,10 @@ describe('OwnProductsComponent', () => {
   beforeEach(async () => {
     signIn = vi.fn(async () => undefined);
     user = signal<CurrentUser | null>({
-      username: 'demo', subject: 'subject-demo', permissions: ['catalog:write'], expiresAt: 0,
+      username: 'demo',
+      subject: 'subject-demo',
+      permissions: ['catalog:write'],
+      expiresAt: 0,
     });
 
     TestBed.configureTestingModule({
@@ -88,7 +89,11 @@ describe('OwnProductsComponent', () => {
     mine((cursor) => cursor === null).flush({ items: [product('a')], nextCursor: null });
     await settle();
 
-    expect(page().products().map((p) => p.productId)).toEqual(['a']);
+    expect(
+      page()
+        .products()
+        .map((p) => p.productId),
+    ).toEqual(['a']);
     expect(page().reachedEnd()).toBe(true);
     expect(fixture.nativeElement.querySelector('[data-testid="end-of-own-list"]')).not.toBeNull();
   });
@@ -101,8 +106,7 @@ describe('OwnProductsComponent', () => {
     expect(fixture.nativeElement.querySelector('app-empty-state')).not.toBeNull();
     // A name `main.ts` registers, because an unregistered one renders nothing.
     // Read from the property Angular binds: Stencil reflects the attribute later.
-    const icon: { name?: string } | null =
-      fixture.nativeElement.querySelector('app-empty-state ion-icon');
+    const icon: { name?: string } | null = fixture.nativeElement.querySelector('app-empty-state ion-icon');
     expect(icon?.name).toBe('cloud-upload-outline');
   });
 
@@ -117,7 +121,11 @@ describe('OwnProductsComponent', () => {
     await settle();
 
     expect(complete).toHaveBeenCalled();
-    expect(page().products().map((p) => p.productId)).toEqual(['a', 'b']);
+    expect(
+      page()
+        .products()
+        .map((p) => p.productId),
+    ).toEqual(['a', 'b']);
   });
 
   it('marks a withdrawn product with its time and offers it no Withdraw', async () => {
@@ -257,7 +265,10 @@ describe('OwnProductsComponent', () => {
     await settle();
     signIn.mockImplementation(async () => {
       user.set({
-        username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'other',
+        subject: 'subject-other',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
     });
 
@@ -316,10 +327,12 @@ describe('OwnProductsComponent', () => {
     const before = refresh.current();
 
     page().withdraw(page().products()[0]);
-    controller.expectOne(withdrawalOf('a')).flush(
-      { title: 'Conflict', status: 409, code: 'command.already_committed' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    controller
+      .expectOne(withdrawalOf('a'))
+      .flush(
+        { title: 'Conflict', status: 409, code: 'command.already_committed' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await settle();
 
     expect(page().actionError()).toBeNull();
@@ -335,7 +348,9 @@ describe('OwnProductsComponent', () => {
     page().withdraw(page().products()[0]);
     controller.expectOne(withdrawalOf('a')).flush(
       {
-        title: 'Unprocessable Entity', status: 422, code: 'product.withdrawn',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'product.withdrawn',
         detail: 'The product has been withdrawn.',
       },
       { status: 422, statusText: 'Unprocessable Entity' },
@@ -353,10 +368,12 @@ describe('OwnProductsComponent', () => {
     await settle();
 
     page().withdraw(page().products()[0]);
-    controller.expectOne(withdrawalOf('a')).flush(
-      { title: 'Not Found', status: 404, detail: 'No product with that id.' },
-      { status: 404, statusText: 'Not Found' },
-    );
+    controller
+      .expectOne(withdrawalOf('a'))
+      .flush(
+        { title: 'Not Found', status: 404, detail: 'No product with that id.' },
+        { status: 404, statusText: 'Not Found' },
+      );
     await settle();
 
     expect(page().actionError()?.detail).toBe('No product with that id.');
@@ -372,7 +389,10 @@ describe('OwnProductsComponent', () => {
     controller.expectNone(withdrawalOf('a'));
 
     TestBed.inject(RateLimitWindows).forPartition('authenticated').open({
-      kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30,
+      kind: 'rateLimited',
+      title: '',
+      detail: null,
+      retryAfterSeconds: 30,
     });
     page().withdraw(page().products()[1]);
     controller.expectNone(withdrawalOf('b'));
@@ -520,7 +540,10 @@ describe('OwnProductsComponent', () => {
     page().askToWithdraw(page().products()[0]);
 
     user.set({
-      username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+      username: 'other',
+      subject: 'subject-other',
+      permissions: ['catalog:write'],
+      expiresAt: 0,
     });
     fixture.detectChanges();
 
@@ -528,7 +551,11 @@ describe('OwnProductsComponent', () => {
     expect(page().confirming()).toBeNull();
     mine().flush({ items: [product('b')], nextCursor: null });
     await settle();
-    expect(page().products().map((p) => p.productId)).toEqual(['b']);
+    expect(
+      page()
+        .products()
+        .map((p) => p.productId),
+    ).toEqual(['b']);
   });
 
   it('drops a withdrawal reply that lands for a subject who has gone', async () => {
@@ -573,7 +600,11 @@ describe('OwnProductsComponent', () => {
     fresh.flush({ items: [product('c')], nextCursor: null });
     stale.flush({ items: [product('b')], nextCursor: null });
     await settle();
-    expect(page().products().map((p) => p.productId)).toEqual(['c']);
+    expect(
+      page()
+        .products()
+        .map((p) => p.productId),
+    ).toEqual(['c']);
   });
 
   it('drops a failure that lands after a reload superseded it', async () => {
@@ -625,8 +656,7 @@ describe('OwnProductsComponent', () => {
       expect(row.querySelector('[data-testid="reprice"]')).toBeNull();
       expect(row.querySelector('[data-testid="withdraw"]')).not.toBeNull();
 
-      const sendReprice = (page() as unknown as { sendReprice(p: OwnProduct, n: number): boolean })
-        .sendReprice;
+      const sendReprice = (page() as unknown as { sendReprice(p: OwnProduct, n: number): boolean }).sendReprice;
       expect(sendReprice.call(page(), page().products()[0], 5)).toBe(false);
       controller.expectNone(priceOf('a'));
     });
@@ -716,17 +746,20 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[0]);
       type(-1);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { status: 400, errors: { Amount: ['Must be at least 0.'], CommandId: ['Required.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush(
+          { status: 400, errors: { Amount: ['Must be at least 0.'], CommandId: ['Required.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await settle();
       fixture.detectChanges();
 
       expect(page().priceMessages()).toEqual(['Must be at least 0.']);
       expect(page().actionError()?.fields).toEqual({ CommandId: ['Required.'] });
-      expect(fixture.nativeElement.querySelector('[data-field="amount"]')?.textContent)
-        .toContain('Must be at least 0.');
+      expect(fixture.nativeElement.querySelector('[data-field="amount"]')?.textContent).toContain(
+        'Must be at least 0.',
+      );
       // The editor stays open, with what was typed.
       expect(page().pricing()).toBe('a');
       expect(page().priceControl.value).toBe(-1);
@@ -738,10 +771,12 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[0]);
       type(-1);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { status: 400, errors: { Amount: ['Must be at least 0.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush(
+          { status: 400, errors: { Amount: ['Must be at least 0.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await settle();
 
       expect(page().actionError()?.kind).toBe('validation');
@@ -784,10 +819,12 @@ describe('OwnProductsComponent', () => {
 
       type(-1);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { status: 400, errors: { Amount: ['Must be at least 0.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush(
+          { status: 400, errors: { Amount: ['Must be at least 0.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await settle();
 
       type(6);
@@ -872,10 +909,12 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[0]);
       type(9);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { title: 'Conflict', status: 409, code: 'command.already_committed' },
-        { status: 409, statusText: 'Conflict' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush(
+          { title: 'Conflict', status: 409, code: 'command.already_committed' },
+          { status: 409, statusText: 'Conflict' },
+        );
       await settle();
 
       expect(page().actionError()).toBeNull();
@@ -891,10 +930,9 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[0]);
       type(9);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { title: 'Conflict', status: 409, code: 'command.id_reused' },
-        { status: 409, statusText: 'Conflict' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush({ title: 'Conflict', status: 409, code: 'command.id_reused' }, { status: 409, statusText: 'Conflict' });
       await settle();
 
       expect(page().actionError()?.kind).toBe('idReused');
@@ -978,10 +1016,9 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[0]);
       type(9);
       page().reprice(page().products()[0]);
-      controller.expectOne(priceOf('a')).flush(
-        { title: 'Refused', status, ...(code === undefined ? {} : { code }) },
-        { status, statusText: '' },
-      );
+      controller
+        .expectOne(priceOf('a'))
+        .flush({ title: 'Refused', status, ...(code === undefined ? {} : { code }) }, { status, statusText: '' });
       await settle();
 
       expect(page().actionError()).not.toBeNull();
@@ -1016,16 +1053,17 @@ describe('OwnProductsComponent', () => {
       await listed(product('a'));
       signIn.mockImplementation(async () => {
         user.set({
-          username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+          username: 'other',
+          subject: 'subject-other',
+          permissions: ['catalog:write'],
+          expiresAt: 0,
         });
       });
 
       page().askToReprice(page().products()[0]);
       type(9);
       page().reprice(page().products()[0]);
-      controller
-        .expectOne(priceOf('a'))
-        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      controller.expectOne(priceOf('a')).flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
       await settle();
 
       controller.expectNone(priceOf('a'));
@@ -1185,7 +1223,10 @@ describe('OwnProductsComponent', () => {
       page().reprice(row);
       const request = controller.expectOne(priceOf('a'));
       user.set({
-        username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+        username: 'other',
+        subject: 'subject-other',
+        permissions: ['catalog:write'],
+        expiresAt: 0,
       });
       fixture.detectChanges();
       await settle();
@@ -1262,10 +1303,12 @@ describe('OwnProductsComponent', () => {
       page().askToReprice(page().products()[1]);
       type(-1);
       page().reprice(page().products()[1]);
-      controller.expectOne(priceOf('b')).flush(
-        { status: 400, errors: { Amount: ['Must be at least 0.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne(priceOf('b'))
+        .flush(
+          { status: 400, errors: { Amount: ['Must be at least 0.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await settle();
       expect(page().priceMessages()).toEqual(['Must be at least 0.']);
 
@@ -1316,7 +1359,10 @@ describe('OwnProductsComponent', () => {
     it('stays shut while the gateway’s window is closed', async () => {
       await listed(product('a'));
       TestBed.inject(RateLimitWindows).forPartition('authenticated').open({
-        kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30,
+        kind: 'rateLimited',
+        title: '',
+        detail: null,
+        retryAfterSeconds: 30,
       });
 
       page().askToReprice(page().products()[0]);
@@ -1390,7 +1436,11 @@ describe('OwnProductsComponent', () => {
     await settle();
 
     expect(page().error()).toBeNull();
-    expect(page().products().map((p) => p.productId)).toEqual(['a']);
+    expect(
+      page()
+        .products()
+        .map((p) => p.productId),
+    ).toEqual(['a']);
   });
 
   it('reads again when the renewal lands before the 401 of the read sent without it (#832)', async () => {
@@ -1444,7 +1494,10 @@ describe('OwnProductsComponent inside an open authenticated rate-limit window (#
 
   function build(opened: boolean): ComponentFixture<OwnProductsComponent> {
     user = signal<CurrentUser | null>({
-      username: 'demo', subject: 'subject-demo', permissions: ['catalog:write'], expiresAt: 0,
+      username: 'demo',
+      subject: 'subject-demo',
+      permissions: ['catalog:write'],
+      expiresAt: 0,
     });
     TestBed.configureTestingModule({
       imports: [OwnProductsComponent],
@@ -1484,7 +1537,10 @@ describe('OwnProductsComponent inside an open authenticated rate-limit window (#
     authenticated().open(refusal);
 
     user.set({
-      username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0,
+      username: 'other',
+      subject: 'subject-other',
+      permissions: ['catalog:write'],
+      expiresAt: 0,
     });
     built.detectChanges();
     await built.whenStable();

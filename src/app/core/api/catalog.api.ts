@@ -3,7 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';
 import {
-  ChangePriceRequest, CursorPage, OwnProduct, ProductSummary, PublishProductCommand,
+  ChangePriceRequest,
+  CursorPage,
+  OwnProduct,
+  ProductSummary,
+  PublishProductCommand,
   WithdrawProductRequest,
 } from './types';
 
@@ -47,11 +51,7 @@ export class CatalogApi {
    * `anonymous` policy and the endpoint itself says AllowAnonymous. This is
    * why the products tab works before sign-in (spec §5.1).
    */
-  products(
-    cursor: string | null,
-    query: ProductQuery = {},
-    limit = 20,
-  ): Observable<CursorPage<ProductSummary>> {
+  products(cursor: string | null, query: ProductQuery = {}, limit = 20): Observable<CursorPage<ProductSummary>> {
     let params = new HttpParams().set('limit', limit);
     if (cursor !== null) params = params.set('cursor', cursor);
     // Sent only when they say something: an absent `q` is no search, and an
@@ -98,10 +98,7 @@ export class CatalogApi {
    * and not a 403, which would confirm that it exists (backend ADR-074).
    */
   withdraw(productId: string, request: WithdrawProductRequest): Observable<void> {
-    return this.http.post<void>(
-      `${this.base}/${encodeURIComponent(productId)}/withdrawal`,
-      request,
-    );
+    return this.http.post<void>(`${this.base}/${encodeURIComponent(productId)}/withdrawal`, request);
   }
 
   /**

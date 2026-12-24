@@ -1,12 +1,4 @@
-import {
-  DestroyRef,
-  Injectable,
-  Injector,
-  computed,
-  effect,
-  inject,
-  untracked,
-} from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, effect, inject, untracked } from '@angular/core';
 import { AuthService } from '@core/auth/auth.service';
 import { CartPersistence, UNREAD_OWNER } from './cart.persistence';
 import { CartStore } from './cart.store';

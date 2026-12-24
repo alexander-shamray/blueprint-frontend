@@ -8,14 +8,19 @@ import { CheckoutHandoff } from './checkout-handoff';
 import { checkoutGuard } from './checkout.guard';
 
 const product: ProductSummary = {
-  productId: 'p1', name: 'Product p1', thumbnailUrl: null,
-  amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
-  unit: 'C62', quantityStep: 1,
+  productId: 'p1',
+  name: 'Product p1',
+  thumbnailUrl: null,
+  amount: 10,
+  currency: 'EUR',
+  publishedAt: '2026-09-10T00:00:00Z',
+  quantityAvailable: null,
+  unit: 'C62',
+  quantityStep: 1,
 };
 
 describe('checkoutGuard', () => {
-  const run = () =>
-    TestBed.runInInjectionContext(() => checkoutGuard(null as never, null as never));
+  const run = () => TestBed.runInInjectionContext(() => checkoutGuard(null as never, null as never));
   const expectCart = (): void => {
     const result = run();
     expect(result).toBeInstanceOf(UrlTree);

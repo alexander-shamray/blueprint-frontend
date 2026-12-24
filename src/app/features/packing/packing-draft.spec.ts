@@ -14,14 +14,7 @@ const bread: PickedProduct = {
 
 describe('parseQuantity', () => {
   it('takes a decimal and nought, and nothing that is not a quantity', () => {
-    expect(['1.26', '0', '', ' ', '-1', 'x'].map(parseQuantity)).toEqual([
-      1.26,
-      0,
-      null,
-      null,
-      null,
-      null,
-    ]);
+    expect(['1.26', '0', '', ' ', '-1', 'x'].map(parseQuantity)).toEqual([1.26, 0, null, null, null, null]);
   });
 });
 
@@ -71,9 +64,7 @@ describe('PackingDraft', () => {
 
   it('sends no name, unit or price of an added product', () => {
     draft.pick(bread);
-    expect(draft.amendment().added).toEqual([
-      { productId: 'p9', quantity: 1, replacesLineId: null },
-    ]);
+    expect(draft.amendment().added).toEqual([{ productId: 'p9', quantity: 1, replacesLineId: null }]);
   });
 
   it('keeps one id for a retry, and takes another at every edit', () => {

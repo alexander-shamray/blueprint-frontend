@@ -1,5 +1,12 @@
 import {
-  ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, signal,
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -7,8 +14,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, map } from 'rxjs';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonNote,
-  IonText, IonTitle, IonToolbar,
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonItem,
+  IonLabel,
+  IonNote,
+  IonText,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { OrdersApi } from '@core/api/orders.api';
 import { AuthService } from '@core/auth/auth.service';
@@ -28,8 +44,20 @@ import { OrderStatusComponent } from '@shared/order-status.component';
   selector: 'app-order-placed',
   standalone: true,
   imports: [
-    IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonNote,
-    IonText, IonTitle, IonToolbar, RouterLink, ErrorBannerComponent, OrderStatusComponent,
+    IonBackButton,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonNote,
+    IonText,
+    IonTitle,
+    IonToolbar,
+    RouterLink,
+    ErrorBannerComponent,
+    OrderStatusComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -51,15 +79,16 @@ import { OrderStatusComponent } from '@shared/order-status.component';
           <ion-label>
             <h2 i18n="@@placed.committedHeading">Already committed</h2>
             <ion-note i18n="@@placed.committedNote">
-              The platform reported that this command id had already been applied, and it no longer
-              holds the result. The order exists, and its id is not recoverable from this page;
-              History lists every order this account has placed.
+              The platform reported that this command id had already been applied, and it no longer holds the result.
+              The order exists, and its id is not recoverable from this page; History lists every order this account has
+              placed.
             </ion-note>
           </ion-label>
         </ion-item>
 
-        <ion-button expand="block" fill="outline" routerLink="/tabs/orders"
-          i18n="@@placed.openHistory">Open History</ion-button>
+        <ion-button expand="block" fill="outline" routerLink="/tabs/orders" i18n="@@placed.openHistory"
+          >Open History</ion-button
+        >
       } @else if (foreign()) {
         <!--
           The id, its status and its tracking link belong to the buyer who
@@ -67,15 +96,17 @@ import { OrderStatusComponent } from '@shared/order-status.component';
         -->
         <ion-item data-testid="foreign">
           <ion-note i18n="@@placed.foreign">
-            This order was placed under another sign-in, so it is not shown here. Sign in as the
-            account that placed it to follow it.
+            This order was placed under another sign-in, so it is not shown here. Sign in as the account that placed it
+            to follow it.
           </ion-note>
         </ion-item>
       } @else if (orderId() !== '') {
         <ion-item>
           <ion-label>
             <h2 i18n="@@placed.order">Order</h2>
-            <ion-text><code>{{ orderId() }}</code></ion-text>
+            <ion-text
+              ><code>{{ orderId() }}</code></ion-text
+            >
           </ion-label>
           @if (status(); as current) {
             <app-order-status slot="end" [status]="current" />
@@ -86,8 +117,7 @@ import { OrderStatusComponent } from '@shared/order-status.component';
           <ion-note data-testid="status-note">{{ statusNote() }}</ion-note>
         </ion-item>
 
-        <ion-button expand="block" fill="outline" [routerLink]="['/tabs/orders', orderId()]"
-          i18n="@@placed.track">
+        <ion-button expand="block" fill="outline" [routerLink]="['/tabs/orders', orderId()]" i18n="@@placed.track">
           Track this order
         </ion-button>
       }
@@ -105,10 +135,9 @@ export class OrderPlacedPage {
    * once stays at the first id. `IonicRouteStrategy` prevents that reuse, and
    * this page does not lean on it (`client-architecture.md` §12).
    */
-  readonly orderId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('id') ?? '')),
-    { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
-  );
+  readonly orderId = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
+    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+  });
 
   readonly alreadyCommitted = computed(() => this.orderId() === ALREADY_COMMITTED);
 
@@ -368,10 +397,7 @@ export class OrderPlacedPage {
         if (displayed.kind === 'rateLimited') {
           // Stretched, never surfaced: a stream is not a request the buyer made.
           // The interceptor has opened the window, and the next turn waits it out.
-          this.delayMs = Math.max(
-            ORDER_STREAM.maxMs,
-            (displayed.retryAfterSeconds ?? 0) * 1000,
-          );
+          this.delayMs = Math.max(ORDER_STREAM.maxMs, (displayed.retryAfterSeconds ?? 0) * 1000);
         } else if (failure.status === 404) {
           // The latest answer decides the note, and a 404 never stands
           // beside a status an earlier event reported.

@@ -26,10 +26,7 @@ test('a search finds a product by its name, and a search for nothing says so', a
     page.waitForResponse((r) => {
       const url = new URL(r.url());
       if (!url.pathname.endsWith('/api/v1/catalog/products')) return false;
-      return (
-        url.searchParams.get('q') === q &&
-        (sort === undefined || url.searchParams.get('sort') === sort)
-      );
+      return url.searchParams.get('q') === q && (sort === undefined || url.searchParams.get('sort') === sort);
     });
 
   // The whole name, which no other product shares: the helper makes it unique.
@@ -54,10 +51,7 @@ test('a search finds a product by its name, and a search for nothing says so', a
   // role resolves to sits under the host, which takes the pointer.
   await products.locator('ion-segment-button[value="name"]').click();
   expect((await sorted).ok()).toBe(true);
-  await expect(products.getByRole('tab', { name: 'Name' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(products.getByRole('tab', { name: 'Name' })).toHaveAttribute('aria-selected', 'true');
   // Never empty: this test has just published a product.
   await expect(products.locator('ion-item').first()).toBeVisible();
 });

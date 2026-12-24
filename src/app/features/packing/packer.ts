@@ -28,10 +28,7 @@ export function currentPacker(): Signal<string | null> {
  * Calls `changed` each time the packer is another than was last seen, and not for who it
  * is at the start: a page reads on its entry, and would read twice.
  */
-export function onPackerChange(
-  packer: Signal<string | null>,
-  changed: (packer: string | null) => void,
-): void {
+export function onPackerChange(packer: Signal<string | null>, changed: (packer: string | null) => void): void {
   let lastSeen = untracked(packer);
   effect(() => {
     const now = packer();

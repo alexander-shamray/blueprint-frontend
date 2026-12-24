@@ -21,9 +21,7 @@ describe('readSseFrames', () => {
     expect(first.consumed).toBe(0);
 
     const second = readSseFrames(whole, first.consumed);
-    expect(second.frames).toEqual([
-      { id: '2', event: 'tool_finished', data: '{"callId":"a","ok":true}' },
-    ]);
+    expect(second.frames).toEqual([{ id: '2', event: 'tool_finished', data: '{"callId":"a","ok":true}' }]);
   });
 
   it('reads every line ending, joins data lines, and names an unnamed frame `message`', () => {

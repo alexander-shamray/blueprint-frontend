@@ -27,9 +27,7 @@ export function splitAddressErrors(
   for (const [key, messages] of Object.entries(errors ?? {})) {
     // The whole key and not its last segment: a `Line1` of some other member is
     // not this form's to show.
-    const field = ADDRESS_FIELDS.find(
-      (f) => key.toLowerCase() === `${prefix}${f}`.toLowerCase(),
-    );
+    const field = ADDRESS_FIELDS.find((f) => key.toLowerCase() === `${prefix}${f}`.toLowerCase());
     if (field) byField[field] = [...(byField[field] ?? []), ...messages];
     else rest[key] = messages;
   }

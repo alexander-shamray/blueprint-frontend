@@ -14,7 +14,6 @@ describe('SkeletonListComponent', () => {
 
     expect(list.getAttribute('aria-busy')).toBe('true');
     expect(rows).toHaveLength(3);
-    expect([...rows].every((row) => (row as HTMLElement).getAttribute('aria-hidden') === 'true'))
-      .toBe(true);
+    expect([...rows].every((row) => (row as HTMLElement).getAttribute('aria-hidden') === 'true')).toBe(true);
   });
 });

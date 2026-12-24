@@ -27,9 +27,7 @@ describe('clientLogInterceptor', () => {
 
   it('records an accepted command by its id, path and status', () => {
     http.post(`${GATEWAY}/api/v1/orders`, { commandId: 'c-1', lines: [] }).subscribe();
-    controller
-      .expectOne(`${GATEWAY}/api/v1/orders`)
-      .flush('order-id', { status: 200, statusText: 'OK' });
+    controller.expectOne(`${GATEWAY}/api/v1/orders`).flush('order-id', { status: 200, statusText: 'OK' });
 
     expect(events).toEqual([
       {
@@ -44,9 +42,7 @@ describe('clientLogInterceptor', () => {
   });
 
   it('records a refused command as the mapper reads it, with the correlation id', () => {
-    http
-      .post(`${GATEWAY}/api/v1/orders`, { commandId: 'c-2' })
-      .subscribe({ error: () => undefined });
+    http.post(`${GATEWAY}/api/v1/orders`, { commandId: 'c-2' }).subscribe({ error: () => undefined });
     controller
       .expectOne(`${GATEWAY}/api/v1/orders`)
       .flush(
@@ -69,16 +65,11 @@ describe('clientLogInterceptor', () => {
 
   it('records a failed read as its mapped kind, and an answered read not at all', () => {
     http.get(`${GATEWAY}/api/v1/catalog/products`).subscribe();
-    controller
-      .expectOne(`${GATEWAY}/api/v1/catalog/products`)
-      .flush({ items: [], nextCursor: null });
+    controller.expectOne(`${GATEWAY}/api/v1/catalog/products`).flush({ items: [], nextCursor: null });
     http.get(`${GATEWAY}/bff/v1/orders/o-1`).subscribe({ error: () => undefined });
     controller
       .expectOne(`${GATEWAY}/bff/v1/orders/o-1`)
-      .flush(
-        { title: 'Bad Gateway', correlationId: 'corr-502' },
-        { status: 502, statusText: 'Bad Gateway' },
-      );
+      .flush({ title: 'Bad Gateway', correlationId: 'corr-502' }, { status: 502, statusText: 'Bad Gateway' });
 
     expect(events).toEqual([
       {
@@ -111,21 +102,10 @@ describe('clientLogInterceptor', () => {
         .subscribe({ error: () => undefined });
       controller
         .expectOne((r) => r.url.startsWith(`${GATEWAY}/api/v1/orders`))
-        .flush(
-          { title: 'Unprocessable', correlationId: 'corr-422' },
-          { status: 422, statusText: 'Unprocessable' },
-        );
+        .flush({ title: 'Unprocessable', correlationId: 'corr-422' }, { status: 422, statusText: 'Unprocessable' });
 
       const written = JSON.stringify(events);
-      for (const secret of [
-        'auth-code',
-        'state=',
-        'secret-token',
-        'Bearer',
-        'Example Street',
-        'Doha',
-        '00000',
-      ]) {
+      for (const secret of ['auth-code', 'state=', 'secret-token', 'Bearer', 'Example Street', 'Doha', '00000']) {
         expect(written).not.toContain(secret);
       }
       expect(events[0]).toMatchObject({ path: '/api/v1/orders', commandId: 'c-3' });

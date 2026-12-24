@@ -36,8 +36,7 @@ export const routes: Routes = [
       },
       {
         path: 'cart/placed/:id',
-        loadComponent: () =>
-          import('@features/order-placed/order-placed.page').then((m) => m.OrderPlacedPage),
+        loadComponent: () => import('@features/order-placed/order-placed.page').then((m) => m.OrderPlacedPage),
       },
       {
         // The buyer's own history (spec §5.7). The read needs a principal and
@@ -51,8 +50,7 @@ export const routes: Routes = [
         // Pushed on the History tab's stack, so back returns to the list.
         path: 'orders/:id',
         canActivate: [signedInGuard],
-        loadComponent: () =>
-          import('@features/orders/order-detail.page').then((m) => m.OrderDetailPage),
+        loadComponent: () => import('@features/orders/order-detail.page').then((m) => m.OrderDetailPage),
       },
       {
         path: 'publish',
@@ -72,8 +70,7 @@ export const routes: Routes = [
         // Pushed on the Packing tab's stack, so back returns to the queue.
         path: 'packing/:id',
         canActivate: [permissionGuard(PERMISSIONS.ordersFulfil)],
-        loadComponent: () =>
-          import('@features/packing/packing-order.page').then((m) => m.PackingOrderPage),
+        loadComponent: () => import('@features/packing/packing-order.page').then((m) => m.PackingOrderPage),
       },
       {
         path: 'account',

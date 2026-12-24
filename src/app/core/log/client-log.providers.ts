@@ -1,9 +1,4 @@
-import {
-  EnvironmentProviders,
-  inject,
-  makeEnvironmentProviders,
-  provideAppInitializer,
-} from '@angular/core';
+import { EnvironmentProviders, inject, makeEnvironmentProviders, provideAppInitializer } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { ClientLog, pathOf } from './client-log';
@@ -19,9 +14,7 @@ export function provideClientLog(): EnvironmentProviders {
       const log = inject(ClientLog);
       inject(Router)
         .events.pipe(filter((event) => event instanceof NavigationEnd))
-        .subscribe((event) =>
-          log.record({ kind: 'navigation', path: pathOf(event.urlAfterRedirects) }),
-        );
+        .subscribe((event) => log.record({ kind: 'navigation', path: pathOf(event.urlAfterRedirects) }));
     }),
   ]);
 }

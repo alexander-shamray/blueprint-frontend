@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  effect,
-  inject,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { IonButton, IonIcon, IonModal } from '@ionic/angular';
 import { AssistantStore } from './assistant.store';
 import { AssistantPanelComponent } from './assistant-panel.component';

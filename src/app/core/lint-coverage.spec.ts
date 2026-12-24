@@ -35,14 +35,10 @@ const UNLINTED = new Map<string, string>([]);
  * which CI never sees.
  */
 function walk(): string[] {
-  const listed = execFileSync(
-    'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-    },
-  );
+  const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
   return listed
     .split('\0')
     .filter((file) => /\.(ts|mts|cts)$/.test(file))

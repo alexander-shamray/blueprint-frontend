@@ -5,9 +5,7 @@ import { shopCatalogue } from './shop-catalogue';
 
 /** The paths `app.routes.ts` declares, read as text: a feature does not import the root. */
 const ROUTES = [
-  ...readFileSync(join(process.cwd(), 'src', 'app', 'app.routes.ts'), 'utf8').matchAll(
-    /path: '([^']*)'/g,
-  ),
+  ...readFileSync(join(process.cwd(), 'src', 'app', 'app.routes.ts'), 'utf8').matchAll(/path: '([^']*)'/g),
 ].map((m) => m[1]);
 
 /** `/tabs/orders/{orderId}` as the route that serves it, `orders/:id`. */
@@ -27,9 +25,7 @@ describe('the shop catalogue (design §6.1)', () => {
     expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
     for (const entry of entries) {
       expect(entry.label.trim()).not.toBe('');
-      expect(
-        entry.help.split(/[.!?](?:\s|$)/).filter((s) => s.trim() !== '').length,
-      ).toBeGreaterThanOrEqual(2);
+      expect(entry.help.split(/[.!?](?:\s|$)/).filter((s) => s.trim() !== '').length).toBeGreaterThanOrEqual(2);
     }
   });
 

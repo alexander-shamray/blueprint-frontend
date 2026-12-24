@@ -10,11 +10,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mapError } from './error-mapper';
-import {
-  REQUEST_TIMEOUT,
-  REQUEST_TIMEOUT_MS,
-  requestTimeoutInterceptor,
-} from './request-timeout.interceptor';
+import { REQUEST_TIMEOUT, REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from './request-timeout.interceptor';
 
 const URL = 'http://localhost:5000/bff/v1/orders';
 
@@ -25,10 +21,7 @@ describe('requestTimeoutInterceptor', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withInterceptors([requestTimeoutInterceptor])),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(withInterceptors([requestTimeoutInterceptor])), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpClient);
     controller = TestBed.inject(HttpTestingController);

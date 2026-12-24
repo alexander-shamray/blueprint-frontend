@@ -54,9 +54,7 @@ describe('ProductsPage', () => {
   afterEach(() => controller.verify());
 
   it('loads the first page with limit=20 and no cursor', () => {
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.has('cursor')).toBe(false);
@@ -64,16 +62,12 @@ describe('ProductsPage', () => {
   });
 
   it('appends the next page using the reply nextCursor', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     fixture.componentInstance.loadMore();
 
-    const second = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const second = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(second.request.params.get('cursor')).toBe('cursor-2');
 
     second.flush(page(5, null));
@@ -85,9 +79,7 @@ describe('ProductsPage', () => {
   });
 
   it('adds a product to the cart without calling the platform', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(1, null));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(1, null));
     await fixture.whenStable();
 
     fixture.componentInstance.addToCart(fixture.componentInstance.products()[0]);
@@ -99,10 +91,7 @@ describe('ProductsPage', () => {
   it('shows the mapped banner when the listing fails', async () => {
     controller
       .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(
-        { title: 'Too many requests', status: 429 },
-        { status: 429, statusText: 'Too Many Requests' },
-      );
+      .flush({ title: 'Too many requests', status: 429 }, { status: 429, statusText: 'Too Many Requests' });
     await fixture.whenStable();
 
     expect(fixture.componentInstance.error()?.kind).toBe('rateLimited');
@@ -112,10 +101,7 @@ describe('ProductsPage', () => {
     // A 503, because a 429 would open a window in which Try again is disabled.
     controller
       .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(
-        { title: 'Service unavailable', status: 503 },
-        { status: 503, statusText: 'Service Unavailable' },
-      );
+      .flush({ title: 'Service unavailable', status: 503 }, { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -133,9 +119,7 @@ describe('ProductsPage', () => {
     retry.click();
     await fixture.whenStable();
 
-    const second = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const second = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     // The page that failed was the first, whose cursor is null, so resuming and
     // restarting are the same request.
     expect(second.request.params.has('cursor')).toBe(false);
@@ -155,18 +139,13 @@ describe('ProductsPage', () => {
   });
 
   it('a failed later page is retryable, and resumes from the cursor that failed', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     fixture.componentInstance.loadMore();
     controller
       .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(
-        { title: 'Service unavailable', status: 503 },
-        { status: 503, statusText: 'Service Unavailable' },
-      );
+      .flush({ title: 'Service unavailable', status: 503 }, { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -185,9 +164,7 @@ describe('ProductsPage', () => {
 
     // Resumed, not restarted: cursor-2 is the page that never arrived, and the
     // twenty items already on screen are not thrown away to ask for it.
-    const resumed = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const resumed = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(resumed.request.params.get('cursor')).toBe('cursor-2');
 
     resumed.flush(page(5, 'cursor-3'));
@@ -200,18 +177,14 @@ describe('ProductsPage', () => {
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
 
     fixture.componentInstance.loadMore();
-    const next = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const next = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(next.request.params.get('cursor')).toBe('cursor-3');
     next.flush(page(0, null));
     await fixture.whenStable();
   });
 
   it('keeps the infinite scroll quiet while the catalogue window is open, error or not', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
 
@@ -241,9 +214,7 @@ describe('ProductsPage', () => {
     expect(fixture.componentInstance.hasMore()).toBe(true);
     expect(fixture.componentInstance.canLoadMore()).toBe(false);
 
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
@@ -252,9 +223,7 @@ describe('ProductsPage', () => {
     // itself until complete(), and disabling it mid-load would clear Ionic's
     // isLoading, hide the spinner and make that complete() do nothing.
     fixture.componentInstance.loadMore();
-    const later = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const later = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(fixture.componentInstance.loading()).toBe(true);
     expect(fixture.componentInstance.canLoadMore()).toBe(true);
 
@@ -284,22 +253,17 @@ describe('ProductsPage', () => {
   });
 
   it('drops a stale loadMore() response that lands after reload() started a new sequence', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     fixture.componentInstance.loadMore();
     const stale = controller.expectOne(
-      (r) =>
-        r.url === 'http://localhost:5000/api/v1/catalog/products' &&
-        r.params.get('cursor') === 'cursor-2',
+      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products' && r.params.get('cursor') === 'cursor-2',
     );
 
     fixture.componentInstance.reload();
     const fresh = controller.expectOne(
-      (r) =>
-        r.url === 'http://localhost:5000/api/v1/catalog/products' && !r.params.has('cursor'),
+      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products' && !r.params.has('cursor'),
     );
 
     fresh.flush(page(3, 'cursor-fresh'));
@@ -314,9 +278,7 @@ describe('ProductsPage', () => {
     expect(fixture.componentInstance.hasMore()).toBe(true);
 
     fixture.componentInstance.loadMore();
-    const next = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const next = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(next.request.params.get('cursor')).toBe('cursor-fresh');
     next.flush(page(0, null));
   });
@@ -331,17 +293,13 @@ describe('ProductsPage', () => {
   });
 
   it('CatalogRefresh.request() triggers exactly one reload, starting from the first page', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     TestBed.inject(CatalogRefresh).request();
     await fixture.whenStable();
 
-    const refreshed = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const refreshed = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
     expect(refreshed.request.params.has('cursor')).toBe(false);
     refreshed.flush(page(3, null));
     await fixture.whenStable();
@@ -356,12 +314,16 @@ describe('ProductsPage', () => {
       controller.expectOne((r) => r.url === URL).flush(page(20, 'cursor-2'));
       await fixture.whenStable();
       // A refusal of a read this page did not make, so its own error stays null.
-      TestBed.inject(HttpClient).get(URL).subscribe({ error: () => undefined });
-      controller.expectOne((r) => r.url === URL).flush(null, {
-        status: 429,
-        statusText: 'Too Many Requests',
-        headers: { 'Retry-After': '30' },
-      });
+      TestBed.inject(HttpClient)
+        .get(URL)
+        .subscribe({ error: () => undefined });
+      controller
+        .expectOne((r) => r.url === URL)
+        .flush(null, {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': '30' },
+        });
       await fixture.whenStable();
       expect(fixture.componentInstance.rateLimit.blocked()).toBe(true);
     };
@@ -470,23 +432,18 @@ describe('ProductsPage', () => {
   });
 
   it('a reload triggered by CatalogRefresh drops a stale loadMore() the same way a manual reload() does', async () => {
-    controller
-      .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-      .flush(page(20, 'cursor-2'));
+    controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(20, 'cursor-2'));
     await fixture.whenStable();
 
     fixture.componentInstance.loadMore();
     const stale = controller.expectOne(
-      (r) =>
-        r.url === 'http://localhost:5000/api/v1/catalog/products' &&
-        r.params.get('cursor') === 'cursor-2',
+      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products' && r.params.get('cursor') === 'cursor-2',
     );
 
     TestBed.inject(CatalogRefresh).request();
     await fixture.whenStable();
     const fresh = controller.expectOne(
-      (r) =>
-        r.url === 'http://localhost:5000/api/v1/catalog/products' && !r.params.has('cursor'),
+      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products' && !r.params.has('cursor'),
     );
 
     fresh.flush(page(2, null));
@@ -501,8 +458,7 @@ describe('ProductsPage', () => {
   });
 
   describe('stock, list states and the link to a product', () => {
-    const listing = () =>
-      controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
+    const listing = () => controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     /** One row per level, in order: p0 carries the first, p1 the second. */
     const stocked = (...levels: (number | null)[]) => ({
@@ -703,8 +659,7 @@ describe('ProductsPage', () => {
       listing().flush(page(1, null));
       await fixture.whenStable();
       fixture.detectChanges();
-      const end = () =>
-        fixture.nativeElement.querySelector('[data-testid="end-of-list"]').textContent.trim();
+      const end = () => fixture.nativeElement.querySelector('[data-testid="end-of-list"]').textContent.trim();
       expect(end()).toBe('That is every match.');
 
       fixture.componentInstance.onSearch('');
@@ -771,9 +726,7 @@ describe('ProductsPage', () => {
     const note = () => fixture.nativeElement.querySelector('[data-testid="stale-list"]');
 
     async function loaded(rows: number) {
-      controller
-        .expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products')
-        .flush(page(rows, null));
+      controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products').flush(page(rows, null));
       await fixture.whenStable();
     }
 

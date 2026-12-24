@@ -25,8 +25,6 @@ describe('the viewport lets the page draw under the notch (#86)', () => {
 
   it('reads the tag and not a mention of it elsewhere', () => {
     const mention = '<!-- <meta name="viewport" content="viewport-fit=cover"> -->';
-    expect(viewport(mention + '<meta name="viewport" content="width=device-width">')).not.toMatch(
-      /viewport-fit/,
-    );
+    expect(viewport(mention + '<meta name="viewport" content="width=device-width">')).not.toMatch(/viewport-fit/);
   });
 });

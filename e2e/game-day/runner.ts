@@ -42,11 +42,7 @@ export async function quietStart(scenario: Scenario, world: World): Promise<stri
  * threw half-way, because a scenario that left a service stopped would turn
  * every one after it into a finding about the wrong thing.
  */
-export async function run(
-  scenario: Scenario,
-  world: World,
-  waits: Waits = realWaits,
-): Promise<string[]> {
+export async function run(scenario: Scenario, world: World, waits: Waits = realWaits): Promise<string[]> {
   const refused = await quietStart(scenario, world);
   if (refused !== null) return [refused];
 
@@ -56,12 +52,7 @@ export async function run(
     world.say(`${scenario.name}: causing; the app has ${scenario.deadlineSeconds}s to answer`);
     await scenario.cause(world);
     try {
-      const took = await waitUntil(
-        () => scenario.check(world),
-        scenario.deadlineSeconds,
-        scenario.name,
-        waits,
-      );
+      const took = await waitUntil(() => scenario.check(world), scenario.deadlineSeconds, scenario.name, waits);
       world.say(`${scenario.name}: the app answered as promised after ${took}s`);
     } catch (error) {
       if (!(error instanceof Timeout)) throw error;
@@ -117,9 +108,13 @@ export function find(name: string, scenarios: readonly Scenario[] = SCENARIOS): 
  * is started for it.
  */
 export function matrix(names: string, scenarios: readonly Scenario[] = SCENARIOS): string {
-  const wanted = names.trim() === '' || names.trim() === 'all'
-    ? scenarios.map((scenario) => scenario.name)
-    : names.trim().split(/\s+/).map((name) => find(name, scenarios).name);
+  const wanted =
+    names.trim() === '' || names.trim() === 'all'
+      ? scenarios.map((scenario) => scenario.name)
+      : names
+          .trim()
+          .split(/\s+/)
+          .map((name) => find(name, scenarios).name);
   return `scenarios=${JSON.stringify(wanted)}`;
 }
 

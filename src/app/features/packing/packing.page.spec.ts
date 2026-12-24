@@ -89,9 +89,7 @@ describe('PackingPage', () => {
   it('leaves a later page on screen alone', () => {
     answer([row()], 'c1');
     queue.fixture.componentInstance['list'].loadMore();
-    queue.controller
-      .expectOne(`${QUEUE}?cursor=c1`)
-      .flush({ items: [row({ orderId: 'o2' })], nextCursor: null });
+    queue.controller.expectOne(`${QUEUE}?cursor=c1`).flush({ items: [row({ orderId: 'o2' })], nextCursor: null });
 
     tick();
     queue.controller.expectNone(QUEUE);

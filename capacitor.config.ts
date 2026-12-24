@@ -24,9 +24,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * build with none of the relaxations below, so the way to ship cleartext by
  * accident is to ask for it.
  */
-const emulator =
-  process.env['BLUEPRINT_EMULATOR'] === '1' ||
-  process.env['npm_lifecycle_event'] === 'emulator:android';
+const emulator = process.env['BLUEPRINT_EMULATOR'] === '1' || process.env['npm_lifecycle_event'] === 'emulator:android';
 
 /** Where `cap sync` reads the web build from; the config below names it. */
 const webDir = 'dist/blueprint-frontend/browser';
@@ -44,9 +42,7 @@ function holdsEmulatorBundle(dir: string): boolean {
   } catch {
     return false;
   }
-  return names.some(
-    (name) => name.endsWith('.js') && readFileSync(join(dir, name), 'utf8').includes('10.0.2.2'),
-  );
+  return names.some((name) => name.endsWith('.js') && readFileSync(join(dir, name), 'utf8').includes('10.0.2.2'));
 }
 
 if (emulator) {

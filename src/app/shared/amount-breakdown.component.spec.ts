@@ -44,10 +44,6 @@ describe('AmountBreakdownComponent', () => {
       { kind: 'cold_box', amount: 2 },
     ];
 
-    expect(rows(amounts({ charges })).slice(1, 4)).toEqual([
-      'Tip€1.00',
-      'cold_box €2.00',
-      'Charges in all€71.00',
-    ]);
+    expect(rows(amounts({ charges })).slice(1, 4)).toEqual(['Tip€1.00', 'cold_box €2.00', 'Charges in all€71.00']);
   });
 });

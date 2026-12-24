@@ -61,11 +61,7 @@ export async function hydrated(root: Element, hostWaitMs = HOST_WAIT_MS): Promis
   await Promise.all(
     hosts.map(async (host) => {
       try {
-        await within(
-          `${host.tagName.toLowerCase()}.componentOnReady()`,
-          host.componentOnReady(),
-          hostWaitMs,
-        );
+        await within(`${host.tagName.toLowerCase()}.componentOnReady()`, host.componentOnReady(), hostWaitMs);
       } catch (failure) {
         // Not a failure of the test: a component that failed to load has no
         // import left to race the teardown. One that is only slow is given up on

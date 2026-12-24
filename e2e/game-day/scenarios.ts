@@ -50,10 +50,7 @@ async function listLoaded(page: Page): Promise<Observation> {
   const rows = await page.locator('app-products ion-list ion-item').count();
   const empty = await page.locator('app-products app-empty-state').count();
   const kind = await bannerKind(page, 'app-products');
-  return [
-    (rows > 0 || empty > 0) && kind === null,
-    `${rows} rows, ${empty} empty states, banner ${kind ?? 'absent'}`,
-  ];
+  return [(rows > 0 || empty > 0) && kind === null, `${rows} rows, ${empty} empty states, banner ${kind ?? 'absent'}`];
 }
 
 async function openProducts(world: World): Promise<void> {
@@ -179,11 +176,7 @@ const keycloakDown: Scenario = {
     await world.page.getByRole('button', { name: 'Sign in' }).click();
   },
   async check(world) {
-    const [shown, observed] = await bannerIs(world.page, 'app-account', [
-      'retry',
-      'unavailable',
-      'signIn',
-    ]);
+    const [shown, observed] = await bannerIs(world.page, 'app-account', ['retry', 'unavailable', 'signIn']);
     const url = world.page.url();
     const stayed = url.startsWith(APP);
     return [shown && stayed, `${observed}; the page is at ${url}`];
@@ -266,8 +259,7 @@ async function openProductsWithRows(world: World): Promise<void> {
 const offline: Scenario = {
   name: 'offline',
   impact: 'browser',
-  promise:
-    'offline, the shell shows the offline banner and a loaded list says it is stale; back online, both go',
+  promise: 'offline, the shell shows the offline banner and a loaded list says it is stale; back online, both go',
   source: 'src/app/shared/offline-banner.component.ts:17',
   services: [],
   deadlineSeconds: 15,
@@ -282,10 +274,7 @@ const offline: Scenario = {
     const rows = await world.page.locator('app-products ion-list ion-item').count();
     const stale = await world.page.locator('app-products [data-testid="stale-list"]').count();
     // `prepare` put rows on the list, so the stale line is owed outright.
-    return [
-      shown > 0 && rows > 0 && stale > 0,
-      `offline banner ${shown}, rows ${rows}, stale line ${stale}`,
-    ];
+    return [shown > 0 && rows > 0 && stale > 0, `offline banner ${shown}, rows ${rows}, stale line ${stale}`];
   },
   async restore(world) {
     await world.context.setOffline(false);
@@ -315,7 +304,7 @@ export const SCENARIOS: readonly Scenario[] = [
  */
 export const NOT_CAUSED: Readonly<Record<string, string>> = {
   'session-expired':
-    'the web realm issues no refresh token and the access token lives for the realm\'s lifespan (spec §5.6); causing a 401 mid-use means changing a realm setting the backend owns',
+    "the web realm issues no refresh token and the access token lives for the realm's lifespan (spec §5.6); causing a 401 mid-use means changing a realm setting the backend owns",
   'session-revoked':
-    'a revoked session only reaches the client as a 401 if the gateway checks the session rather than the token\'s signature and expiry, which is the backend\'s to say',
+    "a revoked session only reaches the client as a 401 if the gateway checks the session rather than the token's signature and expiry, which is the backend's to say",
 };

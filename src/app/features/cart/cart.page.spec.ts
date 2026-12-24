@@ -12,9 +12,15 @@ import { CatalogAvailability } from '@core/catalog/catalog-availability';
 import { CartPage } from './cart.page';
 
 const product = (id: string) => ({
-  productId: id, name: `Product ${id}`, thumbnailUrl: null,
-  amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
-  unit: 'C62', quantityStep: 1,
+  productId: id,
+  name: `Product ${id}`,
+  thumbnailUrl: null,
+  amount: 10,
+  currency: 'EUR',
+  publishedAt: '2026-09-10T00:00:00Z',
+  quantityAvailable: null,
+  unit: 'C62',
+  quantityStep: 1,
 });
 
 describe('CartPage', () => {
@@ -78,9 +84,7 @@ describe('CartPage', () => {
   });
 
   it('says which lines were listed in another currency, and blocks nothing', () => {
-    const hints = (): HTMLElement[] => [
-      ...fixture.nativeElement.querySelectorAll('[data-testid="other-currency"]'),
-    ];
+    const hints = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('[data-testid="other-currency"]')];
     expect(hints()).toHaveLength(0);
 
     fixture.componentInstance.setCurrency('GBP');

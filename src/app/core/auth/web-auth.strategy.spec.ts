@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HybridOAuthStorage, TRANSIENT_STORAGE_KEYS, WebAuthStrategy } from './web-auth.strategy';
 
 function jwt(payload: Record<string, unknown>): string {
-  const b64 = (o: unknown) =>
-    btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `${b64({ alg: 'RS256' })}.${b64(payload)}.sig`;
 }
 
@@ -92,10 +91,7 @@ describe('WebAuthStrategy', () => {
 
   // What silentRefresh() rejects with: the callback's own error event, wrapped.
   const answered = (error: string) =>
-    new OAuthErrorEvent(
-      'silent_refresh_error',
-      new OAuthErrorEvent('code_error', {}, { error }),
-    );
+    new OAuthErrorEvent('silent_refresh_error', new OAuthErrorEvent('code_error', {}, { error }));
 
   it('signs the user out when Keycloak answers login_required', async () => {
     oauth.token = jwt({ preferred_username: 'demo', sub: 's', exp: Math.floor(Date.now() / 1000) + 300 });
@@ -171,80 +167,65 @@ describe('WebAuthStrategy', () => {
     expect(strategy.sessionEndsOnReload).toBe(true);
   });
 
-  it(
-    'resolves rather than rejecting when the identity provider is unreachable, leaving the user signed out',
-    async () => {
-      // `provideAuth()` runs this as an app initialiser, and a rejected one
-      // aborts bootstrap, the anonymous catalogue included.
-      oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
+  it('resolves rather than rejecting when the identity provider is unreachable, leaving the user signed out', async () => {
+    // `provideAuth()` runs this as an app initialiser, and a rejected one
+    // aborts bootstrap, the anonymous catalogue included.
+    oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
 
-      await expect(strategy.initialize()).resolves.toBeUndefined();
+    await expect(strategy.initialize()).resolves.toBeUndefined();
 
-      expect(strategy.accessToken()).toBeNull();
-      expect(strategy.user()()).toBeNull();
-    },
-  );
+    expect(strategy.accessToken()).toBeNull();
+    expect(strategy.user()()).toBeNull();
+  });
 
-  it(
-    'clears a token the library already stored when tryLogin rejects after fetchAndProcessToken wrote it',
-    async () => {
-      // The library stores the access token before it validates the ID token,
-      // so an invalid ID token rejects with discovery loaded and a token stored.
-      // Here and below, the `catch` leaves an initialize() that rejects to the
-      // case above, so that this one fails only for what it names.
-      oauth.loadDiscoveryDocumentAndTryLogin.mockImplementationOnce(async () => {
-        oauth.discoveryDocumentLoaded = true;
-        oauth.token = 'stored-by-fetchAndProcessToken-but-never-adopted';
-        throw new Error('token_validation_error');
-      });
+  it('clears a token the library already stored when tryLogin rejects after fetchAndProcessToken wrote it', async () => {
+    // The library stores the access token before it validates the ID token,
+    // so an invalid ID token rejects with discovery loaded and a token stored.
+    // Here and below, the `catch` leaves an initialize() that rejects to the
+    // case above, so that this one fails only for what it names.
+    oauth.loadDiscoveryDocumentAndTryLogin.mockImplementationOnce(async () => {
+      oauth.discoveryDocumentLoaded = true;
+      oauth.token = 'stored-by-fetchAndProcessToken-but-never-adopted';
+      throw new Error('token_validation_error');
+    });
 
-      await strategy.initialize().catch(() => undefined);
+    await strategy.initialize().catch(() => undefined);
 
-      expect(strategy.accessToken()).toBeNull();
-      expect(oauth.getAccessToken()).toBeNull();
-      expect(oauth.logOut).toHaveBeenCalledWith(true);
-    },
-  );
+    expect(strategy.accessToken()).toBeNull();
+    expect(oauth.getAccessToken()).toBeNull();
+    expect(oauth.logOut).toHaveBeenCalledWith(true);
+  });
 
-  it(
-    'retries discovery on signIn() after a failed initialize(), and only then starts the code flow',
-    async () => {
-      // The fake records initCodeFlow() even with no discovery document, where the
-      // real one would not navigate, so the retry is asserted as well as the call.
-      oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
-      await strategy.initialize().catch(() => undefined);
+  it('retries discovery on signIn() after a failed initialize(), and only then starts the code flow', async () => {
+    // The fake records initCodeFlow() even with no discovery document, where the
+    // real one would not navigate, so the retry is asserted as well as the call.
+    oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
+    await strategy.initialize().catch(() => undefined);
 
-      await strategy.signIn();
+    await strategy.signIn();
 
-      expect(oauth.loadDiscoveryDocument).toHaveBeenCalledOnce();
-      expect(oauth.initCodeFlow).toHaveBeenCalledOnce();
-    },
-  );
+    expect(oauth.loadDiscoveryDocument).toHaveBeenCalledOnce();
+    expect(oauth.initCodeFlow).toHaveBeenCalledOnce();
+  });
 
-  it(
-    'surfaces a second discovery failure from signIn() instead of swallowing it',
-    async () => {
-      oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
-      await strategy.initialize().catch(() => undefined);
-      oauth.loadDiscoveryDocument.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
+  it('surfaces a second discovery failure from signIn() instead of swallowing it', async () => {
+    oauth.loadDiscoveryDocumentAndTryLogin.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
+    await strategy.initialize().catch(() => undefined);
+    oauth.loadDiscoveryDocument.mockRejectedValueOnce(new Error('ERR_CONNECTION_REFUSED'));
 
-      await expect(strategy.signIn()).rejects.toThrow('ERR_CONNECTION_REFUSED');
+    await expect(strategy.signIn()).rejects.toThrow('ERR_CONNECTION_REFUSED');
 
-      expect(oauth.initCodeFlow).not.toHaveBeenCalled();
-    },
-  );
+    expect(oauth.initCodeFlow).not.toHaveBeenCalled();
+  });
 
-  it(
-    'does not retry discovery on signIn() when initialize() succeeded, even signed out',
-    async () => {
-      await strategy.initialize();
+  it('does not retry discovery on signIn() when initialize() succeeded, even signed out', async () => {
+    await strategy.initialize();
 
-      await strategy.signIn();
+    await strategy.signIn();
 
-      expect(oauth.loadDiscoveryDocument).not.toHaveBeenCalled();
-      expect(oauth.initCodeFlow).toHaveBeenCalledOnce();
-    },
-  );
+    expect(oauth.loadDiscoveryDocument).not.toHaveBeenCalled();
+    expect(oauth.initCodeFlow).toHaveBeenCalledOnce();
+  });
 });
 
 /**
@@ -284,21 +265,18 @@ describe('HybridOAuthStorage', () => {
     }
   });
 
-  it(
-    'keeps a PKCE verifier across a simulated redirect reload, and drops an access token across the same reload',
-    () => {
-      // The sign-in redirect destroys the heap, and the application that starts
-      // on the way back builds a second storage. Only `sessionStorage` is shared.
-      const beforeReload = new HybridOAuthStorage();
-      beforeReload.setItem('PKCE_verifier', 'verifier-123');
-      beforeReload.setItem('access_token', 'should-not-survive-a-reload');
+  it('keeps a PKCE verifier across a simulated redirect reload, and drops an access token across the same reload', () => {
+    // The sign-in redirect destroys the heap, and the application that starts
+    // on the way back builds a second storage. Only `sessionStorage` is shared.
+    const beforeReload = new HybridOAuthStorage();
+    beforeReload.setItem('PKCE_verifier', 'verifier-123');
+    beforeReload.setItem('access_token', 'should-not-survive-a-reload');
 
-      const afterReload = new HybridOAuthStorage();
+    const afterReload = new HybridOAuthStorage();
 
-      expect(afterReload.getItem('PKCE_verifier')).toBe('verifier-123');
-      expect(afterReload.getItem('access_token')).toBeNull();
-    },
-  );
+    expect(afterReload.getItem('PKCE_verifier')).toBe('verifier-123');
+    expect(afterReload.getItem('access_token')).toBeNull();
+  });
 
   it('removeItem clears a transient key from sessionStorage and a token key from memory', () => {
     const storage = new HybridOAuthStorage();
