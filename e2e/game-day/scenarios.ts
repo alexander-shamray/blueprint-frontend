@@ -115,7 +115,7 @@ const gatewayDown = catalogOutage({
   kinds: ['retry'],
   promise:
     'with the gateway unreachable (status 0), the product list shows the retry banner and a Try again button that loads it once the gateway is back',
-  source: 'src/app/core/errors/error-mapper.ts:136',
+  source: 'src/app/core/errors/error-mapper.ts:131',
   deadlineSeconds: 30,
   ready: `${GATEWAY}/health/ready`,
 });
@@ -139,7 +139,7 @@ const catalogDown = catalogOutage({
   kinds: ['unavailable', 'retry'],
   promise:
     "with the catalog stopped behind the gateway, the gateway's 5xx is a banner (503 the unavailable one, any other the retry one) and Try again loads the list once it is back",
-  source: 'src/app/core/errors/error-mapper.ts:133',
+  source: 'src/app/core/errors/error-mapper.ts:128',
   deadlineSeconds: 60,
   ready: CATALOG,
 });
@@ -151,7 +151,7 @@ const catalogSlow = catalogOutage({
   kinds: ['retry'],
   promise:
     "with the catalog paused, the gateway's deadline answers 504 and the list shows the retry banner rather than hanging; nothing retries on its own",
-  source: 'src/app/core/errors/error-mapper.ts:136',
+  source: 'src/app/core/errors/error-mapper.ts:131',
   deadlineSeconds: 90,
   ready: CATALOG,
 });
@@ -161,7 +161,7 @@ const keycloakDown: Scenario = {
   impact: 'outage',
   promise:
     'with Keycloak unreachable, Sign in on the Account tab stays in the app and shows an error banner instead of a button that does nothing',
-  source: 'src/app/features/account/account.page.ts:559',
+  source: 'src/app/features/account/account.page.ts:660',
   services: ['keycloak'],
   deadlineSeconds: 90,
   settleSeconds: 240,
