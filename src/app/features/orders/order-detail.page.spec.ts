@@ -11,10 +11,7 @@ import { environment } from '@core/config/environment';
 import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { rateLimitInterceptor } from '@core/errors/rate-limit.interceptor';
-import {
-  REQUEST_TIMEOUT_MS,
-  requestTimeoutInterceptor,
-} from '@core/errors/request-timeout.interceptor';
+import { REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from '@core/errors/request-timeout.interceptor';
 import { notSentError } from '@shared/not-sent-error';
 import { hydrated } from '@shared/testing/hydrated';
 import { AMENDABLE_READ_MS } from './order-changes';
@@ -222,9 +219,9 @@ describe('OrderDetailPage', () => {
     controller = mounted.controller;
 
     expect(cancelButton(mounted.fixture)).toBeUndefined();
-    expect(
-      mounted.fixture.nativeElement.querySelector('[data-testid="cannot-cancel"]').textContent,
-    ).toContain('dispatched, so it can no longer be cancelled');
+    expect(mounted.fixture.nativeElement.querySelector('[data-testid="cannot-cancel"]').textContent).toContain(
+      'dispatched, so it can no longer be cancelled',
+    );
   });
 
   it('offers nothing and explains nothing more for an order that has already ended', async () => {
@@ -291,9 +288,7 @@ describe('OrderDetailPage', () => {
     expect(mounted.fixture.componentInstance.error()).not.toBeNull();
 
     mounted.fixture.componentInstance.cancel();
-    controller
-      .expectOne((r) => r.url.endsWith('/cancel'))
-      .flush(null, { status: 204, statusText: 'No Content' });
+    controller.expectOne((r) => r.url.endsWith('/cancel')).flush(null, { status: 204, statusText: 'No Content' });
 
     // The projection lags the command, so the re-read may still say placed.
     controller.expectOne(`${READ}${GUID_A}`).flush(order());
@@ -313,9 +308,7 @@ describe('OrderDetailPage', () => {
     mounted.fixture.componentInstance.cancel();
     mounted.fixture.componentInstance.cancel();
 
-    controller
-      .expectOne((r) => r.url.endsWith('/cancel'))
-      .flush(null, { status: 204, statusText: 'No Content' });
+    controller.expectOne((r) => r.url.endsWith('/cancel')).flush(null, { status: 204, statusText: 'No Content' });
     controller.expectOne(`${READ}${GUID_A}`).flush(order());
   });
 
@@ -333,9 +326,7 @@ describe('OrderDetailPage', () => {
 
     expect(sent.cancelled).toBe(true);
     expect(page.error()?.kind).toBe('retry');
-    expect(
-      mounted.fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
-    ).not.toBeNull();
+    expect(mounted.fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]')).not.toBeNull();
 
     // Released: the next tap sends.
     page.cancel();
@@ -362,10 +353,17 @@ describe('OrderDetailPage', () => {
     controller = mounted.controller;
 
     mounted.fixture.componentInstance.cancel();
-    controller.expectOne((r) => r.url.endsWith('/cancel')).flush(
-      { title: 'Order already shipped', status: 422, detail: 'The order has shipped.', code: 'order.already_shipped' },
-      { status: 422, statusText: 'Unprocessable Entity' },
-    );
+    controller
+      .expectOne((r) => r.url.endsWith('/cancel'))
+      .flush(
+        {
+          title: 'Order already shipped',
+          status: 422,
+          detail: 'The order has shipped.',
+          code: 'order.already_shipped',
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
     await mounted.fixture.whenStable();
     mounted.fixture.detectChanges();
 
@@ -466,17 +464,14 @@ describe('OrderDetailPage', () => {
     controller = mounted.controller;
 
     mounted.fixture.componentInstance.cancel();
-    controller.expectOne((r) => r.url.endsWith('/cancel')).flush(
-      { title: 'Too many requests', status: 429 },
-      { status: 429, statusText: 'Too Many Requests' },
-    );
+    controller
+      .expectOne((r) => r.url.endsWith('/cancel'))
+      .flush({ title: 'Too many requests', status: 429 }, { status: 429, statusText: 'Too Many Requests' });
     await mounted.fixture.whenStable();
     mounted.fixture.detectChanges();
 
     expect(mounted.fixture.componentInstance.rateLimit.blocked()).toBe(true);
-    expect((cancelButton(mounted.fixture) as HTMLElement & { disabled: boolean }).disabled).toBe(
-      true,
-    );
+    expect((cancelButton(mounted.fixture) as HTMLElement & { disabled: boolean }).disabled).toBe(true);
   });
 
   it('drops a cancel reply for the prior order when the route hands this instance a new :id', async () => {
@@ -632,9 +627,7 @@ describe('OrderDetailPage', () => {
 
     // A cached detail revisited from the tab: the order may have moved since.
     mounted.fixture.componentInstance.ionViewWillEnter();
-    controller
-      .expectOne(`${READ}${GUID_A}`)
-      .flush(order({ status: 'dispatched', cancellable: false }));
+    controller.expectOne(`${READ}${GUID_A}`).flush(order({ status: 'dispatched', cancellable: false }));
     expect(mounted.fixture.componentInstance.order()?.status).toBe('dispatched');
   });
 
@@ -646,9 +639,7 @@ describe('OrderDetailPage', () => {
   } as const;
 
   it('holds the first read while the authenticated window is open, and sends it once it closes (#568)', async () => {
-    const mounted = mount(GUID_A, () =>
-      TestBed.inject(RateLimitWindows).forPartition('authenticated').open(refusal),
-    );
+    const mounted = mount(GUID_A, () => TestBed.inject(RateLimitWindows).forPartition('authenticated').open(refusal));
     controller = mounted.controller;
     await mounted.fixture.whenStable();
 
@@ -960,7 +951,10 @@ describe('OrderDetailPage', () => {
         order({
           lines: [{ ...kettle, discount: eur(3), tax: eur(4) }],
           breakdown: {
-            subtotal: eur(50), discount: eur(6), chargesTotal: eur(7), tax: eur(8),
+            subtotal: eur(50),
+            discount: eur(6),
+            chargesTotal: eur(7),
+            tax: eur(8),
             pricesIncludeTax: false,
             charges: [{ kind: 'delivery', amount: eur(9), discount: eur(1), tax: eur(2) }],
           },
@@ -982,9 +976,7 @@ describe('OrderDetailPage', () => {
       expect(rowsOf(mounted.fixture, 'receipts')).toEqual([]);
 
       mounted.fixture.componentInstance.load();
-      controller
-        .expectOne(`${READ}${GUID_A}`)
-        .flush(order({ receiptIssuedAt: '2026-10-06T10:00:00Z' }));
+      controller.expectOne(`${READ}${GUID_A}`).flush(order({ receiptIssuedAt: '2026-10-06T10:00:00Z' }));
       await mounted.fixture.whenStable();
       mounted.fixture.detectChanges();
       expect(rowsOf(mounted.fixture, 'receipts')).toHaveLength(1);
@@ -1006,12 +998,24 @@ describe('OrderDetailPage', () => {
       total: eur(21),
       lines: [
         {
-          productId: 'p1', productName: 'Kettle', unit: 'C62', unitPrice: eur(12.5),
-          quantity: 0, currentQuantity: 2, lineTotal: eur(0), replacesProductId: null,
+          productId: 'p1',
+          productName: 'Kettle',
+          unit: 'C62',
+          unitPrice: eur(12.5),
+          quantity: 0,
+          currentQuantity: 2,
+          lineTotal: eur(0),
+          replacesProductId: null,
         },
         {
-          productId: 'p2', productName: 'Pears', unit: 'KGM', unitPrice: eur(14),
-          quantity: 1.5, currentQuantity: 0, lineTotal: eur(21), replacesProductId: 'p1',
+          productId: 'p2',
+          productName: 'Pears',
+          unit: 'KGM',
+          unitPrice: eur(14),
+          quantity: 1.5,
+          currentQuantity: 0,
+          lineTotal: eur(21),
+          replacesProductId: 'p1',
         },
       ],
     });
@@ -1080,9 +1084,7 @@ describe('OrderDetailPage', () => {
       press(mounted.fixture, label);
       // Before any render could disable the buttons, as a double tap arrives.
       press(mounted.fixture, label);
-      controller
-        .expectOne(`${PROPOSALS}q1/${route}`)
-        .flush(null, { status: 204, statusText: 'No Content' });
+      controller.expectOne(`${PROPOSALS}q1/${route}`).flush(null, { status: 204, statusText: 'No Content' });
 
       // The read lags the command, so the proposal is still in it.
       controller.expectOne(`${READ}${GUID_A}`).flush(open());
@@ -1098,12 +1100,8 @@ describe('OrderDetailPage', () => {
       controller = mounted.controller;
 
       press(mounted.fixture, 'Decline');
-      controller
-        .expectOne(`${PROPOSALS}q1/decline`)
-        .flush(null, { status: 204, statusText: 'No Content' });
-      controller
-        .expectOne(`${READ}${GUID_A}`)
-        .flush(order({ status: 'confirmed', proposal: proposal('q2') }));
+      controller.expectOne(`${PROPOSALS}q1/decline`).flush(null, { status: 204, statusText: 'No Content' });
+      controller.expectOne(`${READ}${GUID_A}`).flush(order({ status: 'confirmed', proposal: proposal('q2') }));
       await settle(mounted.fixture);
 
       expect(find(mounted.fixture, 'proposal-answered')).toBeNull();
@@ -1116,10 +1114,12 @@ describe('OrderDetailPage', () => {
       controller = mounted.controller;
 
       press(mounted.fixture, 'Accept');
-      controller.expectOne(`${PROPOSALS}q1/accept`).flush(
-        { title: 'Unprocessable', status: 422, code: 'order.proposal_closed', detail: 'The proposal is closed.' },
-        { status: 422, statusText: 'Unprocessable Entity' },
-      );
+      controller
+        .expectOne(`${PROPOSALS}q1/accept`)
+        .flush(
+          { title: 'Unprocessable', status: 422, code: 'order.proposal_closed', detail: 'The proposal is closed.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
       controller.expectOne(`${READ}${GUID_A}`).flush(order({ status: 'confirmed' }));
       await settle(mounted.fixture);
 
@@ -1153,9 +1153,7 @@ describe('OrderDetailPage', () => {
         .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
 
       mounted.fixture.componentInstance.load();
-      controller
-        .expectOne(`${READ}${GUID_A}`)
-        .flush(order({ status: 'confirmed', proposal: proposal('q2') }));
+      controller.expectOne(`${READ}${GUID_A}`).flush(order({ status: 'confirmed', proposal: proposal('q2') }));
       signedIn();
       await mounted.fixture.whenStable();
 
@@ -1192,9 +1190,7 @@ describe('OrderDetailPage', () => {
         controller = mounted.controller;
 
         vi.advanceTimersByTime(AMENDABLE_READ_MS);
-        controller
-          .expectOne(`${READ}${GUID_A}`)
-          .flush(null, { status: 503, statusText: 'Service Unavailable' });
+        controller.expectOne(`${READ}${GUID_A}`).flush(null, { status: 503, statusText: 'Service Unavailable' });
         await settle(mounted.fixture);
 
         expect(mounted.fixture.componentInstance.error()).toBeNull();

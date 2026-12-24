@@ -259,9 +259,7 @@ describe('PackingOrderPage', () => {
       search().flush({ items: [bread, dollars, held], nextCursor: null });
       page.fixture.detectChanges();
 
-      const choices = [
-        ...page.fixture.nativeElement.querySelectorAll('[data-testid="pickable"] ion-button'),
-      ];
+      const choices = [...page.fixture.nativeElement.querySelectorAll('[data-testid="pickable"] ion-button')];
       expect(choices.map((b: { disabled: boolean }) => b.disabled)).toEqual([false, true, true]);
 
       choices[0].click();

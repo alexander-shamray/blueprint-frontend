@@ -9,11 +9,7 @@ import { decodeUser } from './current-user';
  * heap. An allowlist, so that a key a later version adds stays in memory rather
  * than reaching web storage unreviewed (client-architecture.md §2).
  */
-export const TRANSIENT_STORAGE_KEYS: ReadonlySet<string> = new Set([
-  'PKCE_verifier',
-  'nonce',
-  'requested_route',
-]);
+export const TRANSIENT_STORAGE_KEYS: ReadonlySet<string> = new Set(['PKCE_verifier', 'nonce', 'requested_route']);
 
 /**
  * Keeps the transient keys in `sessionStorage` and every token in memory. The

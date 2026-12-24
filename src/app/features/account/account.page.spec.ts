@@ -13,14 +13,15 @@ import { CartOwnership } from '@core/cart/cart-ownership';
 import { environment } from '@core/config/environment';
 import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
-import {
-  REQUEST_TIMEOUT_MS,
-  requestTimeoutInterceptor,
-} from '@core/errors/request-timeout.interceptor';
+import { REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from '@core/errors/request-timeout.interceptor';
 import { AccountPage } from './account.page';
 
 const savedHome: Address = {
-  line1: '9 Saved Road', line2: 'Flat 2', city: 'Leeds', postalCode: 'LS1 1AA', country: 'GB',
+  line1: '9 Saved Road',
+  line2: 'Flat 2',
+  city: 'Leeds',
+  postalCode: 'LS1 1AA',
+  country: 'GB',
 };
 
 function mount(
@@ -80,8 +81,19 @@ function mount(
   const fixture: ComponentFixture<AccountPage> = TestBed.createComponent(AccountPage);
   fixture.detectChanges();
   return {
-    fixture, signIn, signOut, endSession, resume, queryParams, session, stored, read, remove, save,
-    choose, chosen,
+    fixture,
+    signIn,
+    signOut,
+    endSession,
+    resume,
+    queryParams,
+    session,
+    stored,
+    read,
+    remove,
+    save,
+    choose,
+    chosen,
   };
 }
 
@@ -107,8 +119,8 @@ function findButton(fixture: ComponentFixture<AccountPage>, label: string): HTML
  * `querySelector('code')` could find the banner's.
  */
 function deniedCode(fixture: ComponentFixture<AccountPage>): string | null | undefined {
-  const item = [...fixture.nativeElement.querySelectorAll('ion-item')].find(
-    (el: HTMLElement) => el.textContent?.includes('Route refused'),
+  const item = [...fixture.nativeElement.querySelectorAll('ion-item')].find((el: HTMLElement) =>
+    el.textContent?.includes('Route refused'),
   ) as HTMLElement | undefined;
   return item?.querySelector('code')?.textContent;
 }
@@ -161,9 +173,7 @@ describe('AccountPage', () => {
     expect(signOut).toHaveBeenCalledOnce();
     // The leaving customer's basket goes before the web strategy leaves the page.
     expect(endSession).toHaveBeenCalledOnce();
-    expect(endSession.mock.invocationCallOrder[0]).toBeLessThan(
-      signOut.mock.invocationCallOrder[0],
-    );
+    expect(endSession.mock.invocationCallOrder[0]).toBeLessThan(signOut.mock.invocationCallOrder[0]);
   });
 
   it('surfaces a sign-out failure rather than leaving the user unsure whether they signed out', async () => {
@@ -225,15 +235,13 @@ describe('AccountPage', () => {
     const { fixture } = mount(demo, true);
 
     expect(fixture.componentInstance.username()).toBe('demo');
-    expect(fixture.componentInstance.permissions()).toEqual([
-      'catalog:write', 'orders:write', 'orders:cancel',
-    ]);
+    expect(fixture.componentInstance.permissions()).toEqual(['catalog:write', 'orders:write', 'orders:cancel']);
 
     // Spec §5.6 asks for chips, and the computed alone would pass with the
     // template gone.
-    const chips = Array.from(
-      fixture.nativeElement.querySelectorAll('ion-chip') as NodeListOf<HTMLElement>,
-    ).map((chip) => chip.textContent?.trim());
+    const chips = Array.from(fixture.nativeElement.querySelectorAll('ion-chip') as NodeListOf<HTMLElement>).map(
+      (chip) => chip.textContent?.trim(),
+    );
 
     expect(chips).toEqual(['catalog:write', 'orders:write', 'orders:cancel']);
     expect(fixture.nativeElement.textContent).toContain('demo');
@@ -243,9 +251,7 @@ describe('AccountPage', () => {
     const { fixture } = mount({ ...demo, permissions: [] }, true);
 
     expect(fixture.nativeElement.querySelectorAll('ion-chip')).toHaveLength(0);
-    expect(fixture.nativeElement.textContent).toContain(
-      'Every write in this application will answer 403.',
-    );
+    expect(fixture.nativeElement.textContent).toContain('Every write in this application will answer 403.');
   });
 
   it('states the web token posture, on screen', () => {
@@ -293,9 +299,7 @@ describe('AccountPage', () => {
     const { fixture } = mount(demo, true, 'call 555-0100 to unlock');
 
     expect(fixture.nativeElement.textContent).toContain('Route refused');
-    expect(fixture.nativeElement.textContent).toContain(
-      'That page needs a permission this account does not hold.',
-    );
+    expect(fixture.nativeElement.textContent).toContain('That page needs a permission this account does not hold.');
     expect(fixture.nativeElement.textContent).not.toContain('555-0100');
     expect(deniedCode(fixture)).toBeUndefined();
   });
@@ -339,8 +343,8 @@ describe('AccountPage', () => {
     it('offers system, light and dark to anybody, signed in or not', () => {
       for (const user of [demo, null]) {
         const { fixture } = mount(user, true);
-        const labels = [...fixture.nativeElement.querySelectorAll('ion-segment-button')].map(
-          (button: HTMLElement) => button.textContent?.trim(),
+        const labels = [...fixture.nativeElement.querySelectorAll('ion-segment-button')].map((button: HTMLElement) =>
+          button.textContent?.trim(),
         );
         expect(labels).toEqual(['System', 'Light', 'Dark']);
       }
@@ -348,9 +352,8 @@ describe('AccountPage', () => {
 
     it('hands the segment its chosen value, which starts on system', () => {
       const { fixture, chosen } = mount(null, true);
-      const segment: HTMLElement & { value?: string } = fixture.nativeElement.querySelector(
-        '[data-testid="appearance"]',
-      );
+      const segment: HTMLElement & { value?: string } =
+        fixture.nativeElement.querySelector('[data-testid="appearance"]');
       expect(segment.value).toBe('system');
 
       chosen.set('dark');
@@ -366,16 +369,13 @@ describe('AccountPage', () => {
       expect(choose).toHaveBeenCalledWith(value);
     });
 
-    it.each([undefined, null, 'purple', '', 3, {}])(
-      'ignores a segment value of %j rather than storing it',
-      (value) => {
-        const { fixture, choose } = mount(null, true);
+    it.each([undefined, null, 'purple', '', 3, {}])('ignores a segment value of %j rather than storing it', (value) => {
+      const { fixture, choose } = mount(null, true);
 
-        fixture.componentInstance.chooseAppearance(changeTo(value));
+      fixture.componentInstance.chooseAppearance(changeTo(value));
 
-        expect(choose).not.toHaveBeenCalled();
-      },
-    );
+      expect(choose).not.toHaveBeenCalled();
+    });
 
     it('ignores an event with no detail', () => {
       const { fixture, choose } = mount(null, true);
@@ -388,7 +388,11 @@ describe('AccountPage', () => {
 
   describe('changing the saved address (#109)', () => {
     const typed = {
-      line1: '1 Example Street', line2: '', city: 'Doha', postalCode: '00000', country: 'QA',
+      line1: '1 Example Street',
+      line2: '',
+      city: 'Doha',
+      postalCode: '00000',
+      country: 'QA',
     };
     const open = async (saved: Address | null) => {
       const mounted = mount(demo, true, undefined, saved);
@@ -425,7 +429,11 @@ describe('AccountPage', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.addressForm.getRawValue()).toEqual({
-        line1: '9 Saved Road', line2: 'Flat 2', city: 'Leeds', postalCode: 'LS1 1AA', country: 'GB',
+        line1: '9 Saved Road',
+        line2: 'Flat 2',
+        city: 'Leeds',
+        postalCode: 'LS1 1AA',
+        country: 'GB',
       });
       expect(byTestId(fixture, 'address-form')).not.toBeNull();
       expect(byTestId(fixture, 'saved-address')).toBeNull();
@@ -437,7 +445,11 @@ describe('AccountPage', () => {
       fixture.componentInstance.editAddress();
 
       expect(fixture.componentInstance.addressForm.getRawValue()).toEqual({
-        line1: '', line2: '', city: '', postalCode: '', country: '',
+        line1: '',
+        line2: '',
+        city: '',
+        postalCode: '',
+        country: '',
       });
     });
 
@@ -453,7 +465,9 @@ describe('AccountPage', () => {
       expect(save).toHaveBeenCalledWith({ ...typed, line2: null });
       expect(fixture.componentInstance.editingAddress()).toBe(false);
       expect(fixture.componentInstance.savedAddress()).toEqual({
-        ...typed, line2: null, city: 'Doha City',
+        ...typed,
+        line2: null,
+        city: 'Doha City',
       });
       expect(byTestId(fixture, 'saved-address')?.textContent).toContain('Doha City');
     });
@@ -507,9 +521,7 @@ describe('AccountPage', () => {
         country: ['Not a code.'],
       });
       expect(fixture.componentInstance.error()?.fields).toEqual({ Other: ['Odd.'] });
-      expect(fixture.nativeElement.querySelector('[data-field="line1"]')?.textContent).toContain(
-        'Too long.',
-      );
+      expect(fixture.nativeElement.querySelector('[data-field="line1"]')?.textContent).toContain('Too long.');
       // The editor stays, with what was typed.
       expect(fixture.componentInstance.editingAddress()).toBe(true);
       expect(fixture.componentInstance.addressForm.getRawValue().line1).toBe('1 Example Street');
@@ -1008,9 +1020,7 @@ describe('AccountPage inside an open authenticated rate-limit window (#572)', ()
   const authenticated = () => TestBed.inject(RateLimitWindows).forPartition('authenticated');
 
   it('holds the saved-address read, and sends it once the window closes', async () => {
-    const { fixture, read } = mount(demo, true, undefined, savedHome, () =>
-      authenticated().open(refusal),
-    );
+    const { fixture, read } = mount(demo, true, undefined, savedHome, () => authenticated().open(refusal));
     fixture.componentInstance.ionViewWillEnter();
     await fixture.whenStable();
     expect(read).not.toHaveBeenCalled();
@@ -1037,9 +1047,7 @@ describe('AccountPage inside an open authenticated rate-limit window (#572)', ()
       fixture.nativeElement.querySelector('[data-testid="forget-address"]').hasAttribute('disabled') ||
         fixture.nativeElement.querySelector('[data-testid="forget-address"]').disabled,
     ).toBe(true);
-    expect(fixture.nativeElement.querySelector('app-error-banner').textContent).toContain(
-      'Too many requests',
-    );
+    expect(fixture.nativeElement.querySelector('app-error-banner').textContent).toContain('Too many requests');
   });
 });
 
@@ -1065,7 +1073,11 @@ describe('a save nobody answers (#697)', () => {
 
     page.editAddress();
     page.addressForm.setValue({
-      line1: '1 Example Street', line2: '', city: 'Doha', postalCode: '00000', country: 'QA',
+      line1: '1 Example Street',
+      line2: '',
+      city: 'Doha',
+      postalCode: '00000',
+      country: 'QA',
     });
     vi.useFakeTimers();
     page.saveAddress();
@@ -1078,9 +1090,7 @@ describe('a save nobody answers (#697)', () => {
     expect(page.savingAddress()).toBe(false);
     expect(page.editingAddress()).toBe(true);
     expect(page.error()?.kind).toBe('retry');
-    expect(
-      fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
-    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]')).not.toBeNull();
     controller.verify();
   });
 });

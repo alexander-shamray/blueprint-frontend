@@ -13,15 +13,16 @@ import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { environment } from '@core/config/environment';
 import { ENVIRONMENT } from '@core/config/environment.token';
 import { RateLimitWindows } from '@core/errors/rate-limit';
-import {
-  REQUEST_TIMEOUT_MS,
-  requestTimeoutInterceptor,
-} from '@core/errors/request-timeout.interceptor';
+import { REQUEST_TIMEOUT_MS, requestTimeoutInterceptor } from '@core/errors/request-timeout.interceptor';
 import { hydrated } from '@shared/testing/hydrated';
 import { CheckoutPage } from './checkout.page';
 
 const validAddress = {
-  line1: '1 Example Street', line2: '', city: 'Doha', postalCode: '00000', country: 'QA',
+  line1: '1 Example Street',
+  line2: '',
+  city: 'Doha',
+  postalCode: '00000',
+  country: 'QA',
 };
 
 const QUOTE = 'http://localhost:5000/api/v1/orders/quote';
@@ -32,18 +33,35 @@ const QUOTE = 'http://localhost:5000/api/v1/orders/quote';
 const quoted = (overrides: Partial<OrderQuote> = {}): OrderQuote => ({
   currency: 'GBP',
   pricesIncludeTax: true,
-  lines: [{
-    productId: 'p1', productName: 'Widget', unit: 'C62', quantity: 1, unitPrice: 10, lineTotal: 10,
-    discount: 0, tax: 0,
-  }],
+  lines: [
+    {
+      productId: 'p1',
+      productName: 'Widget',
+      unit: 'C62',
+      quantity: 1,
+      unitPrice: 10,
+      lineTotal: 10,
+      discount: 0,
+      tax: 0,
+    },
+  ],
   charges: [],
-  subtotal: 10, discount: 0, chargesTotal: 0, tax: 0, total: 10, upperBound: 10,
+  subtotal: 10,
+  discount: 0,
+  chargesTotal: 0,
+  tax: 0,
+  total: 10,
+  upperBound: 10,
   ...overrides,
 });
 
 const SAVED = 'http://localhost:5000/bff/v1/saved-address';
 const savedAddress = {
-  line1: '9 Saved Road', line2: 'Flat 2', city: 'Leeds', postalCode: 'LS1 1AA', country: 'GB',
+  line1: '9 Saved Road',
+  line2: 'Flat 2',
+  city: 'Leeds',
+  postalCode: 'LS1 1AA',
+  country: 'GB',
 };
 
 describe('CheckoutPage', () => {
@@ -57,7 +75,10 @@ describe('CheckoutPage', () => {
   function mount(): void {
     signIn = vi.fn(async () => undefined);
     user = signal<CurrentUser | null>({
-      username: 'demo', subject: 'subject-demo', permissions: ['orders:write'], expiresAt: 0,
+      username: 'demo',
+      subject: 'subject-demo',
+      permissions: ['orders:write'],
+      expiresAt: 0,
     });
     TestBed.configureTestingModule({
       imports: [CheckoutPage],
@@ -78,9 +99,15 @@ describe('CheckoutPage', () => {
     });
 
     TestBed.inject(CartStore).add({
-      productId: 'p1', name: 'Widget', thumbnailUrl: null,
-      amount: 10, currency: 'EUR', publishedAt: '2026-09-10T00:00:00Z', quantityAvailable: null,
-      unit: 'C62', quantityStep: 1,
+      productId: 'p1',
+      name: 'Widget',
+      thumbnailUrl: null,
+      amount: 10,
+      currency: 'EUR',
+      publishedAt: '2026-09-10T00:00:00Z',
+      quantityAvailable: null,
+      unit: 'C62',
+      quantityStep: 1,
     });
     TestBed.inject(CheckoutHandoff).set('GBP');
 
@@ -132,7 +159,11 @@ describe('CheckoutPage', () => {
 
     expect(body.items).toEqual([{ productId: 'p1', quantity: 1 }]);
     expect(body.shippingAddress).toEqual({
-      line1: '1 Example Street', line2: null, city: 'Doha', postalCode: '00000', country: 'QA',
+      line1: '1 Example Street',
+      line2: null,
+      city: 'Doha',
+      postalCode: '00000',
+      country: 'QA',
     });
     expect(body.currency).toBe('GBP');
   });
@@ -167,9 +198,7 @@ describe('CheckoutPage', () => {
     expect(first.cancelled).toBe(true);
     expect(page.submitting()).toBe(false);
     expect(page.error()?.kind).toBe('retry');
-    expect(
-      fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]'),
-    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-error-banner [data-kind="retry"]')).not.toBeNull();
 
     page.placeOrder();
     const second = controller.expectOne('http://localhost:5000/api/v1/orders');
@@ -199,10 +228,12 @@ describe('CheckoutPage', () => {
 
   it('treats command.already_committed as success pending confirmation and moves on', async () => {
     fixture.componentInstance.placeOrder();
-    controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-      { status: 409, code: 'command.already_committed', detail: 'Already applied.' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/orders')
+      .flush(
+        { status: 409, code: 'command.already_committed', detail: 'Already applied.' },
+        { status: 409, statusText: 'Conflict' },
+      );
     await fixture.whenStable();
 
     // No order id came back, so the placed page is given the sentinel.
@@ -237,9 +268,7 @@ describe('CheckoutPage', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.error()?.kind).toBe('idReused');
     expect(fixture.componentInstance.form.controls.postalCode.value).toBe('12345');
-    expect(fixture.nativeElement.textContent).toContain(
-      'any changes you made since were not applied',
-    );
+    expect(fixture.nativeElement.textContent).toContain('any changes you made since were not applied');
 
     // The earlier order exists, so its basket is spent as on a 200, and this
     // form cannot send again: under the old id it meets the same refusal, and
@@ -286,9 +315,7 @@ describe('CheckoutPage', () => {
     expect(TestBed.inject(CartStore).isEmpty()).toBe(true);
     // The currency goes with the basket it was chosen for.
     expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith([
-      '/tabs/cart/placed', '44444444-4444-4444-4444-444444444444',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(['/tabs/cart/placed', '44444444-4444-4444-4444-444444444444']);
   });
 
   it('does not throw or send a second request if placeOrder() runs again after a success', async () => {
@@ -403,7 +430,11 @@ describe('CheckoutPage', () => {
     fixture.detectChanges();
 
     expect(page.form.getRawValue()).toEqual({
-      line1: '', line2: '', city: '', postalCode: '', country: '',
+      line1: '',
+      line2: '',
+      city: '',
+      postalCode: '',
+      country: '',
     });
     expect(page.error()).toBeNull();
     expect(page.identity.current()).not.toBe(firstId);
@@ -556,10 +587,12 @@ describe('CheckoutPage', () => {
     page.form.controls.postalCode.setValue('refused');
     getQuote();
     page.placeOrder();
-    controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-      { status: 400, errors: { 'ShippingAddress.PostalCode': ['Not a postal code.'] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/orders')
+      .flush(
+        { status: 400, errors: { 'ShippingAddress.PostalCode': ['Not a postal code.'] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await fixture.whenStable();
 
     page.form.controls.postalCode.setValue('12345');
@@ -574,10 +607,12 @@ describe('CheckoutPage', () => {
   describe('a second press while the first is out (#425)', () => {
     const refuseWithValidation = async (): Promise<void> => {
       fixture.componentInstance.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-        { status: 400, errors: { 'ShippingAddress.PostalCode': ['Not a postal code.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
+        .flush(
+          { status: 400, errors: { 'ShippingAddress.PostalCode': ['Not a postal code.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await fixture.whenStable();
     };
 
@@ -795,10 +830,9 @@ describe('CheckoutPage', () => {
 
   it('disables Place order while a 429 window is open', async () => {
     fixture.componentInstance.placeOrder();
-    controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-      { title: 'Too many requests', status: 429 },
-      { status: 429, statusText: 'Too Many Requests' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/orders')
+      .flush({ title: 'Too many requests', status: 429 }, { status: 429, statusText: 'Too Many Requests' });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -812,10 +846,12 @@ describe('CheckoutPage', () => {
 
   it('surfaces field errors keyed as the backend keyed them', async () => {
     fixture.componentInstance.placeOrder();
-    controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-      { status: 400, errors: { 'ShippingAddress.City': ['City is required.'] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
+    controller
+      .expectOne('http://localhost:5000/api/v1/orders')
+      .flush(
+        { status: 400, errors: { 'ShippingAddress.City': ['City is required.'] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
     await fixture.whenStable();
 
     expect(fixture.componentInstance.error()?.fields).toEqual({
@@ -826,10 +862,12 @@ describe('CheckoutPage', () => {
   describe('per-field messages, the summary and the busy state', () => {
     const refuse = async (errors: Record<string, string[]>) => {
       fixture.componentInstance.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-        { title: 'One or more validation errors occurred.', status: 400, errors },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
+        .flush(
+          { title: 'One or more validation errors occurred.', status: 400, errors },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -887,10 +925,9 @@ describe('CheckoutPage', () => {
       // request.in_progress (client-architecture.md §4).
       expect(button.disabled).toBe(false);
 
-      controller.expectOne('http://localhost:5000/api/v1/orders').flush(
-        { title: 'Server error', status: 500 },
-        { status: 500, statusText: 'Error' },
-      );
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
+        .flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
 
       expect(fixture.componentInstance.submitting()).toBe(false);
@@ -919,11 +956,15 @@ describe('CheckoutPage', () => {
       getQuote({
         lines: [{ ...line, quantity: 2, lineTotal: 7, discount: 3, tax: 2 }],
         charges: [{ kind: 'delivery', amount: 5, discount: 0, tax: 0 }],
-        subtotal: 31, discount: 4, chargesTotal: 5, tax: 6, total: 99, upperBound: 99,
+        subtotal: 31,
+        discount: 4,
+        chargesTotal: 5,
+        tax: 6,
+        total: 99,
+        upperBound: 99,
       });
       fixture.detectChanges();
-      const list: HTMLElement =
-        fixture.nativeElement.querySelector('[data-testid="order-summary"]');
+      const list: HTMLElement = fixture.nativeElement.querySelector('[data-testid="order-summary"]');
       const summary: string = (list?.textContent ?? '').replace(/\s+/g, ' ');
 
       expect(summary).toContain('Widget');
@@ -937,7 +978,10 @@ describe('CheckoutPage', () => {
       expect(rows[0]).toContain('Discount −£3.00');
       expect(rows[0]).toContain('Tax £2.00');
       expect(rows.slice(1, 5)).toEqual([
-        'Items£31.00', 'Delivery£5.00', 'Discount−£4.00', 'Tax, included in the prices£6.00',
+        'Items£31.00',
+        'Delivery£5.00',
+        'Discount−£4.00',
+        'Tax, included in the prices£6.00',
       ]);
     });
 
@@ -1000,8 +1044,9 @@ describe('CheckoutPage', () => {
       getQuote();
       fixture.componentInstance.placeOrder();
 
-      expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.body
-        .shippingAddress).toEqual(savedAddress);
+      expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.body.shippingAddress).toEqual(
+        savedAddress,
+      );
     });
 
     it('fills a saved address with no second line as an empty one', async () => {
@@ -1053,16 +1098,17 @@ describe('CheckoutPage', () => {
       await fixture.whenStable();
 
       expect(fixture.componentInstance.form.getRawValue()).toEqual({
-        line1: '', line2: '', city: '', postalCode: '', country: '',
+        line1: '',
+        line2: '',
+        city: '',
+        postalCode: '',
+        country: '',
       });
     });
 
     it('leaves the form as it was when the read fails, and says nothing about it', async () => {
       pristine();
-      controller.expectOne(SAVED).flush(
-        { title: 'Server error', status: 500 },
-        { status: 500, statusText: 'Error' },
-      );
+      controller.expectOne(SAVED).flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -1111,7 +1157,11 @@ describe('CheckoutPage', () => {
       await fixture.whenStable();
 
       expect(page.form.getRawValue()).toEqual({
-        line1: '', line2: '', city: '', postalCode: '', country: '',
+        line1: '',
+        line2: '',
+        city: '',
+        postalCode: '',
+        country: '',
       });
     });
 
@@ -1152,7 +1202,8 @@ describe('CheckoutPage', () => {
       const page = fixture.componentInstance;
       page.saveAddress.setValue(true);
       page.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders')
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
         .flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
       await fixture.whenStable();
 
@@ -1163,7 +1214,8 @@ describe('CheckoutPage', () => {
 
     it('does not save it when the buyer did not ask', async () => {
       fixture.componentInstance.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders')
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
         .flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
       await fixture.whenStable();
 
@@ -1174,7 +1226,8 @@ describe('CheckoutPage', () => {
       const page = fixture.componentInstance;
       page.saveAddress.setValue(true);
       page.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders')
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
         .flush({ title: 'Server error', status: 500 }, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
 
@@ -1185,11 +1238,13 @@ describe('CheckoutPage', () => {
       const page = fixture.componentInstance;
       page.saveAddress.setValue(true);
       page.placeOrder();
-      controller.expectOne('http://localhost:5000/api/v1/orders')
+      controller
+        .expectOne('http://localhost:5000/api/v1/orders')
         .flush('44444444-4444-4444-4444-444444444444', { status: 200, statusText: 'OK' });
       await fixture.whenStable();
 
-      controller.expectOne((r) => r.url === SAVED && r.method === 'PUT')
+      controller
+        .expectOne((r) => r.url === SAVED && r.method === 'PUT')
         .flush(null, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
 
@@ -1202,8 +1257,9 @@ describe('CheckoutPage', () => {
 
       expect(box.type).toBe('checkbox');
       expect(box.checked).toBe(false);
-      expect(fixture.nativeElement.querySelector('label[for="checkout-save-address"]')
-        ?.textContent).toContain('Save this address');
+      expect(fixture.nativeElement.querySelector('label[for="checkout-save-address"]')?.textContent).toContain(
+        'Save this address',
+      );
 
       box.click();
 
@@ -1263,8 +1319,7 @@ describe('CheckoutPage', () => {
 
   describe('what may change after the order is placed', () => {
     const ORDERS = 'http://localhost:5000/api/v1/orders';
-    const select = (): HTMLSelectElement =>
-      fixture.nativeElement.querySelector('#checkout-substitution');
+    const select = (): HTMLSelectElement => fixture.nativeElement.querySelector('#checkout-substitution');
     const choose = (policy: string): void => {
       select().value = policy;
       select().dispatchEvent(new Event('change'));
@@ -1308,7 +1363,7 @@ describe('CheckoutPage', () => {
       expect(fixture.componentInstance.form.controls.city.value).toBe('Leeds');
     });
 
-    it("starts again at the default for a different buyer", async () => {
+    it('starts again at the default for a different buyer', async () => {
       choose('allow');
 
       user.set({ username: 'other', subject: 'subject-other', permissions: [], expiresAt: 0 });
@@ -1318,16 +1373,24 @@ describe('CheckoutPage', () => {
     });
 
     it('says the most the order may come to, only where that is above the total', () => {
-      const upTo = (): HTMLElement | null =>
-        fixture.nativeElement.querySelector('[data-testid="up-to"]');
+      const upTo = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-testid="up-to"]');
       expect(upTo()).toBeNull();
 
       getQuote({
-        lines: [{
-          productId: 'p1', productName: 'Apples', unit: 'KGM', quantity: 1.2, unitPrice: 3,
-          lineTotal: 3.6, discount: 0, tax: 0,
-        }],
-        total: 3.6, upperBound: 3.96,
+        lines: [
+          {
+            productId: 'p1',
+            productName: 'Apples',
+            unit: 'KGM',
+            quantity: 1.2,
+            unitPrice: 3,
+            lineTotal: 3.6,
+            discount: 0,
+            tax: 0,
+          },
+        ],
+        total: 3.6,
+        upperBound: 3.96,
       });
       fixture.detectChanges();
 
@@ -1348,14 +1411,15 @@ describe('CheckoutPage', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    const changedNote = (): HTMLElement | null =>
-      fixture.nativeElement.querySelector('[data-testid="total-changed"]');
+    const changedNote = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-testid="total-changed"]');
     const refuseTotal = async () => {
       page().placeOrder();
       const order = controller.expectOne(ORDERS);
       order.flush(
         {
-          title: 'Unprocessable', status: 422, code: 'order.total_changed',
+          title: 'Unprocessable',
+          status: 422,
+          code: 'order.total_changed',
           detail: 'The order now costs 12.00 GBP, and at most 13.00 GBP.',
         },
         { status: 422, statusText: 'Unprocessable' },
@@ -1384,7 +1448,10 @@ describe('CheckoutPage', () => {
       page().placeOrder();
 
       expect(controller.expectOne(ORDERS).request.body).toMatchObject({
-        codes: ['SPRING'], quotedTotal: 8, quotedUpperBound: 9, currency: 'GBP',
+        codes: ['SPRING'],
+        quotedTotal: 8,
+        quotedUpperBound: 9,
+        currency: 'GBP',
       });
     });
 
@@ -1439,10 +1506,12 @@ describe('CheckoutPage', () => {
     it('shows a refused code in the platform’s words, and a quote without it clears them', async () => {
       page().code.setValue('NOPE');
       page().quote.ask();
-      controller.expectOne(QUOTE).flush(
-        { title: 'Unprocessable', status: 422, code: 'order.code_unknown', detail: 'The code NOPE is not known.' },
-        { status: 422, statusText: 'Unprocessable' },
-      );
+      controller
+        .expectOne(QUOTE)
+        .flush(
+          { title: 'Unprocessable', status: 422, code: 'order.code_unknown', detail: 'The code NOPE is not known.' },
+          { status: 422, statusText: 'Unprocessable' },
+        );
       await settle();
       expect(fixture.nativeElement.querySelector('app-error-banner').textContent).toContain(
         'The code NOPE is not known.',
@@ -1456,10 +1525,12 @@ describe('CheckoutPage', () => {
 
     it('puts a 400 on the address under its control, as the order’s is', async () => {
       page().quote.ask();
-      controller.expectOne(QUOTE).flush(
-        { title: 'Invalid', status: 400, errors: { 'ShippingAddress.City': ['Too long.'] } },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      controller
+        .expectOne(QUOTE)
+        .flush(
+          { title: 'Invalid', status: 400, errors: { 'ShippingAddress.City': ['Too long.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       await settle();
 
       expect(page().fieldErrors().city).toEqual(['Too long.']);
@@ -1469,8 +1540,7 @@ describe('CheckoutPage', () => {
       getQuote({ lines: [{ ...quoted().lines[0], productName: null }] });
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('[data-testid="order-summary"]').textContent)
-        .toContain('Widget');
+      expect(fixture.nativeElement.querySelector('[data-testid="order-summary"]').textContent).toContain('Widget');
     });
 
     it('shows the new figures when the total has changed, and waits to be told again', async () => {
@@ -1482,8 +1552,7 @@ describe('CheckoutPage', () => {
       await settle();
 
       expect(changedNote()).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('[data-testid="order-total"]').textContent)
-        .toContain('£12.00');
+      expect(fixture.nativeElement.querySelector('[data-testid="order-total"]').textContent).toContain('£12.00');
       expect(page().error()?.detail).toContain('now costs 12.00 GBP');
       expect(navigate).not.toHaveBeenCalled();
       controller.expectNone(ORDERS);
@@ -1491,7 +1560,9 @@ describe('CheckoutPage', () => {
       page().placeOrder();
       const again = controller.expectOne(ORDERS);
       expect(again.request.body).toMatchObject({
-        commandId: first.commandId, quotedTotal: 12, quotedUpperBound: 13,
+        commandId: first.commandId,
+        quotedTotal: 12,
+        quotedUpperBound: 13,
       });
       again.flush('44444444-4444-4444-4444-444444444444');
       await settle();
@@ -1512,12 +1583,12 @@ describe('CheckoutPage', () => {
       page().placeOrder();
       const order = controller.expectOne(ORDERS);
       TestBed.inject(RateLimitWindows).forPartition('authenticated').open({
-        kind: 'rateLimited', title: '', detail: null, retryAfterSeconds: 30,
+        kind: 'rateLimited',
+        title: '',
+        detail: null,
+        retryAfterSeconds: 30,
       });
-      order.flush(
-        { status: 422, code: 'order.total_changed' },
-        { status: 422, statusText: 'Unprocessable' },
-      );
+      order.flush({ status: 422, code: 'order.total_changed' }, { status: 422, statusText: 'Unprocessable' });
       await settle();
 
       controller.expectNone(QUOTE);

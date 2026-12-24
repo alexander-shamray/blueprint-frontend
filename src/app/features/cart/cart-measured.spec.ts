@@ -51,9 +51,7 @@ describe('CartPage, for a product sold by measure', () => {
 
   const stepper = (label: string): HTMLElement & { disabled: boolean } => {
     const rows = [...fixture.nativeElement.querySelectorAll('ion-item-sliding')];
-    return [...rows[0].querySelectorAll('ion-button')].find(
-      (b: HTMLElement) => b.textContent?.trim() === label,
-    );
+    return [...rows[0].querySelectorAll('ion-button')].find((b: HTMLElement) => b.textContent?.trim() === label);
   };
 
   it('moves by its own step, floored at one of them, and stays on the exact decimal', () => {

@@ -36,20 +36,27 @@ const GENERIC: Readonly<Record<ErrorKind, string | null>> = {
         <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
 
         <div>
-          <ion-text><strong>{{ heading() }}</strong></ion-text>
+          <ion-text
+            ><strong>{{ heading() }}</strong></ion-text
+          >
 
           @if (e.detail) {
             <p>{{ e.detail }}</p>
           }
 
           @if (e.permission) {
-            <p i18n="@@error.permissionNeeded">Needed: <code>{{ e.permission }}</code></p>
+            <p i18n="@@error.permissionNeeded">
+              Needed: <code>{{ e.permission }}</code>
+            </p>
           }
 
           @if (e.fields) {
             <ul>
               @for (field of fieldEntries(); track field[0]) {
-                <li><strong>{{ field[0] }}</strong>: {{ field[1].join(' ') }}</li>
+                <li>
+                  <strong>{{ field[0] }}</strong
+                  >: {{ field[1].join(' ') }}
+                </li>
               }
             </ul>
           }
@@ -69,17 +76,30 @@ const GENERIC: Readonly<Record<ErrorKind, string | null>> = {
           }
 
           @if (e.correlationId) {
-            <ion-note i18n="@@error.correlationId">Correlation id: <code>{{ e.correlationId }}</code></ion-note>
+            <ion-note i18n="@@error.correlationId"
+              >Correlation id: <code>{{ e.correlationId }}</code></ion-note
+            >
           }
         </div>
       </div>
     }
   `,
   styles: `
-    .banner { display: flex; gap: .75rem; padding: .75rem 1rem; border-radius: .5rem;
-              background: var(--ion-color-danger-tint); color: var(--ion-color-danger-contrast); }
-    ul { margin: .25rem 0 0; padding-left: 1.25rem; }
-    p { margin: .25rem 0 0; }
+    .banner {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: 0.5rem;
+      background: var(--ion-color-danger-tint);
+      color: var(--ion-color-danger-contrast);
+    }
+    ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.25rem;
+    }
+    p {
+      margin: 0.25rem 0 0;
+    }
   `,
 })
 export class ErrorBannerComponent {

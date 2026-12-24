@@ -67,11 +67,7 @@ export class PagedList<T> {
   );
   /** The platform said there is nothing. */
   readonly isEmpty = computed(
-    () =>
-      !this.loadingState() &&
-      this.errorState() === null &&
-      this.itemsState().length === 0 &&
-      !this.hasMoreState(),
+    () => !this.loadingState() && this.errorState() === null && this.itemsState().length === 0 && !this.hasMoreState(),
   );
   readonly reachedEnd = computed(() => !this.hasMoreState() && this.itemsState().length > 0);
 

@@ -166,9 +166,7 @@ function isNull(node: ts.TypeNode): boolean {
 function resolveUnion(members: readonly ts.TypeNode[], names: Names, depth: number): Resolved {
   const resolved = members.filter((m) => !isNull(m)).map((m) => resolveType(m, names, depth));
   if (resolved.length === 0) return UNKNOWN;
-  const literals = resolved.every((r) => r.literals)
-    ? resolved.flatMap((r) => r.literals ?? [])
-    : null;
+  const literals = resolved.every((r) => r.literals) ? resolved.flatMap((r) => r.literals ?? []) : null;
   return { kind: resolved[0].kind, literals };
 }
 
@@ -176,9 +174,7 @@ function fieldOf(member: ts.PropertySignature, names: Names): WireField | null {
   if (!member.type) return null;
   const members = ts.isUnionTypeNode(member.type) ? member.type.types : [member.type];
   const rest = members.filter((t) => !isNull(t));
-  const { kind, literals } = rest.length
-    ? resolveUnion(rest, names, 0)
-    : resolveType(member.type, names);
+  const { kind, literals } = rest.length ? resolveUnion(rest, names, 0) : resolveType(member.type, names);
   return {
     optional: member.questionToken !== undefined,
     nullable: rest.length !== members.length,
@@ -253,9 +249,7 @@ export function readWireTypes(): WireType[] {
  * say what it mirrors is a type this check cannot place.
  */
 export function uncovered(types: readonly WireType[]): string[] {
-  return types
-    .filter((t) => !(t.name in CHECKED) && !t.cites?.path.startsWith(BFF_PREFIX))
-    .map((t) => t.name);
+  return types.filter((t) => !(t.name in CHECKED) && !t.cites?.path.startsWith(BFF_PREFIX)).map((t) => t.name);
 }
 
 /** Entries in `CHECKED` that `types.ts` no longer exports, so a rename cannot leave a dead row. */
@@ -338,11 +332,7 @@ function shapeOf(schema: Schema, document: OpenApiDocument, depth = 0): Shape {
  * that is stricter than the server about nullability is fine there — the
  * client may refuse to send what the server would accept.
  */
-export function compareShape(
-  type: WireType,
-  checked: Checked,
-  document: OpenApiDocument,
-): string[] {
+export function compareShape(type: WireType, checked: Checked, document: OpenApiDocument): string[] {
   const where = `${type.name} ↔ ${checked.service} ${checked.schema}`;
   const schema = document.components?.schemas?.[checked.schema];
   if (!schema?.properties) return [`${where}: the document has no schema by that name`];
@@ -358,9 +348,7 @@ export function compareShape(
     }
     const shape = shapeOf(property, document);
     if (shape.kind && field.kind !== 'unknown' && shape.kind !== field.kind) {
-      problems.push(
-        `${where}: \`${name}\` is ${shape.kind} in the document and ${field.kind} here`,
-      );
+      problems.push(`${where}: \`${name}\` is ${shape.kind} in the document and ${field.kind} here`);
     }
     if (checked.direction === 'read' && shape.nullable && !field.nullable) {
       problems.push(`${where}: \`${name}\` can be null in the document and cannot here`);
@@ -390,9 +378,7 @@ export function compareShape(
       if (!field) {
         problems.push(`${where}: the document requires \`${name}\` and this type does not send it`);
       } else if (field.optional) {
-        problems.push(
-          `${where}: the document requires \`${name}\` and this type may leave it out`,
-        );
+        problems.push(`${where}: the document requires \`${name}\` and this type may leave it out`);
       }
     }
   }

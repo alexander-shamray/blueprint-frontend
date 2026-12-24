@@ -74,8 +74,6 @@ test.describe("the assistant protocol's golden files", () => {
       (file) => !isDeepStrictEqual(read(COPY, file), read(owner ?? COPY, file)),
     );
 
-    expect(differing, 'copy each from the backend, then update protocol.ts and its spec').toEqual(
-      [],
-    );
+    expect(differing, 'copy each from the backend, then update protocol.ts and its spec').toEqual([]);
   });
 });

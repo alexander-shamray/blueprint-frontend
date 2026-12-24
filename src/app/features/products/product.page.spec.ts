@@ -68,9 +68,7 @@ describe('ProductPage', () => {
   const query = (selector: string): HTMLElement | null => fixture.nativeElement.querySelector(selector);
   const text = (): string => fixture.nativeElement.textContent ?? '';
   const button = (label: string): HTMLElement & { disabled: boolean } =>
-    [...fixture.nativeElement.querySelectorAll('ion-button')].find(
-      (b: HTMLElement) => b.textContent?.trim() === label,
-    );
+    [...fixture.nativeElement.querySelectorAll('ion-button')].find((b: HTMLElement) => b.textContent?.trim() === label);
 
   afterEach(() => controller.verify());
 
@@ -171,9 +169,7 @@ describe('ProductPage', () => {
 
   it('shows any other failure as a banner and reads again on Try again', async () => {
     await mount(GUID_A);
-    controller
-      .expectOne(url(GUID_A))
-      .flush({ title: 'Down' }, { status: 503, statusText: 'Unavailable' });
+    controller.expectOne(url(GUID_A)).flush({ title: 'Down' }, { status: 503, statusText: 'Unavailable' });
     await settle();
 
     expect(fixture.componentInstance.error()).not.toBeNull();
@@ -242,9 +238,7 @@ describe('ProductPage', () => {
 
   it('steps and adds a measured product by its own step, in its own unit', async () => {
     await mount(GUID_A);
-    controller
-      .expectOne(url(GUID_A))
-      .flush({ ...product(0.25), unit: 'KGM', quantityStep: 0.1 });
+    controller.expectOne(url(GUID_A)).flush({ ...product(0.25), unit: 'KGM', quantityStep: 0.1 });
     await settle();
 
     const quantity = () => query('[data-testid="product-quantity"]')?.textContent;

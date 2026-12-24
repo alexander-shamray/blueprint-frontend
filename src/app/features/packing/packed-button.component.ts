@@ -29,11 +29,7 @@ import { IonButton, IonItem, IonNote } from '@ionic/angular';
           i18n="@@packing.confirmPacked"
           >Yes, it is packed</ion-button
         >
-        <ion-button
-          expand="block"
-          fill="clear"
-          (click)="confirming.set(false)"
-          i18n="@@packing.notYet"
+        <ion-button expand="block" fill="clear" (click)="confirming.set(false)" i18n="@@packing.notYet"
           >Not yet</ion-button
         >
       </div>

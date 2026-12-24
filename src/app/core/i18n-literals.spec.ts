@@ -216,12 +216,7 @@ describe('no user-facing sentence is a bare string (#314)', () => {
       "@Component({ selector: 'app-a', template: `<p [title]=\"'Pay now'\">{{ ok ? 'All good' : 'x' }}</p>` })",
     ].join('\n');
 
-    expect(untaggedProse('sample.ts', sample)).toEqual([
-      'Order not found',
-      'Total is ${}',
-      'Pay now',
-      'All good',
-    ]);
+    expect(untaggedProse('sample.ts', sample)).toEqual(['Order not found', 'Total is ${}', 'Pay now', 'All good']);
   });
 
   it('finds a sentence with a one-letter word or an apostrophe (#543)', () => {
@@ -264,9 +259,7 @@ describe('no user-facing sentence is a bare string (#314)', () => {
   it('is not vacuous: it walks the application and reads its inline templates', () => {
     const files = [...DIRECTORIES.values()].flat();
     expect(files.length).toBeGreaterThan(50);
-    const templates = files.filter((file) =>
-      /\btemplate:\s*`/.test(readFileSync(join(root, file), 'utf8')),
-    );
+    const templates = files.filter((file) => /\btemplate:\s*`/.test(readFileSync(join(root, file), 'utf8')));
     expect(templates.length).toBeGreaterThan(10);
   });
 

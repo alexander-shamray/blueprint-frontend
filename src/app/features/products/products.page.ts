@@ -1,15 +1,25 @@
-import {
-  ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem, IonLabel,
-  IonList, IonNote, IonRefresher, IonRefresherContent, IonSearchbar, IonSegment,
-  IonSegmentButton, IonThumbnail, IonTitle, IonToolbar, IonButton,
+  IonContent,
+  IonHeader,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  IonRefresher,
+  IonRefresherContent,
+  IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
+  IonThumbnail,
+  IonTitle,
+  IonToolbar,
+  IonButton,
 } from '@ionic/angular';
-import {
-  CatalogApi, MAX_SEARCH_LENGTH, PRODUCT_SORTS, ProductQuery, ProductSort,
-} from '@core/api/catalog.api';
+import { CatalogApi, MAX_SEARCH_LENGTH, PRODUCT_SORTS, ProductQuery, ProductSort } from '@core/api/catalog.api';
 import { ProductSummary } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CatalogAvailability } from '@core/catalog/catalog-availability';
@@ -33,10 +43,29 @@ import { stockLabel, stockOf } from './stock';
   selector: 'app-products',
   standalone: true,
   imports: [
-    IonButton, IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem,
-    IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSearchbar, IonSegment,
-    IonSegmentButton, IonThumbnail, IonTitle, IonToolbar, RouterLink, EmptyStateComponent,
-    ErrorBannerComponent, MoneyPipe, PerUnitPipe, SkeletonListComponent,
+    IonButton,
+    IonContent,
+    IonHeader,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonNote,
+    IonRefresher,
+    IonRefresherContent,
+    IonSearchbar,
+    IonSegment,
+    IonSegmentButton,
+    IonThumbnail,
+    IonTitle,
+    IonToolbar,
+    RouterLink,
+    EmptyStateComponent,
+    ErrorBannerComponent,
+    MoneyPipe,
+    PerUnitPipe,
+    SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -49,14 +78,26 @@ import { stockLabel, stockOf } from './stock';
            such input. No [value] binding: the trimmed search written back after
            each debounce would strip the space in "red lamp" while it is typed. -->
       <ion-toolbar>
-        <ion-searchbar placeholder="Search products" i18n-placeholder="@@products.search"
-          aria-label="Search products" i18n-aria-label="@@products.search"
-          [debounce]="300" [attr.maxlength]="maxSearchLength"
-          (ionInput)="onSearch($event.detail.value)" />
+        <ion-searchbar
+          placeholder="Search products"
+          i18n-placeholder="@@products.search"
+          aria-label="Search products"
+          i18n-aria-label="@@products.search"
+          [debounce]="300"
+          [attr.maxlength]="maxSearchLength"
+          (ionInput)="onSearch($event.detail.value)"
+        />
       </ion-toolbar>
       <ion-toolbar>
-        <ion-segment aria-label="Sort" i18n-aria-label="@@products.sort" [value]="sort()" (ionChange)="onSort($event.detail.value)">
-          <ion-segment-button value="newest"><ion-label i18n="@@products.sortNewest">Newest</ion-label></ion-segment-button>
+        <ion-segment
+          aria-label="Sort"
+          i18n-aria-label="@@products.sort"
+          [value]="sort()"
+          (ionChange)="onSort($event.detail.value)"
+        >
+          <ion-segment-button value="newest"
+            ><ion-label i18n="@@products.sortNewest">Newest</ion-label></ion-segment-button
+          >
           <ion-segment-button value="name"><ion-label i18n="@@products.sortName">Name</ion-label></ion-segment-button>
         </ion-segment>
       </ion-toolbar>
@@ -87,8 +128,14 @@ import { stockLabel, stockOf } from './stock';
            does not retry one: into a 429 that is how a limit becomes a loop.
            Disabled while the gateway has asked for a wait (spec §6). -->
       @if (error()) {
-        <ion-button expand="block" fill="outline"
-          [disabled]="rateLimit.blocked()" (click)="retryLoad()" i18n="@@action.tryAgain">Try again</ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          [disabled]="rateLimit.blocked()"
+          (click)="retryLoad()"
+          i18n="@@action.tryAgain"
+          >Try again</ion-button
+        >
       }
 
       @if (showSkeleton()) {
@@ -97,13 +144,18 @@ import { stockLabel, stockOf } from './stock';
 
       @if (isEmpty()) {
         @if (searched(); as q) {
-          <app-empty-state [heading]="noResultsHeading(q)"
+          <app-empty-state
+            [heading]="noResultsHeading(q)"
             message="Try another search, or clear it to see every product."
-            i18n-message="@@products.noResultsMessage" />
+            i18n-message="@@products.noResultsMessage"
+          />
         } @else {
-          <app-empty-state heading="Nothing published yet" i18n-heading="@@products.emptyHeading"
+          <app-empty-state
+            heading="Nothing published yet"
+            i18n-heading="@@products.emptyHeading"
             message="Pull down to check again for newly published products."
-            i18n-message="@@products.emptyMessage" />
+            i18n-message="@@products.emptyMessage"
+          />
         }
       }
 
@@ -130,8 +182,14 @@ import { stockLabel, stockOf } from './stock';
               </ion-label>
             </a>
 
-            <ion-button slot="end" fill="clear" [disabled]="isOut(product)"
-              (click)="addToCart(product)" i18n="@@action.add">Add</ion-button>
+            <ion-button
+              slot="end"
+              fill="clear"
+              [disabled]="isOut(product)"
+              (click)="addToCart(product)"
+              i18n="@@action.add"
+              >Add</ion-button
+            >
           </ion-item>
         }
       </ion-list>
@@ -148,12 +206,35 @@ import { stockLabel, stockOf } from './stock';
     </ion-content>
   `,
   styles: `
-    .open { all: unset; display: block; flex: 1; cursor: pointer; padding: .5rem 0; }
-    .open:focus-visible { outline: 2px solid var(--ion-color-primary); }
-    .stock { margin: .25rem 0 0; font-size: .875rem; color: var(--ion-color-medium); }
-    .stock.out { color: var(--ion-color-danger); }
-    .end { text-align: center; color: var(--ion-color-medium); padding: 1rem; }
-    .stale { margin: 0; padding: .5rem 1rem; font-size: .875rem; color: var(--ion-color-medium); }
+    .open {
+      all: unset;
+      display: block;
+      flex: 1;
+      cursor: pointer;
+      padding: 0.5rem 0;
+    }
+    .open:focus-visible {
+      outline: 2px solid var(--ion-color-primary);
+    }
+    .stock {
+      margin: 0.25rem 0 0;
+      font-size: 0.875rem;
+      color: var(--ion-color-medium);
+    }
+    .stock.out {
+      color: var(--ion-color-danger);
+    }
+    .end {
+      text-align: center;
+      color: var(--ion-color-medium);
+      padding: 1rem;
+    }
+    .stale {
+      margin: 0;
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+      color: var(--ion-color-medium);
+    }
   `,
 })
 export class ProductsPage {

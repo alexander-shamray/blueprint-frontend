@@ -29,11 +29,7 @@ import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Around the list and not on it: Ionic gives its own list the list role. -->
-    <section
-      data-testid="proposal"
-      aria-label="Proposed change"
-      i18n-aria-label="@@proposal.region"
-    >
+    <section data-testid="proposal" aria-label="Proposed change" i18n-aria-label="@@proposal.region">
       <ion-list>
         <ion-list-header>
           <ion-label i18n="@@proposal.heading">Do you agree to this change?</ion-label>
@@ -52,22 +48,17 @@ import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
                 </p>
               } @else if (line.currentQuantity === 0) {
                 <p i18n="@@proposal.lineAdded">
-                  {{ line.quantity | quantity: line.unit }} ×
-                  {{ line.unitPrice.amount | money: line.unitPrice.currency
+                  {{ line.quantity | quantity: line.unit }} × {{ line.unitPrice.amount | money: line.unitPrice.currency
                   }}{{ line.unit | perUnit }}
                 </p>
               } @else {
                 <p i18n="@@proposal.lineChanged">
-                  {{ line.quantity | quantity: line.unit }} instead of
-                  {{ line.currentQuantity | quantity: line.unit }}, at
-                  {{ line.unitPrice.amount | money: line.unitPrice.currency
-                  }}{{ line.unit | perUnit }}
+                  {{ line.quantity | quantity: line.unit }} instead of {{ line.currentQuantity | quantity: line.unit }},
+                  at {{ line.unitPrice.amount | money: line.unitPrice.currency }}{{ line.unit | perUnit }}
                 </p>
               }
             </ion-label>
-            <ion-note slot="end">{{
-              line.lineTotal.amount | money: line.lineTotal.currency
-            }}</ion-note>
+            <ion-note slot="end">{{ line.lineTotal.amount | money: line.lineTotal.currency }}</ion-note>
           </ion-item>
         }
 
@@ -79,9 +70,7 @@ import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
             }
           </ion-label>
           <ion-note slot="end"
-            ><strong>{{
-              proposal().total.amount | money: proposal().total.currency
-            }}</strong></ion-note
+            ><strong>{{ proposal().total.amount | money: proposal().total.currency }}</strong></ion-note
           >
         </ion-item>
 
@@ -103,8 +92,7 @@ import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
           @default {
             <ion-item>
               <ion-note data-testid="proposal-expiry" i18n="@@proposal.expiry">
-                Answer by {{ proposal().expiresAt | date: 'medium' }}. With no answer, the order
-                stays as it is.
+                Answer by {{ proposal().expiresAt | date: 'medium' }}. With no answer, the order stays as it is.
               </ion-note>
             </ion-item>
             <div class="answers">
@@ -152,13 +140,7 @@ export class OrderProposalComponent {
   protected readonly unnamedProduct = $localize`:@@orders.unnamed:Unnamed product`;
 
   private readonly names = computed(
-    () =>
-      new Map(
-        [...this.order().lines, ...this.proposal().lines].map((line) => [
-          line.productId,
-          line.productName,
-        ]),
-      ),
+    () => new Map([...this.order().lines, ...this.proposal().lines].map((line) => [line.productId, line.productName])),
   );
 
   /** The product a line is offered in place of, by name; null where it replaces nothing. */

@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BUYER_STATUSES, CANCELLATION_STATUSES, CANCEL_REASONS, PERMISSIONS, TERMINAL_STATUSES,
-} from './types';
+import { BUYER_STATUSES, CANCELLATION_STATUSES, CANCEL_REASONS, PERMISSIONS, TERMINAL_STATUSES } from './types';
 
 /**
  * Drift from the backend in these vocabularies is no type error: it shows as a
@@ -40,11 +38,6 @@ describe('backend vocabularies', () => {
   });
 
   it('holds the permissions a screen asks for, each of which the realm grants demo', () => {
-    expect(Object.values(PERMISSIONS)).toEqual([
-      'catalog:write',
-      'orders:write',
-      'orders:cancel',
-      'orders:fulfil',
-    ]);
+    expect(Object.values(PERMISSIONS)).toEqual(['catalog:write', 'orders:write', 'orders:cancel', 'orders:fulfil']);
   });
 });

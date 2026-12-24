@@ -84,14 +84,11 @@ describe('the service worker caches the shell and nothing else (#99)', () => {
 
   it('registers the worker only outside development and native builds', () => {
     const appConfig = read('src/app/app.config.ts');
-    expect(appConfig).toContain(
-      'enabled: serviceWorkerEnabled(isDevMode(), Capacitor.isNativePlatform())',
-    );
+    expect(appConfig).toContain('enabled: serviceWorkerEnabled(isDevMode(), Capacitor.isNativePlatform())');
   });
 
   it('puts the worker in the production build and in no other configuration', () => {
-    const { configurations } =
-      json<AngularJson>('angular.json').projects['blueprint-frontend'].architect.build;
+    const { configurations } = json<AngularJson>('angular.json').projects['blueprint-frontend'].architect.build;
 
     expect(configurations['production'].serviceWorker).toBe('src/ngsw-config.json');
     for (const name of Object.keys(configurations).filter((n) => n !== 'production')) {

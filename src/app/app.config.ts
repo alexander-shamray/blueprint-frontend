@@ -46,12 +46,7 @@ export const appConfig: ApplicationConfig = {
     // backend, so that the others see the error it ends a request with, and a
     // command nobody answered is logged (client-architecture.md §20).
     provideHttpClient(
-      withInterceptors([
-        authInterceptor,
-        rateLimitInterceptor,
-        clientLogInterceptor,
-        requestTimeoutInterceptor,
-      ]),
+      withInterceptors([authInterceptor, rateLimitInterceptor, clientLogInterceptor, requestTimeoutInterceptor]),
     ),
     provideAuth(),
     provideClientLog(),

@@ -83,12 +83,7 @@ describe('PackingApi', () => {
 
   it('sends nothing for an id that is not one path segment, and answers 404', () => {
     // '..' would make the release a DELETE of another path, with the bearer attached.
-    for (const call of [
-      api.order('..'),
-      api.release(''),
-      api.packed('.'),
-      api.withdraw('o1', '..'),
-    ]) {
+    for (const call of [api.order('..'), api.release(''), api.packed('.'), api.withdraw('o1', '..')]) {
       const failed = vi.fn();
       (call as Observable<unknown>).subscribe({ error: failed });
       expect(failed.mock.calls[0][0]).toMatchObject({ status: 404 });

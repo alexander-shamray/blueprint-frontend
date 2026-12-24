@@ -111,21 +111,14 @@ function findFeatureBoundaryOffenders(featuresRoot: string, files = walk(feature
 }
 
 /** Every import in core that names a feature by the alias, or by a path into one. */
-function findCoreBoundaryOffenders(
-  coreRoot: string,
-  featuresRoot: string,
-  files = walk(coreRoot),
-): string[] {
+function findCoreBoundaryOffenders(coreRoot: string, featuresRoot: string, files = walk(coreRoot)): string[] {
   const offenders: string[] = [];
 
   for (const file of files) {
     for (const specifier of importsOf(file)) {
       if (aliasedFeature(specifier) !== undefined) {
         offenders.push(`${file} imports ${specifier}`);
-      } else if (
-        specifier.startsWith('.') &&
-        isInside(resolve(dirname(file), specifier), featuresRoot)
-      ) {
+      } else if (specifier.startsWith('.') && isInside(resolve(dirname(file), specifier), featuresRoot)) {
         offenders.push(`${file} imports '${specifier}' which resolves into a feature`);
       }
     }
@@ -177,8 +170,7 @@ function readPackage(
   const entry = join(coreRoot, dir, 'public-api.ts');
   const held = files.map((file) => join(coreRoot, file));
   const holds = (file: string): boolean =>
-    held.includes(file) ||
-    (!isTestSupport(file) && areas.some((area) => isInside(file, join(coreRoot, area))));
+    held.includes(file) || (!isTestSupport(file) && areas.some((area) => isInside(file, join(coreRoot, area))));
   const reached = new Set<string>();
   const offenders: string[] = [];
   const pending = [entry];
@@ -214,12 +206,9 @@ describe('import boundaries', () => {
     },
   );
 
-  it.each(byDirectory(realCore))(
-    'core imports no feature (real src/app/core tree, %s)',
-    (_directory, files) => {
-      expect(findCoreBoundaryOffenders(realCore, realFeatures, files)).toEqual([]);
-    },
-  );
+  it.each(byDirectory(realCore))('core imports no feature (real src/app/core tree, %s)', (_directory, files) => {
+    expect(findCoreBoundaryOffenders(realCore, realFeatures, files)).toEqual([]);
+  });
 
   describe.each([
     ['core', CORE_PACKAGE],
@@ -236,9 +225,7 @@ describe('import boundaries', () => {
       const { reached } = readPackage(coreRoot, corePackage);
       const held = [
         ...corePackage.files.map((file) => join(coreRoot, file)),
-        ...corePackage.areas
-          .flatMap((area) => walk(join(coreRoot, area)))
-          .filter((file) => !isTestSupport(file)),
+        ...corePackage.areas.flatMap((area) => walk(join(coreRoot, area))).filter((file) => !isTestSupport(file)),
       ];
 
       expect(held.length).toBeGreaterThan(0);
@@ -266,15 +253,7 @@ describe('import boundaries', () => {
       'const i = "import { i } from \'./i\'";',
     ].join('\n');
 
-    expect(importSpecifiers('sample.ts', sample)).toEqual([
-      './a',
-      './b',
-      './c',
-      './d',
-      './e',
-      './f',
-      './g',
-    ]);
+    expect(importSpecifiers('sample.ts', sample)).toEqual(['./a', './b', './c', './d', './e', './f', './g']);
   });
 
   describe('relative-import escapes (fixture tree)', () => {
@@ -292,10 +271,7 @@ describe('import boundaries', () => {
       mkdirSync(join(fixtureRoot, 'products'), { recursive: true });
       mkdirSync(join(fixtureRoot, 'cart'), { recursive: true });
       writeFileSync(join(fixtureRoot, 'cart', 'index.ts'), `export const x = 1;\n`);
-      writeFileSync(
-        join(fixtureRoot, 'products', 'index.ts'),
-        `import { x } from '../cart';\nexport { x };\n`,
-      );
+      writeFileSync(join(fixtureRoot, 'products', 'index.ts'), `import { x } from '../cart';\nexport { x };\n`);
 
       const offenders = findFeatureBoundaryOffenders(fixtureRoot);
 
@@ -325,10 +301,7 @@ describe('import boundaries', () => {
       mkdirSync(join(fixtureRoot, 'products'), { recursive: true });
       mkdirSync(join(fixtureRoot, 'cart'), { recursive: true });
       writeFileSync(join(fixtureRoot, 'cart', 'index.ts'), `export const x = 1;\n`);
-      writeFileSync(
-        join(fixtureRoot, 'products', 'index.ts'),
-        `import { x } from '@features/cart';\nexport { x };\n`,
-      );
+      writeFileSync(join(fixtureRoot, 'products', 'index.ts'), `import { x } from '@features/cart';\nexport { x };\n`);
 
       expect(findFeatureBoundaryOffenders(fixtureRoot)).toEqual([
         `${join(fixtureRoot, 'products', 'index.ts')} imports @features/cart`,
@@ -343,11 +316,7 @@ describe('import boundaries', () => {
         `export const p = () => import('../cart/cart.page');\n`,
         `'../cart/cart.page' which resolves outside`,
       ],
-      [
-        'a dynamic alias import',
-        `export const p = () => import('@features/cart/cart.page');\n`,
-        `@features/cart`,
-      ],
+      ['a dynamic alias import', `export const p = () => import('@features/cart/cart.page');\n`, `@features/cart`],
     ])('flags a feature reaching another by %s (#551)', (_form, source, reach) => {
       mkdirSync(join(fixtureRoot, 'products'), { recursive: true });
       mkdirSync(join(fixtureRoot, 'cart'), { recursive: true });
@@ -370,10 +339,7 @@ describe('import boundaries', () => {
       mkdirSync(join(fixtureRoot, 'features', 'cart'), { recursive: true });
       writeFileSync(join(fixtureRoot, 'core', 'api', 'client.ts'), source);
 
-      const offenders = findCoreBoundaryOffenders(
-        join(fixtureRoot, 'core'),
-        join(fixtureRoot, 'features'),
-      );
+      const offenders = findCoreBoundaryOffenders(join(fixtureRoot, 'core'), join(fixtureRoot, 'features'));
 
       expect(offenders).toHaveLength(1);
       expect(offenders[0]).toContain(join(fixtureRoot, 'core', 'api', 'client.ts'));
@@ -414,9 +380,7 @@ describe('import boundaries', () => {
         `import { a } from '../errors/a';\nimport '@core/cart';\nexport const b = () => import('./b');\n`,
       );
 
-      expect(
-        findCoreBoundaryOffenders(join(fixtureRoot, 'core'), join(fixtureRoot, 'features')),
-      ).toEqual([]);
+      expect(findCoreBoundaryOffenders(join(fixtureRoot, 'core'), join(fixtureRoot, 'features'))).toEqual([]);
     });
   });
 });

@@ -24,9 +24,7 @@ export class SavedAddressApi {
       .get<Address>(this.url)
       .pipe(
         catchError((failure: unknown) =>
-          failure instanceof HttpErrorResponse && failure.status === 404
-            ? of(null)
-            : throwError(() => failure),
+          failure instanceof HttpErrorResponse && failure.status === 404 ? of(null) : throwError(() => failure),
         ),
       );
   }

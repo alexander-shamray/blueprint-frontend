@@ -14,8 +14,7 @@ import {
 } from './native-auth.strategy';
 
 function jwt(payload: Record<string, unknown>): string {
-  const b64 = (o: unknown) =>
-    btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `${b64({ alg: 'RS256' })}.${b64(payload)}.sig`;
 }
 
@@ -122,9 +121,7 @@ describe('NativeAuthStrategy', () => {
 
   /** Delivers the return leg with the pending state, as the OS would. */
   function deliverCallback(code = 'abc'): Promise<void> {
-    return strategy.handleCallback(
-      `blueprint://auth/callback?code=${code}&state=${strategy.pendingState()}`,
-    );
+    return strategy.handleCallback(`blueprint://auth/callback?code=${code}&state=${strategy.pendingState()}`);
   }
 
   /** Answers token requests with a session, and sign-out requests with nothing. */
@@ -302,9 +299,7 @@ describe('NativeAuthStrategy', () => {
 
     // A renewal whose response is still in flight when the user signs out.
     let releaseRenewal!: (value: unknown) => void;
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (releaseRenewal = resolve)),
-    );
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (releaseRenewal = resolve)));
     const renewal = strategy.renewNow();
     // Until the request is in flight there is no response for the sign-out to
     // cross, and `releaseRenewal` is unset.
@@ -322,9 +317,7 @@ describe('NativeAuthStrategy', () => {
     // would leave the rotated one live at the realm.
     expect(strategy.accessToken()).toBeNull();
     expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
-    expect(
-      new URLSearchParams(String(fetchMock.mock.calls[1][1].body)).get('refresh_token'),
-    ).toBe('refresh-2');
+    expect(new URLSearchParams(String(fetchMock.mock.calls[1][1].body)).get('refresh_token')).toBe('refresh-2');
   });
 
   it('survives a renewal that throws, rather than raising an unhandled rejection', async () => {
@@ -360,11 +353,7 @@ describe('NativeAuthStrategy', () => {
     const body = new URLSearchParams(String(fetchMock.mock.calls[0][1].body));
     const verifier = body.get('code_verifier');
     const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier!));
-    const expected = Buffer.from(digest)
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
+    const expected = Buffer.from(digest).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
     expect(challenge).toBe(expected);
   });
@@ -478,9 +467,7 @@ describe('NativeAuthStrategy', () => {
 
   it('does not resurrect the session when sign-out crosses the code exchange', async () => {
     let releaseExchange!: (value: unknown) => void;
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (releaseExchange = resolve)),
-    );
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (releaseExchange = resolve)));
     const { flow } = await startSignIn();
     const callback = deliverCallback();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -547,9 +534,7 @@ describe('NativeAuthStrategy', () => {
     // The stale tokens never reach storage — the exchange is still in flight
     // when the session ends — and a newer session is asked for behind it.
     let releaseExchange!: (value: unknown) => void;
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (releaseExchange = resolve)),
-    );
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (releaseExchange = resolve)));
     const { flow } = await startSignIn();
     const callback = deliverCallback();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -561,9 +546,7 @@ describe('NativeAuthStrategy', () => {
     const next = strategy.signIn();
     const nextCallback = deliverCallback();
     fetchMock.mockImplementation(async (url: string) =>
-      endsSession(url)
-        ? { ok: true, json: async () => ({}) }
-        : tokenResponse('brand-new', 'second-session'),
+      endsSession(url) ? { ok: true, json: async () => ({}) } : tokenResponse('brand-new', 'second-session'),
     );
 
     releaseExchange(tokenResponse('stale-1'));
@@ -584,9 +567,7 @@ describe('NativeAuthStrategy', () => {
 
     // Sign out, with the logout request parked.
     let releaseRevoke!: (value: unknown) => void;
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (releaseRevoke = resolve)),
-    );
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (releaseRevoke = resolve)));
     const signOut = strategy.signOut();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
@@ -610,9 +591,7 @@ describe('NativeAuthStrategy', () => {
     // A renewal whose storage read is suspended and comes back empty, which
     // has it end the session.
     let releaseRead!: (value: string | null) => void;
-    secure.get.mockImplementationOnce(
-      () => new Promise<string | null>((resolve) => (releaseRead = resolve)),
-    );
+    secure.get.mockImplementationOnce(() => new Promise<string | null>((resolve) => (releaseRead = resolve)));
     const stale = strategy.renewNow();
     await vi.waitFor(() => expect(secure.get).toHaveBeenCalled());
 
@@ -657,9 +636,7 @@ describe('NativeAuthStrategy', () => {
     await strategy.renewNow();
 
     let releaseRevoke!: (value: unknown) => void;
-    fetchMock.mockImplementationOnce(
-      () => new Promise((resolve) => (releaseRevoke = resolve)),
-    );
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (releaseRevoke = resolve)));
     const signOut = strategy.signOut();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
 
@@ -966,9 +943,7 @@ describe('NativeAuthStrategy', () => {
     // Invocation order is what pins "before": reading the token into a local
     // and clearing storage ahead of the logout would pass every assertion
     // above.
-    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(
-      secure.remove.mock.invocationCallOrder[0],
-    );
+    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(secure.remove.mock.invocationCallOrder[0]);
   });
 
   it('revokes the refresh token when the realm refuses the logout', async () => {
@@ -983,10 +958,7 @@ describe('NativeAuthStrategy', () => {
 
     // A refusal is an answer about the request, so the token may still be
     // live.
-    expect(fetchMock.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual([
-      'logout',
-      'revoke',
-    ]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual(['logout', 'revoke']);
     const body = new URLSearchParams(String(fetchMock.mock.calls[1][1].body));
     expect(body.get('token')).toBe('refresh-1');
     expect(body.get('token_type_hint')).toBe('refresh_token');
@@ -1065,9 +1037,7 @@ describe('NativeAuthStrategy', () => {
       // when the strategy gives up on it.
       fetchMock.mockImplementation(
         (_url: string, init: RequestInit) =>
-          new Promise((_resolve, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
-          ),
+          new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))),
       );
       const renewal = strategy.renewNow();
       // Settled, and with the realm it could not reach reported.
@@ -1088,9 +1058,7 @@ describe('NativeAuthStrategy', () => {
         ok: true,
         status: 200,
         json: () =>
-          new Promise((_resolve, reject) =>
-            init.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
-          ),
+          new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))),
       }));
       const renewal = strategy.renewNow();
       // Settled, and with the realm it could not reach reported.
@@ -1220,9 +1188,7 @@ describe('NativeAuthStrategy', () => {
       await strategy.renewNow();
 
       let releaseClose!: () => void;
-      browser.close.mockImplementationOnce(
-        () => new Promise<void>((resolve) => (releaseClose = resolve)),
-      );
+      browser.close.mockImplementationOnce(() => new Promise<void>((resolve) => (releaseClose = resolve)));
       const signOut = strategy.signOut();
       await vi.waitFor(() => expect(browser.close).toHaveBeenCalled());
 
@@ -1425,9 +1391,7 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
     // The redeem's own close, finishing at once so its wait costs no clock.
     plugin.close.mockImplementation(async () => plugin.emit?.());
     fetchMock.mockResolvedValue(tokenResponse('refresh-1'));
-    await strategy.handleCallback(
-      `blueprint://auth/callback?code=abc&state=${strategy.pendingState()}`,
-    );
+    await strategy.handleCallback(`blueprint://auth/callback?code=abc&state=${strategy.pendingState()}`);
     await expect(second).resolves.toBeUndefined();
     expect(strategy.accessToken()).not.toBeNull();
   });

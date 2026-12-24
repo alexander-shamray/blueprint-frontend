@@ -122,9 +122,7 @@ describe('OrderReceiptsComponent', () => {
 
   it('shows a refusal and can be asked again', async () => {
     button()?.click();
-    controller
-      .expectOne(URL)
-      .flush({ title: 'Down', status: 503 }, { status: 503, statusText: 'Unavailable' });
+    controller.expectOne(URL).flush({ title: 'Down', status: 503 }, { status: 503, statusText: 'Unavailable' });
     await fixture.whenStable();
     fixture.detectChanges();
 

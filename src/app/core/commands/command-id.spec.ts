@@ -6,9 +6,7 @@ const failure = (kind: ErrorKind): DisplayError => ({ kind, title: '', detail: n
 
 describe('CommandIdentity', () => {
   it('mints an id when the form is entered', () => {
-    expect(new CommandIdentity().current()).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-    );
+    expect(new CommandIdentity().current()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   });
 
   it('keeps the id across a network failure, so the retry is a replay', () => {

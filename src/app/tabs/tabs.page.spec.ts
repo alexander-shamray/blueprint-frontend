@@ -19,9 +19,7 @@ async function mount(
   assistant = false,
 ): Promise<ComponentFixture<TabsPage>> {
   TestBed.resetTestingModule();
-  const user = signedIn
-    ? signal({ username: 'demo', subject: 's', permissions, expiresAt: 0 })
-    : signal(null);
+  const user = signedIn ? signal({ username: 'demo', subject: 's', permissions, expiresAt: 0 }) : signal(null);
   TestBed.configureTestingModule({
     imports: [TabsPage],
     providers: [
@@ -54,9 +52,7 @@ async function mount(
   const fixture = TestBed.createComponent(TabsPage);
   fixture.detectChanges();
   await hydrated(fixture.nativeElement);
-  expect(
-    ionicHosts(fixture.nativeElement).filter((host) => !host.classList.contains('hydrated')),
-  ).toEqual([]);
+  expect(ionicHosts(fixture.nativeElement).filter((host) => !host.classList.contains('hydrated'))).toEqual([]);
   return fixture;
 }
 
@@ -73,22 +69,13 @@ describe('TabsPage', () => {
   it('shows three tabs to a signed-out visitor', async () => {
     const tabs = (await mount([])).nativeElement.querySelectorAll('ion-tab-button');
 
-    expect([...tabs].map((t: Element) => t.getAttribute('tab'))).toEqual([
-      'products',
-      'cart',
-      'account',
-    ]);
+    expect([...tabs].map((t: Element) => t.getAttribute('tab'))).toEqual(['products', 'cart', 'account']);
   });
 
   it('adds History for anyone signed in, permissions or none — the read asks for a session only', async () => {
     const tabs = (await mount([], true)).nativeElement.querySelectorAll('ion-tab-button');
 
-    expect([...tabs].map((t: Element) => t.getAttribute('tab'))).toEqual([
-      'products',
-      'cart',
-      'orders',
-      'account',
-    ]);
+    expect([...tabs].map((t: Element) => t.getAttribute('tab'))).toEqual(['products', 'cart', 'orders', 'account']);
   });
 
   it('adds Packing for whoever holds orders:fulfil, and for nobody else', async () => {
@@ -163,9 +150,7 @@ describe('TabsPage', () => {
   });
 
   it('adds the publish tab for a holder of catalog:write', async () => {
-    const tabs = (await mount(['catalog:write'], true)).nativeElement.querySelectorAll(
-      'ion-tab-button',
-    );
+    const tabs = (await mount(['catalog:write'], true)).nativeElement.querySelectorAll('ion-tab-button');
 
     expect([...tabs].map((t: Element) => t.getAttribute('tab'))).toEqual([
       'products',

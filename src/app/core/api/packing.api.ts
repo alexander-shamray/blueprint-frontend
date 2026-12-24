@@ -3,13 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';
 import { noSuchOrder, orderPathSegment } from './order-path';
-import {
-  AmendOrderRequest,
-  CursorPage,
-  PackingOrder,
-  PackingProduct,
-  PackingQueueOrder,
-} from './types';
+import { AmendOrderRequest, CursorPage, PackingOrder, PackingProduct, PackingQueueOrder } from './types';
 
 /** `FindPackingProductsValidator.MaxQueryLength`; a longer search is a 400. */
 export const MAX_PACKING_SEARCH_LENGTH = 200;

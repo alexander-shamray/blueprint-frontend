@@ -21,9 +21,7 @@ describe('CatalogApi', () => {
   it('asks for the first page with limit=20 and no cursor parameter', () => {
     api.products(null).subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('limit')).toBe('20');
@@ -37,9 +35,7 @@ describe('CatalogApi', () => {
   it('sends the cursor when one is carried forward', () => {
     api.products('opaque-token').subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     expect(request.request.params.get('cursor')).toBe('opaque-token');
     request.flush({ items: [], nextCursor: null });
@@ -48,9 +44,7 @@ describe('CatalogApi', () => {
   it('sends a search and a sort beside the cursor when the query names them', () => {
     api.products('opaque-token', { q: 'lamp', sort: 'name' }).subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     expect(request.request.params.get('q')).toBe('lamp');
     expect(request.request.params.get('sort')).toBe('name');
@@ -61,9 +55,7 @@ describe('CatalogApi', () => {
   it('sends neither for an empty query, so the server answers its own default', () => {
     api.products(null, { q: '' }).subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products');
 
     // `q=` would be a search for nothing, and `sort` absent is newest first.
     expect(request.request.params.has('q')).toBe(false);
@@ -107,9 +99,7 @@ describe('CatalogApi', () => {
   it("asks for the seller's own first page at /mine, with no cursor parameter", () => {
     api.mine(null).subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products/mine',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products/mine');
 
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('limit')).toBe('20');
@@ -120,9 +110,7 @@ describe('CatalogApi', () => {
   it('carries the own list cursor forward', () => {
     api.mine('next-page').subscribe();
 
-    const request = controller.expectOne(
-      (r) => r.url === 'http://localhost:5000/api/v1/catalog/products/mine',
-    );
+    const request = controller.expectOne((r) => r.url === 'http://localhost:5000/api/v1/catalog/products/mine');
 
     expect(request.request.params.get('cursor')).toBe('next-page');
     request.flush({ items: [], nextCursor: null });
@@ -133,9 +121,7 @@ describe('CatalogApi', () => {
 
     api.withdraw('a/b', { commandId: '33333333-3333-3333-3333-333333333333' }).subscribe(seen);
 
-    const request = controller.expectOne(
-      'http://localhost:5000/api/v1/catalog/products/a%2Fb/withdrawal',
-    );
+    const request = controller.expectOne('http://localhost:5000/api/v1/catalog/products/a%2Fb/withdrawal');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ commandId: '33333333-3333-3333-3333-333333333333' });
 

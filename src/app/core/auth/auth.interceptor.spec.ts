@@ -31,8 +31,9 @@ describe('authInterceptor', () => {
   it('attaches the bearer token to gateway requests', () => {
     http.get('http://localhost:5000/api/v1/orders').subscribe();
 
-    expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.headers.get('Authorization'))
-      .toBe('Bearer the-token');
+    expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.headers.get('Authorization')).toBe(
+      'Bearer the-token',
+    );
   });
 
   it('attaches nothing to the Keycloak host', () => {
@@ -50,7 +51,8 @@ describe('authInterceptor', () => {
   it('attaches nothing to a host that merely starts with the same characters', () => {
     http.get('http://localhost:50001/api/v1/orders').subscribe();
 
-    expect(controller.expectOne('http://localhost:50001/api/v1/orders').request.headers.has('Authorization'))
-      .toBe(false);
+    expect(controller.expectOne('http://localhost:50001/api/v1/orders').request.headers.has('Authorization')).toBe(
+      false,
+    );
   });
 });

@@ -102,9 +102,7 @@ export class TabsPage {
     // on the document, which `host: { '(document:…)' }` is, never hears it.
     const entered = (event: Event) => this.enteredPage(event);
     document.addEventListener('ionViewDidEnter', entered, { capture: true });
-    inject(DestroyRef).onDestroy(() =>
-      document.removeEventListener('ionViewDidEnter', entered, { capture: true }),
-    );
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('ionViewDidEnter', entered, { capture: true }));
   }
 
   private enteredPage(event: Event): void {

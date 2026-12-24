@@ -47,9 +47,7 @@ async function authorization(url: string): Promise<string | null> {
     sent = request.headers.get('Authorization');
     return of(new HttpResponse({ status: 204 }));
   };
-  await firstValueFrom(
-    runInInjectionContext(injector, () => authInterceptor(new HttpRequest('GET', url), next)),
-  );
+  await firstValueFrom(runInInjectionContext(injector, () => authInterceptor(new HttpRequest('GET', url), next)));
   return sent;
 }
 

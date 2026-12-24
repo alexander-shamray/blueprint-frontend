@@ -1,6 +1,14 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, computed, effect,
-  inject, signal, untracked,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  LOCALE_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,15 +16,22 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import { merge } from 'rxjs';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonNote,
-  IonSpinner, IonTitle, IonToolbar,
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonInput,
+  IonItem,
+  IonNote,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { OrderingApi } from '@core/api/ordering.api';
 import { SavedAddressApi } from '@core/api/saved-address.api';
 import { AuthService } from '@core/auth/auth.service';
-import {
-  Address, PERMISSIONS, PlaceOrderCommand, QuoteOrderQuery, SubstitutionPolicy,
-} from '@core/api/types';
+import { Address, PERMISSIONS, PlaceOrderCommand, QuoteOrderQuery, SubstitutionPolicy } from '@core/api/types';
 import { CartStore } from '@core/cart/cart.store';
 import { CheckoutHandoff } from '@core/cart/checkout-handoff';
 import { ALREADY_COMMITTED, CommandIdentity } from '@core/commands/command-id';
@@ -43,9 +58,20 @@ const TOTAL_CHANGED = 'order.total_changed';
   selector: 'app-checkout',
   standalone: true,
   imports: [
-    IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonNote,
-    IonSpinner, IonTitle, IonToolbar, ReactiveFormsModule,
-    ErrorBannerComponent, OrderSummaryComponent,
+    IonBackButton,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonInput,
+    IonItem,
+    IonNote,
+    IonSpinner,
+    IonTitle,
+    IonToolbar,
+    ReactiveFormsModule,
+    ErrorBannerComponent,
+    OrderSummaryComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -71,19 +97,32 @@ const TOTAL_CHANGED = 'order.total_changed';
           <!-- A 400's messages sit under the control they name, and the banner keeps
                only the keys no control here owns. Each goes when its control is
                edited, since it was about the value that was sent. -->
-          <ion-item><ion-input label="Line 1" i18n-label="@@address.line1" formControlName="line1" required></ion-input></ion-item>
+          <ion-item
+            ><ion-input label="Line 1" i18n-label="@@address.line1" formControlName="line1" required></ion-input
+          ></ion-item>
           @for (message of fieldErrors().line1 ?? []; track $index) {
             <ion-note class="field-error" color="danger" data-field="line1">{{ message }}</ion-note>
           }
-          <ion-item><ion-input label="Line 2" i18n-label="@@address.line2" formControlName="line2"></ion-input></ion-item>
+          <ion-item
+            ><ion-input label="Line 2" i18n-label="@@address.line2" formControlName="line2"></ion-input
+          ></ion-item>
           @for (message of fieldErrors().line2 ?? []; track $index) {
             <ion-note class="field-error" color="danger" data-field="line2">{{ message }}</ion-note>
           }
-          <ion-item><ion-input label="City" i18n-label="@@address.city" formControlName="city" required></ion-input></ion-item>
+          <ion-item
+            ><ion-input label="City" i18n-label="@@address.city" formControlName="city" required></ion-input
+          ></ion-item>
           @for (message of fieldErrors().city ?? []; track $index) {
             <ion-note class="field-error" color="danger" data-field="city">{{ message }}</ion-note>
           }
-          <ion-item><ion-input label="Postal code" i18n-label="@@address.postalCode" formControlName="postalCode" required></ion-input></ion-item>
+          <ion-item
+            ><ion-input
+              label="Postal code"
+              i18n-label="@@address.postalCode"
+              formControlName="postalCode"
+              required
+            ></ion-input
+          ></ion-item>
           @for (message of fieldErrors().postalCode ?? []; track $index) {
             <ion-note class="field-error" color="danger" data-field="postalCode">{{ message }}</ion-note>
           }
@@ -117,7 +156,9 @@ const TOTAL_CHANGED = 'order.total_changed';
           </ion-item>
 
           <ion-item>
-            <label class="country" for="checkout-substitution" i18n="@@checkout.substitution">If something runs out</label>
+            <label class="country" for="checkout-substitution" i18n="@@checkout.substitution"
+              >If something runs out</label
+            >
             <select id="checkout-substitution" [formControl]="substitution">
               <option value="ask" i18n="@@checkout.substitutionAsk">Ask me before replacing it</option>
               <option value="allow" i18n="@@checkout.substitutionAllow">Replace it without asking</option>
@@ -126,12 +167,21 @@ const TOTAL_CHANGED = 'order.total_changed';
           </ion-item>
 
           <ion-item>
-            <ion-input label="Discount code" i18n-label="@@checkout.code" [formControl]="code"
-              [autocapitalize]="'off'"></ion-input>
+            <ion-input
+              label="Discount code"
+              i18n-label="@@checkout.code"
+              [formControl]="code"
+              [autocapitalize]="'off'"
+            ></ion-input>
           </ion-item>
 
-          <ion-button expand="block" type="button" fill="outline" (click)="quote.ask()"
-            [disabled]="form.invalid || !canPrice() || quote.asking() || rateLimit.blocked()">
+          <ion-button
+            expand="block"
+            type="button"
+            fill="outline"
+            (click)="quote.ask()"
+            [disabled]="form.invalid || !canPrice() || quote.asking() || rateLimit.blocked()"
+          >
             @if (quote.asking()) {
               <ion-spinner name="dots" aria-hidden="true"></ion-spinner>
               <ng-container i18n="@@checkout.quoting"> Getting quote…</ng-container>
@@ -148,8 +198,11 @@ const TOTAL_CHANGED = 'order.total_changed';
                §6). submitting() changes the label only. The button stays live
                while the request is out, so that a double-click still reaches the
                platform (client-architecture.md §4). -->
-          <ion-button expand="block" type="submit"
-            [disabled]="form.invalid || identity.isSpent() || !quote.current() || rateLimit.blocked()">
+          <ion-button
+            expand="block"
+            type="submit"
+            [disabled]="form.invalid || identity.isSpent() || !quote.current() || rateLimit.blocked()"
+          >
             @if (submitting()) {
               <ion-spinner name="dots" aria-hidden="true"></ion-spinner>
               <ng-container i18n="@@checkout.placing"> Placing order…</ng-container>
@@ -165,10 +218,9 @@ const TOTAL_CHANGED = 'order.total_changed';
         @if (error()?.kind === 'idReused') {
           <ion-item>
             <ion-note i18n="@@checkout.idReused">
-              This order was already placed by an earlier submission from this page, so any changes
-              you made since were not applied, and nothing was sent again. Its id cannot be shown
-              here, because this refusal does not carry it; History lists every order this account
-              has placed, this one included.
+              This order was already placed by an earlier submission from this page, so any changes you made since were
+              not applied, and nothing was sent again. Its id cannot be shown here, because this refusal does not carry
+              it; History lists every order this account has placed, this one included.
             </ion-note>
           </ion-item>
         }
@@ -176,11 +228,26 @@ const TOTAL_CHANGED = 'order.total_changed';
     </ion-content>
   `,
   styles: `
-    .field-error { display: block; padding: .25rem 1rem 0; font-size: .875rem; }
-    .country { flex: 0 0 auto; margin-right: 1rem; }
-    .save-address { margin-left: .75rem; }
-    select { flex: 1; min-height: 2.75rem; background: transparent; color: inherit;
-             border: none; font: inherit; }
+    .field-error {
+      display: block;
+      padding: 0.25rem 1rem 0;
+      font-size: 0.875rem;
+    }
+    .country {
+      flex: 0 0 auto;
+      margin-right: 1rem;
+    }
+    .save-address {
+      margin-left: 0.75rem;
+    }
+    select {
+      flex: 1;
+      min-height: 2.75rem;
+      background: transparent;
+      color: inherit;
+      border: none;
+      font: inherit;
+    }
   `,
 })
 export class CheckoutPage {
@@ -282,9 +349,7 @@ export class CheckoutPage {
   });
 
   /** Something to price and a currency to price it in; the form's own state is not a signal. */
-  protected readonly canPrice = computed(
-    () => !this.cart.isEmpty() && this.handoff.currency() !== null,
-  );
+  protected readonly canPrice = computed(() => !this.cart.isEmpty() && this.handoff.currency() !== null);
 
   /** Orders out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
@@ -397,29 +462,32 @@ export class CheckoutPage {
       return;
     }
     this.prefillHeld.set(null);
-    this.savedAddressApi.read().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (saved) => {
-        if (saved === null || this.form.dirty) return;
-        if ((this.auth.user()()?.subject ?? null) !== subject) return;
-        this.prefilled = true;
-        // Without an event, because `identity.onEdit()` would take the prefill
-        // for the buyer's own edit, and after a validation refusal mint a new id.
-        this.form.patchValue(
-          {
-            line1: saved.line1,
-            line2: saved.line2 ?? '',
-            city: saved.city,
-            postalCode: saved.postalCode,
-            country: saved.country,
-          },
-          { emitEvent: false },
-        );
-        this.quote.drop();
-        // With no event nothing else tells this OnPush view the form changed.
-        this.changeDetector.markForCheck();
-      },
-      error: () => undefined,
-    });
+    this.savedAddressApi
+      .read()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (saved) => {
+          if (saved === null || this.form.dirty) return;
+          if ((this.auth.user()()?.subject ?? null) !== subject) return;
+          this.prefilled = true;
+          // Without an event, because `identity.onEdit()` would take the prefill
+          // for the buyer's own edit, and after a validation refusal mint a new id.
+          this.form.patchValue(
+            {
+              line1: saved.line1,
+              line2: saved.line2 ?? '',
+              city: saved.city,
+              postalCode: saved.postalCode,
+              country: saved.country,
+            },
+            { emitEvent: false },
+          );
+          this.quote.drop();
+          // With no event nothing else tells this OnPush view the form changed.
+          this.changeDetector.markForCheck();
+        },
+        error: () => undefined,
+      });
   }
 
   /** Whether an order was sent; a sign-in's one replay is spent only on true. */
@@ -512,9 +580,7 @@ export class CheckoutPage {
    */
   private show(displayed: DisplayError | null): void {
     this.errorState.set(displayed);
-    this.fieldErrorsState.set(
-      displayed?.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {},
-    );
+    this.fieldErrorsState.set(displayed?.kind === 'validation' ? splitAddressErrors(displayed.fields).byField : {});
   }
 
   /**

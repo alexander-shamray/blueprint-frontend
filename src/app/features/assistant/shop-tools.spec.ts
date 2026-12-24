@@ -28,9 +28,7 @@ describe('the shop UI tools', () => {
       expect(descriptor.annotations.readOnlyHint).toBe(true);
       expect(descriptor.annotations.destructiveHint).toBe(false);
       // The action vocabulary the core refuses at registration.
-      expect(descriptor.name).not.toMatch(
-        /^(up|down|wipe|reset|replay|discard|execute|delete)$|^run_|^send_/,
-      );
+      expect(descriptor.name).not.toMatch(/^(up|down|wipe|reset|replay|discard|execute|delete)$|^run_|^send_/);
     }
   });
 

@@ -114,12 +114,7 @@ export class AssistantClient {
    * reconnects on its own; `onLost` runs only once it has given up, and
    * `HttpEventSource` says on which answers.
    */
-  follow(
-    id: string,
-    afterId: number,
-    onEvent: (event: AssistantEvent) => void,
-    onLost: () => void,
-  ): () => void {
+  follow(id: string, afterId: number, onEvent: (event: AssistantEvent) => void, onLost: () => void): () => void {
     const source = this.openStream(`${this.conversation(id)}/events?after=${afterId}`);
     for (const name of EVENT_NAMES) {
       source.addEventListener(name, (e: MessageEvent) => {
@@ -166,11 +161,7 @@ function json(method: string, body: unknown): RequestInit {
 async function problem(response: Response): Promise<AssistantProblem> {
   try {
     const body = (await response.json()) as { title?: string; detail?: string };
-    return new AssistantProblem(
-      response.status,
-      body.title ?? response.statusText,
-      body.detail ?? null,
-    );
+    return new AssistantProblem(response.status, body.title ?? response.statusText, body.detail ?? null);
   } catch {
     return new AssistantProblem(response.status, response.statusText, null);
   }
@@ -492,9 +483,7 @@ export class AssistantConversation {
         if (this.state.id !== id || !this.state.running || this.sends !== sent) return null;
         return this.tools.run(call.name, call.input);
       })
-      .then((outcome) =>
-        outcome ? this.client.answer(id, { callId: call.callId, ...outcome }) : undefined,
-      )
+      .then((outcome) => (outcome ? this.client.answer(id, { callId: call.callId, ...outcome }) : undefined))
       .catch(() => undefined);
   }
 
@@ -503,12 +492,7 @@ export class AssistantConversation {
     const id = this.state.id;
     const sent = this.sends;
     const view = id ? await this.client.read(id).catch(() => null) : null;
-    if (
-      view &&
-      sent === this.sends &&
-      view.id === this.state.id &&
-      view.lastEventId >= this.state.lastEventId
-    ) {
+    if (view && sent === this.sends && view.id === this.state.id && view.lastEventId >= this.state.lastEventId) {
       this.update({
         ...this.state,
         items: view.items,

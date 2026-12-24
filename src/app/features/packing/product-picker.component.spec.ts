@@ -37,9 +37,7 @@ describe('ProductPickerComponent', () => {
   let host: Bench<HostComponent>;
 
   const search = (query: string) =>
-    host.controller.expectOne(
-      (r) => r.url === `${PACKING}/products` && r.params.get('query') === query,
-    );
+    host.controller.expectOne((r) => r.url === `${PACKING}/products` && r.params.get('query') === query);
   const land = (items: readonly PackingProduct[], query = '') => {
     search(query).flush({ items, nextCursor: null });
     host.fixture.detectChanges();

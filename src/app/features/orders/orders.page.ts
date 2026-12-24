@@ -1,11 +1,19 @@
-import {
-  ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  IonButton, IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent, IonItem,
-  IonLabel, IonList, IonRefresher, IonRefresherContent, IonTitle, IonToolbar,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonRefresher,
+  IonRefresherContent,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/angular';
 import { OrdersApi } from '@core/api/orders.api';
 import { OrderSummary } from '@core/api/types';
@@ -27,14 +35,31 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
   selector: 'app-orders',
   standalone: true,
   imports: [
-    DatePipe, IonButton, IonContent, IonHeader, IonInfiniteScroll, IonInfiniteScrollContent,
-    IonItem, IonLabel, IonList, IonRefresher, IonRefresherContent, IonTitle, IonToolbar,
-    RouterLink, EmptyStateComponent, ErrorBannerComponent, MoneyPipe, OrderStatusComponent,
+    DatePipe,
+    IonButton,
+    IonContent,
+    IonHeader,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonRefresher,
+    IonRefresherContent,
+    IonTitle,
+    IonToolbar,
+    RouterLink,
+    EmptyStateComponent,
+    ErrorBannerComponent,
+    MoneyPipe,
+    OrderStatusComponent,
     SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header><ion-toolbar><ion-title i18n="@@orders.title">History</ion-title></ion-toolbar></ion-header>
+    <ion-header
+      ><ion-toolbar><ion-title i18n="@@orders.title">History</ion-title></ion-toolbar></ion-header
+    >
 
     <ion-content>
       <ion-refresher slot="fixed" [disabled]="rateLimit.blocked()" (ionRefresh)="refresh($event)">
@@ -44,8 +69,14 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
       @if (error() || unread()) {
-        <ion-button expand="block" fill="outline"
-          [disabled]="rateLimit.blocked()" (click)="retryLoad()" i18n="@@action.tryAgain">Try again</ion-button>
+        <ion-button
+          expand="block"
+          fill="outline"
+          [disabled]="rateLimit.blocked()"
+          (click)="retryLoad()"
+          i18n="@@action.tryAgain"
+          >Try again</ion-button
+        >
       }
 
       @if (showSkeleton()) {
@@ -53,15 +84,18 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
       }
 
       @if (isEmpty()) {
-        <app-empty-state heading="No orders yet" i18n-heading="@@orders.emptyHeading"
-          icon="receipt-outline" message="Orders you place from the cart appear here."
-          i18n-message="@@orders.emptyMessage" />
+        <app-empty-state
+          heading="No orders yet"
+          i18n-heading="@@orders.emptyHeading"
+          icon="receipt-outline"
+          message="Orders you place from the cart appear here."
+          i18n-message="@@orders.emptyMessage"
+        />
       }
 
       <ion-list>
         @for (order of orders(); track order.orderId) {
-          <ion-item [routerLink]="['/tabs/orders', order.orderId]" [detail]="true"
-            data-testid="order-row">
+          <ion-item [routerLink]="['/tabs/orders', order.orderId]" [detail]="true" data-testid="order-row">
             <ion-label>
               <h2>{{ headline(order) }}</h2>
               <p>
@@ -90,7 +124,11 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
     </ion-content>
   `,
   styles: `
-    .end { text-align: center; color: var(--ion-color-medium); padding: 1rem; }
+    .end {
+      text-align: center;
+      color: var(--ion-color-medium);
+      padding: 1rem;
+    }
   `,
 })
 export class OrdersPage {
@@ -200,8 +238,6 @@ export class OrdersPage {
     if (order.lines.length === 0) {
       return $localize`:@@orders.noDetails:Order details not recorded yet`;
     }
-    return order.lines
-      .map((line) => line.productName ?? $localize`:@@orders.unnamed:Unnamed product`)
-      .join(', ');
+    return order.lines.map((line) => line.productName ?? $localize`:@@orders.unnamed:Unnamed product`).join(', ');
   }
 }

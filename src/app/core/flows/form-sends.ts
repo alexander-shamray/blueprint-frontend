@@ -35,8 +35,7 @@ export class FormSends {
   sent(commandId: string): () => boolean {
     const sender = this.subject();
     const sameEntry = this.entry();
-    const still = (): boolean =>
-      sameEntry() && this.identity.current() === commandId && this.subject() === sender;
+    const still = (): boolean => sameEntry() && this.identity.current() === commandId && this.subject() === sender;
 
     this.unanswered.add(still);
     return () => {

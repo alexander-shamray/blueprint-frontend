@@ -33,10 +33,7 @@ describe('CartStore', () => {
   beforeEach(() => {
     write = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
-      providers: [
-        CartStore,
-        { provide: CartPersistence, useValue: { read: async () => [], write } },
-      ],
+      providers: [CartStore, { provide: CartPersistence, useValue: { read: async () => [], write } }],
     });
     store = TestBed.inject(CartStore);
   });
@@ -197,10 +194,7 @@ describe('CartStore', () => {
     const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
-        CartStore,
-        { provide: CartPersistence, useValue: { read: async () => stored, write } },
-      ],
+      providers: [CartStore, { provide: CartPersistence, useValue: { read: async () => stored, write } }],
     });
 
     const restored = TestBed.inject(CartStore);
@@ -233,10 +227,7 @@ describe('CartStore', () => {
     const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
-        CartStore,
-        { provide: CartPersistence, useValue: { read: async () => stored, write } },
-      ],
+      providers: [CartStore, { provide: CartPersistence, useValue: { read: async () => stored, write } }],
     });
 
     const restored = TestBed.inject(CartStore);
@@ -252,10 +243,7 @@ describe('CartStore', () => {
     const stored = [RESTORED];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [
-        CartStore,
-        { provide: CartPersistence, useValue: { read: async () => stored, write } },
-      ],
+      providers: [CartStore, { provide: CartPersistence, useValue: { read: async () => stored, write } }],
     });
 
     const restored = TestBed.inject(CartStore);

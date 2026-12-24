@@ -137,10 +137,7 @@ describe('RateLimitWindows', () => {
   it('stops its interval when the injector that owns it is destroyed', () => {
     // Provided in the child and not inherited, so the instance under test takes
     // its `DestroyRef` from the injector this test destroys.
-    const injector = createEnvironmentInjector(
-      [RateLimitWindows],
-      TestBed.inject(EnvironmentInjector),
-    );
+    const injector = createEnvironmentInjector([RateLimitWindows], TestBed.inject(EnvironmentInjector));
     const owned = injector.get(RateLimitWindows).forPartition('authenticated');
     owned.open(rateLimited(30));
 

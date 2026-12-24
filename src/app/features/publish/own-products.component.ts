@@ -1,13 +1,28 @@
 import {
-  ChangeDetectionStrategy, Component, Signal, WritableSignal, computed, effect, inject, signal,
+  ChangeDetectionStrategy,
+  Component,
+  Signal,
+  WritableSignal,
+  computed,
+  effect,
+  inject,
+  signal,
   untracked,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  IonButton, IonInfiniteScroll, IonInfiniteScrollContent, IonInput, IonItem, IonLabel, IonList,
-  IonListHeader, IonNote, IonThumbnail,
+  IonButton,
+  IonInfiniteScroll,
+  IonInfiniteScrollContent,
+  IonInput,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonListHeader,
+  IonNote,
+  IonThumbnail,
 } from '@ionic/angular';
 import { CatalogApi } from '@core/api/catalog.api';
 import { OwnProduct, PERMISSIONS } from '@core/api/types';
@@ -47,20 +62,41 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
   selector: 'app-own-products',
   standalone: true,
   imports: [
-    DatePipe, IonButton, IonInfiniteScroll, IonInfiniteScrollContent, IonInput, IonItem, IonLabel,
-    IonList, IonListHeader, IonNote, IonThumbnail, ReactiveFormsModule, EmptyStateComponent,
-    ErrorBannerComponent, MoneyPipe, SkeletonListComponent,
+    DatePipe,
+    IonButton,
+    IonInfiniteScroll,
+    IonInfiniteScrollContent,
+    IonInput,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonListHeader,
+    IonNote,
+    IonThumbnail,
+    ReactiveFormsModule,
+    EmptyStateComponent,
+    ErrorBannerComponent,
+    MoneyPipe,
+    SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ion-list-header><h2 i18n="@@own.title">Your products</h2></ion-list-header>
 
-    <app-error-banner [error]="actionError() ?? error() ?? rateLimit.refusal()"
-      [retryInSeconds]="rateLimit.remaining()" />
+    <app-error-banner
+      [error]="actionError() ?? error() ?? rateLimit.refusal()"
+      [retryInSeconds]="rateLimit.remaining()"
+    />
 
     @if (error()) {
-      <ion-button expand="block" fill="outline"
-        [disabled]="rateLimit.blocked()" (click)="retryLoad()" i18n="@@action.tryAgain">Try again</ion-button>
+      <ion-button
+        expand="block"
+        fill="outline"
+        [disabled]="rateLimit.blocked()"
+        (click)="retryLoad()"
+        i18n="@@action.tryAgain"
+        >Try again</ion-button
+      >
     }
 
     @if (showSkeleton()) {
@@ -68,9 +104,13 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
     }
 
     @if (isEmpty()) {
-      <app-empty-state heading="Nothing published yet" i18n-heading="@@products.emptyHeading"
-        icon="cloud-upload-outline" message="Products you publish from this account appear here."
-        i18n-message="@@own.emptyMessage" />
+      <app-empty-state
+        heading="Nothing published yet"
+        i18n-heading="@@products.emptyHeading"
+        icon="cloud-upload-outline"
+        message="Products you publish from this account appear here."
+        i18n-message="@@own.emptyMessage"
+      />
     }
 
     <ion-list>
@@ -90,7 +130,9 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
               <ion-note data-testid="unpriced" i18n="@@own.unpriced">No price yet</ion-note>
             }
             @if (product.withdrawnAt; as withdrawnAt) {
-              <p class="withdrawn" data-testid="withdrawn" i18n="@@own.withdrawn">Withdrawn {{ withdrawnAt | date: 'medium' }}</p>
+              <p class="withdrawn" data-testid="withdrawn" i18n="@@own.withdrawn">
+                Withdrawn {{ withdrawnAt | date: 'medium' }}
+              </p>
             } @else if (product.status === 'Draft') {
               <p data-testid="draft" i18n="@@own.draft">Draft, not on sale</p>
             } @else {
@@ -106,21 +148,31 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
                 picker, and the amount goes out as typed.
               -->
               <div slot="end" class="reprice" role="group" [attr.aria-label]="repriceLabel(product.name)">
-                <ion-input type="number" inputmode="decimal" [formControl]="priceControl"
-                  [autofocus]="true" [label]="newPriceLabel(product.currency)"
-                  data-testid="price-input"></ion-input>
+                <ion-input
+                  type="number"
+                  inputmode="decimal"
+                  [formControl]="priceControl"
+                  [autofocus]="true"
+                  [label]="newPriceLabel(product.currency)"
+                  data-testid="price-input"
+                ></ion-input>
                 @for (message of priceMessages(); track $index) {
-                  <ion-note class="field-error" color="danger" data-field="amount"
-                    role="alert">{{ message }}</ion-note>
+                  <ion-note class="field-error" color="danger" data-field="amount" role="alert">{{ message }}</ion-note>
                 }
                 @if (isRepricing(product)) {
                   <ion-note data-testid="repricing" role="status" i18n="@@own.saving">Saving…</ion-note>
                 }
-                <ion-button fill="solid" data-testid="confirm-reprice"
+                <ion-button
+                  fill="solid"
+                  data-testid="confirm-reprice"
                   [disabled]="priceControl.invalid || rateLimit.blocked()"
-                  (click)="reprice(product)" i18n="@@own.save">Save</ion-button>
-                <ion-button fill="clear" data-testid="cancel-reprice" (click)="cancelReprice()"
-                  i18n="@@own.cancel">Cancel</ion-button>
+                  (click)="reprice(product)"
+                  i18n="@@own.save"
+                  >Save</ion-button
+                >
+                <ion-button fill="clear" data-testid="cancel-reprice" (click)="cancelReprice()" i18n="@@own.cancel"
+                  >Cancel</ion-button
+                >
               </div>
             } @else if (confirming() === product.productId) {
               <div slot="end" class="confirm" role="group" [attr.aria-label]="withdrawLabel(product.name)">
@@ -129,21 +181,38 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
                 } @else {
                   <ion-note i18n="@@own.confirm">Withdraw for good?</ion-note>
                 }
-                <ion-button fill="solid" color="danger" data-testid="confirm-withdraw"
-                  [disabled]="rateLimit.blocked()" (click)="withdraw(product)"
-                  i18n="@@own.withdraw">Withdraw</ion-button>
+                <ion-button
+                  fill="solid"
+                  color="danger"
+                  data-testid="confirm-withdraw"
+                  [disabled]="rateLimit.blocked()"
+                  (click)="withdraw(product)"
+                  i18n="@@own.withdraw"
+                  >Withdraw</ion-button
+                >
                 <ion-button fill="clear" (click)="cancelWithdraw()" i18n="@@own.keep">Keep</ion-button>
               </div>
             } @else {
               <!-- A draft with no price has no currency to send it in, so no reprice. -->
               @if (product.currency !== null) {
-                <ion-button slot="end" fill="clear" data-testid="reprice"
+                <ion-button
+                  slot="end"
+                  fill="clear"
+                  data-testid="reprice"
                   (click)="askToReprice(product)"
-                  i18n="@@own.reprice">Reprice</ion-button>
+                  i18n="@@own.reprice"
+                  >Reprice</ion-button
+                >
               }
-              <ion-button slot="end" fill="clear" color="danger" data-testid="withdraw"
+              <ion-button
+                slot="end"
+                fill="clear"
+                color="danger"
+                data-testid="withdraw"
                 (click)="askToWithdraw(product)"
-                i18n="@@own.withdraw">Withdraw</ion-button>
+                i18n="@@own.withdraw"
+                >Withdraw</ion-button
+              >
             }
           }
         </ion-item>
@@ -151,9 +220,7 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
     </ion-list>
 
     @if (reachedEnd()) {
-      <p class="end" data-testid="end-of-own-list" i18n="@@own.end">
-        That is everything this account has published.
-      </p>
+      <p class="end" data-testid="end-of-own-list" i18n="@@own.end">That is everything this account has published.</p>
     }
 
     <ion-infinite-scroll [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
@@ -161,11 +228,29 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
     </ion-infinite-scroll>
   `,
   styles: `
-    .withdrawn { color: var(--ion-color-medium); }
-    .confirm { display: flex; align-items: center; gap: .25rem; }
-    .reprice { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-    .field-error { display: block; font-size: .875rem; }
-    .end { text-align: center; color: var(--ion-color-medium); padding: 1rem; }
+    .withdrawn {
+      color: var(--ion-color-medium);
+    }
+    .confirm {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .reprice {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .field-error {
+      display: block;
+      font-size: 0.875rem;
+    }
+    .end {
+      text-align: center;
+      color: var(--ion-color-medium);
+      padding: 1rem;
+    }
   `,
 })
 export class OwnProductsComponent {
@@ -444,8 +529,7 @@ export class OwnProductsComponent {
    */
   private signInAndReplay(key: string, send: () => boolean): void {
     const changesAtRefusal = this.subjectChanges;
-    const awaited = (): boolean =>
-      [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
+    const awaited = (): boolean => [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
 
     this.replay.signInAndReplay({
       key,
@@ -562,19 +646,14 @@ export class OwnProductsComponent {
 
           // Spec §6's 401 row, as a withdrawal answers it.
           if (displayed.kind === 'signIn') {
-            this.signInAndReplay(`price:${product.productId}`, () =>
-              this.sendReprice(product, amount),
-            );
+            this.signInAndReplay(`price:${product.productId}`, () => this.sendReprice(product, amount));
             return;
           }
 
           // 422 (`product.withdrawn`, `product.currency_fixed`) and 404 (a
           // product this account does not own): the row on screen is stale, so
           // the editor closes, the list is read again and the banner says why.
-          if (
-            displayed.kind === 'rule' ||
-            (failure instanceof HttpErrorResponse && failure.status === 404)
-          ) {
+          if (displayed.kind === 'rule' || (failure instanceof HttpErrorResponse && failure.status === 404)) {
             this.finishPricing(product.productId);
             this.reload();
           }
@@ -629,11 +708,7 @@ export class OwnProductsComponent {
   }
 
   /** Moves one product's count of requests out by a step, and drops the entry at zero. */
-  private adjustCount(
-    counts: WritableSignal<ReadonlyMap<string, number>>,
-    productId: string,
-    step: 1 | -1,
-  ): void {
+  private adjustCount(counts: WritableSignal<ReadonlyMap<string, number>>, productId: string, step: 1 | -1): void {
     counts.update((current) => {
       const next = new Map(current);
       const count = Math.max(0, (next.get(productId) ?? 0) + step);
