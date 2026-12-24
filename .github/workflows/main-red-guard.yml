@@ -32,6 +32,11 @@ run-name: >-
 
 permissions: {}
 
+# Dispatched on `main`, this run runs a pull request's code where a cache it saved would be
+# `main`'s. Capped here, no job of it saves one, `ci.yml`'s called jobs included, whatever action
+# or step asks; tools/cache-scope/README.md owns the rule and its suite holds this line.
+cache-mode: read
+
 jobs:
   # The harness legs decision is the merge's own copy, as the pull request's run read it, so it
   # runs here, apart from the guard's decision: only `sha`, set before it, and its `test`, which
