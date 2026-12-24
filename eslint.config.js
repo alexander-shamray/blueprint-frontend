@@ -35,9 +35,9 @@ module.exports = defineConfig([
     },
   },
   {
-    // The files already past the limit when the rule came in, and those the first formatting of the whole tree
-    // took past it. One is removed from here when it is split, which `lint-coverage.spec.ts` asks for, and none is
-    // added: a new file that reaches the limit is split instead.
+    // The files already past the limit when the rule came in, and those that Prettier's first run over
+    // every `.ts` and `.html` file took past it. One is removed from here when it is split, which
+    // `lint-coverage.spec.ts` asks for, and none is added: a new file that reaches the limit is split instead.
     files: [
       'src/app/core/assistant/assistant-client.spec.ts',
       'src/app/core/assistant/assistant-client.ts',
