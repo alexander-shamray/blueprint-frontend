@@ -26,24 +26,32 @@ class ScopeError(Exception):
 
 
 def code(text):
-    """The text without comments, a shell line's continuation or an expression on a key's next line."""
+    """The text without comment lines, with a shell line's continuation and a key's next-line expression joined.
+
+    A trailing comment stays, since a ` #` inside a quoted word starts none and code may follow it.
+    """
     lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
     joined = re.sub(r"\\\n\s*", " ", "\n".join(lines))
     joined = re.sub(r":[ \t]*\n\s+(?=[\"']?\$\{\{)", ": ", joined)
-    return re.sub(r"\s+#.*$", "", joined, flags=re.MULTILINE) + "\n"
+    return joined + "\n"
+
+
+def bare(text):
+    """The text cut at each ` #`, for a line whose value holds no quoted word."""
+    return re.sub(r"[ \t]+#.*$", "", text, flags=re.MULTILINE)
 
 
 def values(text, key):
     """Each value `key` is given at any depth, in block or flow style, unquoted."""
     found = re.findall(
         rf"(?:^|[\s{{,])[\"']?{re.escape(key)}[\"']?[ \t]*:(?=\s)[ \t]*(\$\{{\{{.*?\}}\}}|[^\n,}}]*)(.*)", text)
-    return [(head + ("" if tail.lstrip()[:1] in ("", ",", "}") else tail)).strip().strip("\"'")
+    return [bare(head + ("" if bare(tail).lstrip()[:1] in ("", ",", "}") else tail)).strip().strip("\"'")
             for head, tail in found]
 
 
 def triggers(text):
     """The events of the `on` key, written as one word, a list or a mapping."""
-    match = re.search(r"^[\"']?on[\"']?:[ \t]*(.*)\n((?:[ \t]+.*\n|-.*\n|[ \t]*\n)*)", text, re.MULTILINE)
+    match = re.search(r"^[\"']?on[\"']?:[ \t]*(.*)\n((?:[ \t]+.*\n|-.*\n|[ \t]*\n)*)", bare(text), re.MULTILINE)
     if match is None:
         raise ScopeError("it has no `on` key this reads")
     inline, block = match.group(1).strip(), match.group(2)
@@ -98,7 +106,7 @@ def judge(workflows):
         runs = own == "direct" or own == "input" and "workflow_dispatch" in events
         if not events or not runs and not any(foreign(texts[callee]) for callee in reach):
             continue
-        if not re.search(r"^[\"']?cache-mode[\"']?:[ \t]+[\"']?(?:read|none)[\"']?[ \t]*$", text, re.MULTILINE):
+        if not re.search(r"^[\"']?cache-mode[\"']?:[ \t]+[\"']?(?:read|none)[\"']?[ \t]*$", bare(text), re.MULTILINE):
             problems.append(f"{name}: runs a commit its event does not name, on {', '.join(sorted(events))}, "
                             "and sets no workflow-level `cache-mode: read`")
         for source in sorted({name} | reach):
