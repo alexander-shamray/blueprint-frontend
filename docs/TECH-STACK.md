@@ -155,6 +155,8 @@ each proves.
   ([`tools/lockfile-check/`](../tools/lockfile-check/README.md),
   [`verification-metadata.xml`](../android/gradle/verification-metadata.xml),
   [`dependabot.yml`](../.github/dependabot.yml), §14, §15).
+- **Code scanning** with CodeQL, over the TypeScript, the Python and the
+  workflows ([`codeql.yml`](../.github/workflows/codeql.yml), §14).
 - **A bundle budget** that fails the production build
   ([`angular.json`](../angular.json), §13).
 - **A release check** that refuses a bundle still naming placeholder hosts, or

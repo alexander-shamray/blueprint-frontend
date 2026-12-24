@@ -2171,6 +2171,17 @@ and are no check a pull request waits on; the suite of its runner, which needs
 no stack, runs on a pull request that touches a path `game-day.yml`'s `paths`
 filter names, `src/` among them for the lines the scenarios cite.
 
+**Code scanning is a workflow of its own too** (#956).
+`.github/workflows/codeql.yml` runs CodeQL over the TypeScript, the Python and
+the workflows. A pull request analyses only the languages its files reach, so
+its `Analyze` checks are not among those `docs/harness-local.md` *Ship checks*
+says `/ship` step 6's wait must find, while a red one still stops the merge. A
+push to `main` and a weekly run analyse all three, which keeps the baseline a
+pull request's alerts are compared with. **Kotlin and Swift are left out**:
+CodeQL reads neither without building it, so each would repeat the `android` or
+`ios-build` job's compile, Swift's on a macOS runner, to read the few files of
+native code the two shells hold.
+
 ---
 
 ## 15. The native shell: one scheme, two origins, and a round trip nobody has run
