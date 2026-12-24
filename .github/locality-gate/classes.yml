@@ -49,6 +49,7 @@ D:
   - 'AGENTS.md'
   - 'README.md'
   - '.editorconfig'
+  - '.git-blame-ignore-revs'
   - '.gitattributes'
   - '.gitignore'
   - '.codeindexignore'
