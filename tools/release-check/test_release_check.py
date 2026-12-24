@@ -5,7 +5,6 @@
 
 import contextlib
 import io
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -192,11 +191,23 @@ class TheCspCheck(unittest.TestCase):
         html = shell(APPEARANCE, extra=f"<script type=\"module\">{CRITICAL}</script>")
         self.assertEqual(([CRITICAL], []), csp_mismatch(html))
 
+    def test_a_script_is_read_to_every_end_tag_a_browser_takes(self):
+        for end in ("</script >", "</SCRIPT>", "</script\t\n x>", "</script/>"):
+            with self.subTest(end=end):
+                html = shell(APPEARANCE, extra=f"<script>{CRITICAL}{end}")
+                self.assertEqual(([CRITICAL], []), csp_mismatch(html))
+
+    def test_a_script_after_every_comment_end_a_browser_takes_is_read(self):
+        for comment in ("<!-- x --!>", "<!-->", "<!--->"):
+            with self.subTest(comment=comment):
+                extra = f"{comment}<script>{CRITICAL}</script><!-- y -->"
+                self.assertEqual(([CRITICAL], []), csp_mismatch(shell(APPEARANCE, extra=extra)))
+
     def test_a_policy_in_a_comment_is_not_the_policy(self):
         # `shell` writes a commented `script-src *` before the real one: counted, it would
         # make two policies, and read, it would admit everything.
         self.assertEqual(([], []), csp_mismatch(shell(APPEARANCE)))
-        commented_only = re.sub(r"-->.*", "--></head></html>", shell(APPEARANCE), flags=re.S)
+        commented_only = shell(APPEARANCE).partition("-->")[0] + "--></head></html>"
         with self.assertRaises(release_check.Unreadable):
             csp_mismatch(commented_only)
 
