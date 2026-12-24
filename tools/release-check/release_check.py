@@ -88,12 +88,13 @@ def placeholder_files(roots):
     return found
 
 
-COMMENT = re.compile(r"<!--.*?-->", re.S)
+# Each closes where a browser closes it, so no live script hides past an end it would take.
+COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)", re.S)
 META = re.compile(
     r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']Content-Security-Policy[\"'][^>]*>", re.I
 )
 CONTENT = re.compile(r"\bcontent\s*=\s*(\"([^\"]*)\"|'([^']*)')", re.I)
-SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)
+SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", re.I | re.S)
 SRC = re.compile(r"\bsrc\s*=", re.I)
 
 
