@@ -1940,8 +1940,8 @@ browser caches from the repository's allowance.
 > one shard ran slower alike.
 >
 > *Start the platform* no longer pulls everything, builds, and then boots.
-> Keycloak, which every service with a port waits on, was 69 seconds of one
-> start's 174, so it, the broker and SQL Server are built or pulled first and
+> Keycloak, which the gateway, the BFF and most of the APIs wait on, was 69
+> seconds of one start's 174, so it, the broker and SQL Server are built or pulled first and
 > boot while the rest is pulled. Building them beside the whole pull was tried
 > and gained nothing, since unpacking images waits on the disk. The browsers
 > start while the services boot, and *Wait for the platform* reads how that
