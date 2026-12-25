@@ -309,9 +309,14 @@ jobs:
     # for GitHub's default limit (docs/testing.md). Headroom over the usual
     # run, not a duration.
     timeout-minutes: 5
+    # `actions: read` is for the times, which come from main's runs.
+    permissions:
+      actions: read
+      contents: read
     outputs:
       test: ${{ steps.reach.outputs.test }}
       lint: ${{ steps.lint.outputs.lint }}
+      times: ${{ steps.times.outputs.times }}
     steps:
       # Empty but under main-red-guard.yml's call, which leaves the event's own ref.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -392,9 +397,20 @@ jobs:
       - name: Test the e2e decision
         working-directory: tools/e2e-reach
         run: python -m unittest
+      # Read once and handed to every shard, since two that read for themselves could divide the
+      # suite by different runs and leave a spec out; tools/e2e-shards/README.md owns the rule.
+      - name: Read how long each spec takes on main
+        id: times
+        if: steps.reach.outputs.test == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          times=$(python tools/e2e-shards/e2e_shards.py times)
+          echo "times=$times" | tee -a "$GITHUB_OUTPUT"
 
-  # One runner per Playwright shard, each with a stack of its own; the specs in a shard still run
-  # one at a time, for the reason playwright.config.ts gives. The required check is `e2e`, below.
+  # One runner per shard, each with a stack of its own; the specs in a shard still run one at a
+  # time, for the reason playwright.config.ts gives. The required check is `e2e`, below.
   e2e-shard:
     needs: e2e-reach
     if: needs.e2e-reach.outputs.test == 'true'
@@ -413,6 +429,9 @@ jobs:
     env:
       BLUEPRINT_REGISTRY: ghcr.io/alexander-shamray/blueprint-backend
       BLUEPRINT_TAG: main
+      SHARD: ${{ matrix.shard }}
+      TOTAL: ${{ strategy.job-total }}
+      E2E_TIMES: ${{ needs.e2e-reach.outputs.times }}
     # Needs Docker and the backend checkout. Not continue-on-error: a smoke
     # that is allowed to fail is a smoke nobody reads.
     steps:
@@ -535,7 +554,28 @@ jobs:
           echo "The gateway never became ready." >&2
           exit 1
 
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Choose this shard's specs
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-listing.json
+        run: |
+          npm run e2e -- --list --reporter=json
+          python3 tools/e2e-shards/e2e_shards.py plan "$SHARD" "$TOTAL" \
+            "$PLAYWRIGHT_JSON_OUTPUT_FILE" | tee "$RUNNER_TEMP/e2e-plan.txt"
+          test -s "$RUNNER_TEMP/e2e-plan.txt"
+      - env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-report.json
+        run: npm run e2e -- --test-list="$RUNNER_TEMP/e2e-plan.txt" --reporter=dot,json
+      # Fails a shard whose run is not its plan, since a list that matches nothing passes.
+      - name: Hold the run to the plan, and keep its times
+        run: |
+          python3 tools/e2e-shards/e2e_shards.py record "$SHARD" "$TOTAL" \
+            "$RUNNER_TEMP/e2e-listing.json" "$RUNNER_TEMP/e2e-report.json" > "$RUNNER_TEMP/e2e-times.json"
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-times-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-times.json
+          overwrite: true
 
       - if: always()
         working-directory: blueprint-backend
@@ -787,6 +827,10 @@ jobs:
       # tools/playwright-image/README.md owns what this holds the browsers' image to.
       - name: Test the Playwright image's pin
         working-directory: tools/playwright-image
+        run: python -m unittest
+      # tools/e2e-shards/README.md owns how the suite is divided between the shards.
+      - name: Test the e2e shards' division
+        working-directory: tools/e2e-shards
         run: python -m unittest
       # tools/main-red-guard/README.md owns what main-red-guard.yml runs at merge time.
       - name: Test the main-red guard's decision
@@ -1134,5 +1178,5 @@ jobs:
           # those `gate-suites-all` runs, by name. Every other suite is filed `harness`: the managed
           # gates' and those under .claude/scripts, local ones too.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: '@(test_harness_slices|test_playwright_image|test_guard|test_cache_scope).*'
+          CODE_TESTS: '@(test_e2e_shards|test_harness_slices|test_playwright_image|test_guard|test_cache_scope).*'
         run: bash .github/main-red/record.sh "$ISSUE"

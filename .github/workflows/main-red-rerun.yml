@@ -219,5 +219,5 @@ jobs:
           ISSUE: ${{ steps.file.outputs.issue }}
           # As ci.yml's `main-red` job names them.
           CODE_JOBS: '@(web|audit|e2e-reach)'
-          CODE_TESTS: '@(test_harness_slices|test_playwright_image|test_guard|test_cache_scope).*'
+          CODE_TESTS: '@(test_e2e_shards|test_harness_slices|test_playwright_image|test_guard|test_cache_scope).*'
         run: bash .github/main-red/record.sh "$ISSUE"
