@@ -108,6 +108,24 @@ describe('WebAuthStrategy', () => {
     expect(strategy.accessToken()).toBe(token);
   });
 
+  it('keeps a message from another origin from the listeners that come after, and passes its own on', () => {
+    const heard = vi.fn();
+    window.addEventListener('message', heard);
+    const post = (origin: string) =>
+      window.dispatchEvent(new MessageEvent('message', { data: '#error=login_required', origin }));
+
+    post('https://opener.test');
+    expect(heard).not.toHaveBeenCalled();
+    post(location.origin);
+    expect(heard).toHaveBeenCalledOnce();
+
+    // The guard goes with the strategy, or each test's would outlive it.
+    TestBed.resetTestingModule();
+    post('https://opener.test');
+    expect(heard).toHaveBeenCalledTimes(2);
+    window.removeEventListener('message', heard);
+  });
+
   // What silentRefresh() rejects with: the callback's own error event, wrapped.
   const answered = (error: string) =>
     new OAuthErrorEvent('silent_refresh_error', new OAuthErrorEvent('code_error', {}, { error }));

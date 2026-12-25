@@ -1,4 +1,4 @@
-import { Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { AuthConfig, OAuthErrorEvent, OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { ENVIRONMENT } from '@alexander-shamray/blueprint-core';
 import { AuthService, CurrentUser } from './auth.service';
@@ -41,6 +41,10 @@ export class HybridOAuthStorage implements OAuthStorage {
   }
 }
 
+function dropForeignMessage(event: MessageEvent): void {
+  if (event.origin !== location.origin) event.stopImmediatePropagation();
+}
+
 /**
  * The browser half of spec §4.1. The realm issues `web-app` no refresh token, so
  * tokens live in memory, a reload signs the user out, and renewal is a silent
@@ -69,6 +73,15 @@ export class WebAuthStrategy extends AuthService {
 
   /** Fraction of the token's life at which the silent renewal fires (spec §4.1). */
   private static readonly RENEW_AT = 0.75;
+
+  constructor() {
+    super();
+    // The library's own listener takes a renewal's answer from any origin, so a page
+    // that opened this one could post `login_required` and end the session. Capturing,
+    // and here before any renewal, this one runs first (client-architecture.md §2).
+    window.addEventListener('message', dropForeignMessage, { capture: true });
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('message', dropForeignMessage, { capture: true }));
+  }
 
   async initialize(): Promise<void> {
     const config: AuthConfig = {
