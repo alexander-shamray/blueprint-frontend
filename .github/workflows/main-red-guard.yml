@@ -136,7 +136,7 @@ jobs:
       harness: ${{ steps.decide.outputs.harness }}
       causes: ${{ steps.decide.outputs.causes }}
     steps:
-      # Whole history, so the merge's parents and `since` are both here.
+      # Whole history, so the merge's parents, `since` and this run's `main` are all here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.legs.outputs.sha }}
@@ -148,8 +148,8 @@ jobs:
           python-version: '3.12'
 
       # The e2e verdict asked as ci.yml asked it on this merge, by the base's copy; the guard
-      # decides by the base's copy too, so no pull request edits its own guard away. Once the
-      # base holds guard.py, nothing here runs the merge's code.
+      # decides by `main`'s, so no pull request edits its own guard away and none runs one too old
+      # to refuse a merge built before `main` moved. Nothing here runs the merge's code.
       - name: Decide what the pull request's own run skipped
         id: decide
         env:
@@ -164,12 +164,8 @@ jobs:
             e2e=$(GITHUB_EVENT_NAME=pull_request python "$RUNNER_TEMP/e2e_reach.py")
           fi
           echo "the pull request's run: e2e $e2e, off-Linux harness legs test=$LEGS"
-          guard=tools/main-red-guard/guard.py
-          if git cat-file -e "HEAD^1:$guard" 2>/dev/null; then
-            git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"
-            guard=$RUNNER_TEMP/guard.py
-          fi
-          python "$guard" --e2e-tested "${e2e#test=}" \
+          git show "$GITHUB_SHA:tools/main-red-guard/guard.py" > "$RUNNER_TEMP/guard.py"
+          python "$RUNNER_TEMP/guard.py" --main "$GITHUB_SHA" --e2e-tested "${e2e#test=}" \
             --harness-tested "$LEGS" --since "$SINCE" | tee -a "$GITHUB_OUTPUT"
 
   # `main`'s own `ci.yml`, the run being dispatched there, called for the legs the decision names;

@@ -12,7 +12,10 @@ import sys
 from pathlib import Path
 
 CAUSES = ".github/main-red-guard/causes.json"
+CI = ".github/workflows/ci.yml"
 RUNNERS = ("ubuntu-latest", "macos-latest", "windows-latest")
+# `.claude/scripts/main-red-guard.sh` answers an error holding these words with a rebase, not a stop.
+REBASE = "rebase the branch onto main"
 
 
 class GuardError(Exception):
@@ -52,12 +55,24 @@ def since_paths(root: Path, since: str) -> list[str] | None:
     return None if out is None else _names(out)
 
 
-def load_causes(root: Path) -> list[dict]:
-    """The causes as the merge's first parent holds them, so a pull request's own edit to the
+def is_older(root: Path, newest: str) -> bool:
+    """Whether the merge lacks `main`'s `newest`, refused where the head no longer merges with it:
+    GitHub does not build a merge ref again when `main` moves."""
+    if _git(root, "rev-parse", "--verify", "--quiet", f"{newest}^{{commit}}") is None:
+        raise GuardError(f"this clone lacks main's {newest}")
+    if _git(root, "merge-base", "--is-ancestor", newest, "HEAD^1") is not None:
+        return False
+    if _git(root, "merge-tree", "--write-tree", newest, "HEAD^2") is None:
+        raise GuardError(f"the head does not merge with main's {newest}: {REBASE}")
+    return True
+
+
+def load_causes(root: Path, base: str = "HEAD^1") -> list[dict]:
+    """The causes as `base`, a commit of `main`, holds them, so a pull request's own edit to the
     file takes effect once it lands; a base holding no file holds no cause."""
-    if _git(root, "cat-file", "-e", f"HEAD^1:{CAUSES}") is None:
+    if _git(root, "cat-file", "-e", f"{base}:{CAUSES}") is None:
         return []
-    text = _git(root, "show", f"HEAD^1:{CAUSES}")
+    text = _git(root, "show", f"{base}:{CAUSES}")
     if text is None:
         raise GuardError(f"{CAUSES}: git could not read the base's copy")
     return parse_causes(text)
@@ -89,21 +104,26 @@ def parse_causes(text: str) -> list[dict]:
     return causes
 
 
-def decide(root: Path, e2e_tested: bool, harness_tested: bool, since: str = "") -> dict:
+def decide(root: Path, e2e_tested: bool, harness_tested: bool, since: str = "",
+           newest: str = "HEAD^1") -> dict:
     """The legs the pull request's run skipped, and the causes, for the merge ref at `root`.
 
     `e2e_tested` and `harness_tested` are that run's own verdicts. `since` narrows what is run to
     what changed after it, never whether that run skipped a leg: it decided over the whole merge.
+    A merge older than `main`'s `newest` is refused where `main` has since changed what is to run.
     """
     paths = merge_paths(root)
+    older = is_older(root, newest)
     if since:
         delta = since_paths(root, since)
         paths = paths if delta is None else delta
-    causes = [cause for cause in load_causes(root)
+    causes = [cause for cause in load_causes(root, newest if older else "HEAD^1")
               if any(path.startswith(tuple(cause["paths"])) for path in paths)]
-    return {"e2e": bool(paths) and not e2e_tested,
-            "harness": bool(paths) and not harness_tested,
-            "causes": causes}
+    e2e, harness = bool(paths) and not e2e_tested, bool(paths) and not harness_tested
+    for runs, path in ((e2e or harness, CI), (causes, CAUSES)):
+        if older and runs and _git(root, "diff", "--quiet", "HEAD^1", newest, "--", path) is None:
+            raise GuardError(f"main has changed {path} since this merge was built: {REBASE}")
+    return {"e2e": e2e, "harness": harness, "causes": causes}
 
 
 def outputs(decision: dict) -> str:
@@ -115,19 +135,22 @@ def outputs(decision: dict) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="guard.py", description=__doc__.splitlines()[0])
+    parser.add_argument("--main", required=True, help="the commit of `main` this run is of")
     parser.add_argument("--e2e-tested", required=True, choices=("true", "false"),
                         help="the pull request's run's `e2e-reach` verdict")
     parser.add_argument("--harness-tested", required=True, choices=("true", "false"),
                         help="the pull request's run's off-Linux harness legs verdict")
     parser.add_argument("--since", default="", help="the head the guard last passed on")
     args = parser.parse_args(argv[1:])
+    if not re.fullmatch(r"[0-9a-f]{40}", args.main):
+        parser.error("--main is not a 40-hex commit")
     if args.since and not re.fullmatch(r"[0-9a-f]{40}", args.since):
         parser.error("--since is not a 40-hex commit")
     try:
         decision = decide(Path.cwd(), args.e2e_tested == "true", args.harness_tested == "true",
-                          args.since)
+                          args.since, args.main)
     except GuardError as exc:
-        print(f"guard.py: {exc}", file=sys.stderr)
+        print(f"::error::guard.py: {exc}", file=sys.stderr)
         return 1
     print(outputs(decision))
     return 0
