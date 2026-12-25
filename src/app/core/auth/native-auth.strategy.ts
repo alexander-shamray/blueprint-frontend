@@ -5,7 +5,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { ENVIRONMENT } from '@alexander-shamray/blueprint-core';
 import { AuthService, CurrentUser, RealmSessionNotEnded } from './auth.service';
-import { decodeUser } from './current-user';
+import { decodeUser, tokenEndsAt } from './current-user';
 
 /**
  * The one key this strategy writes. Shared, because a sign-out that removed a
@@ -189,6 +189,9 @@ export class NativeAuthStrategy extends AuthService {
   private lifecycle: Promise<unknown> = Promise.resolve();
 
   private renewalTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** When the held token ends by this device's clock; null when it does not say. */
+  private endsAt: number | null = null;
 
   /** When the held token's renewal falls due by the wall clock, which runs on while a suspended timer does not. */
   private renewalDueAt: number | null = null;
@@ -569,8 +572,7 @@ export class NativeAuthStrategy extends AuthService {
     // ending the session would force a login the realm never asked for
     // (client-architecture.md §12). While the access token lives, keep both:
     // `scheduleRenewal` retries at 75% of whatever life remains.
-    const user = this.currentUser();
-    if (user && user.expiresAt * 1000 > Date.now()) {
+    if (this.lifeLeftMs() > 0) {
       this.scheduleRenewal();
       return;
     }
@@ -615,7 +617,9 @@ export class NativeAuthStrategy extends AuthService {
    * operation, so that no sign-out clears storage between its steps.
    */
   private async adopt(tokens: TokenResponse): Promise<void> {
-    this.token.set(tokens.access_token ?? null);
+    const token = tokens.access_token ?? null;
+    this.token.set(token);
+    this.endsAt = token === null ? null : tokenEndsAt(token, Date.now());
     this.retryDelayMs = 0;
 
     // The realm rotates (`revokeRefreshToken`, with `refreshTokenMaxReuse: 0`):
@@ -690,15 +694,16 @@ export class NativeAuthStrategy extends AuthService {
   private scheduleRenewal(): void {
     this.clearRenewal();
 
-    const user = this.currentUser();
-    if (!user?.expiresAt) return;
+    const lifeLeftMs = this.lifeLeftMs();
+    if (lifeLeftMs <= 0) return;
 
-    const lifetimeMs = user.expiresAt * 1000 - Date.now();
-    if (lifetimeMs <= 0) return;
-
-    const delayMs = lifetimeMs * NativeAuthStrategy.RENEW_AT;
+    const delayMs = lifeLeftMs * NativeAuthStrategy.RENEW_AT;
     this.renewalDueAt = Date.now() + delayMs;
     this.renewalTimer = setTimeout(() => this.renewDue(), delayMs);
+  }
+
+  private lifeLeftMs(): number {
+    return this.token() === null || this.endsAt === null ? 0 : this.endsAt - Date.now();
   }
 
   /**

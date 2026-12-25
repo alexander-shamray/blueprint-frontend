@@ -2,7 +2,7 @@ import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { AuthConfig, OAuthErrorEvent, OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { ENVIRONMENT } from '@alexander-shamray/blueprint-core';
 import { AuthService, CurrentUser } from './auth.service';
-import { decodeUser } from './current-user';
+import { decodeUser, tokenEndsAt } from './current-user';
 
 /**
  * What the library reads back after the redirect to Keycloak has destroyed the
@@ -60,6 +60,9 @@ export class WebAuthStrategy extends AuthService {
   });
 
   private renewalTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** When the held token ends by this device's clock; null when it does not say. */
+  private endsAt: number | null = null;
 
   /** Startup found no authorization endpoint, so `signIn()` has to load discovery first. */
   private discoveryFailed = false;
@@ -150,6 +153,7 @@ export class WebAuthStrategy extends AuthService {
 
   private adopt(token: string): void {
     this.token.set(token);
+    this.endsAt = tokenEndsAt(token, Date.now());
     this.scheduleRenewal();
     // The library clears the verifier and the nonce only on `logOut()`, so a
     // spent pair would otherwise sit in `sessionStorage` until sign-out.
@@ -159,13 +163,14 @@ export class WebAuthStrategy extends AuthService {
   private scheduleRenewal(): void {
     this.clearRenewal();
 
-    const user = this.currentUser();
-    if (!user?.expiresAt) return;
+    const lifeLeftMs = this.lifeLeftMs();
+    if (lifeLeftMs <= 0) return;
 
-    const lifetimeMs = user.expiresAt * 1000 - Date.now();
-    if (lifetimeMs <= 0) return;
+    this.renewalTimer = setTimeout(() => void this.renew(), lifeLeftMs * WebAuthStrategy.RENEW_AT);
+  }
 
-    this.renewalTimer = setTimeout(() => void this.renew(), lifetimeMs * WebAuthStrategy.RENEW_AT);
+  private lifeLeftMs(): number {
+    return this.token() === null || this.endsAt === null ? 0 : this.endsAt - Date.now();
   }
 
   private async renew(): Promise<void> {
@@ -185,10 +190,9 @@ export class WebAuthStrategy extends AuthService {
         return;
       }
       // A timeout or a failed exchange says nothing against the token still in
-      // memory, so it is kept while it lasts. `scheduleRenewal` works from
-      // `exp`, so the retry comes at 75% of the life that remains.
-      const user = this.currentUser();
-      if (user && user.expiresAt * 1000 > Date.now()) {
+      // memory, so it is kept while it lasts, and `scheduleRenewal` retries at
+      // 75% of the life that remains.
+      if (this.lifeLeftMs() > 0) {
         this.scheduleRenewal();
         return;
       }

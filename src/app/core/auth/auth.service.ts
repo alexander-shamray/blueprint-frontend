@@ -10,7 +10,7 @@ export interface CurrentUser {
    * client reads exactly what RequireClaim reads (spec §2.1, §4.3).
    */
   readonly permissions: readonly string[];
-  /** `exp`, in epoch seconds. Read from the token so a realm change moves the schedule. */
+  /** `exp`, in epoch seconds by the realm's clock, so never compared with this device's. */
   readonly expiresAt: number;
 }
 

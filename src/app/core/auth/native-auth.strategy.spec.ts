@@ -1003,6 +1003,30 @@ describe('NativeAuthStrategy', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['three minutes slow', 180],
+    ['five minutes fast', -300],
+  ])("renews at three quarters of the token's own life on a device whose clock is %s", async (_, realmAhead) => {
+    const issued = Math.floor(Date.now() / 1000) + realmAhead;
+    const token = jwt({ preferred_username: 'demo', sub: 's', iat: issued, exp: issued + 300 });
+    store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: token, refresh_token: 'refresh-2' }),
+    });
+    await strategy.renewNow();
+    fetchMock.mockClear();
+
+    await vi.advanceTimersByTimeAsync(225_000 - 1_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    // The token has 75s left by its own life, so an unreachable realm does not end it.
+    expect(strategy.accessToken()).toBe(token);
+  });
+
   it('restores a session from the stored refresh token on initialize', async () => {
     store.set(REFRESH_TOKEN_KEY, 'refresh-1');
     fetchMock.mockResolvedValue(tokenResponse('refresh-2'));

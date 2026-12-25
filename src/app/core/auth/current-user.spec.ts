@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeUser } from './current-user';
+import { decodeUser, tokenEndsAt } from './current-user';
 
 /** Builds an unsigned JWT. The client never verifies a signature — the platform does. */
 function token(payload: Record<string, unknown>): string {
@@ -40,5 +40,22 @@ describe('decodeUser', () => {
 
   it('returns null for a token that is not a JWT', () => {
     expect(decodeUser('not-a-token')).toBeNull();
+  });
+});
+
+describe('tokenEndsAt', () => {
+  const RECEIVED = 5_000_000;
+
+  it("counts the token's own life from receipt, whatever the realm's clock reads", () => {
+    expect(tokenEndsAt(token({ iat: 1_800_000_000, exp: 1_800_000_300 }), RECEIVED)).toBe(RECEIVED + 300_000);
+  });
+
+  it('goes by exp for a token that does not say when it was issued', () => {
+    expect(tokenEndsAt(token({ exp: 1_800_000_300 }), RECEIVED)).toBe(1_800_000_300_000);
+  });
+
+  it('knows no end for a token without exp, or one it cannot read', () => {
+    expect(tokenEndsAt(token({ iat: 1 }), RECEIVED)).toBeNull();
+    expect(tokenEndsAt('opaque', RECEIVED)).toBeNull();
   });
 });
