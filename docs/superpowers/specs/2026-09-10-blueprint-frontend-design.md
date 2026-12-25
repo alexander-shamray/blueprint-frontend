@@ -180,6 +180,9 @@ application asks which platform it is on.
 - Sign-out ends the Keycloak session through the end-session endpoint and
   clears memory.
 
+> **Superseded in part on 2026-12-25.** The renewal bullet's "read from the token's `exp` claim" is overtaken by
+> `docs/client-architecture.md` §2: the life is `exp` less `iat`, counted from receipt. The bullet is kept as written.
+
 ### 4.2 Native strategy
 
 - Client: a new `mobile-app` public client, added by the backend PR in §9.
