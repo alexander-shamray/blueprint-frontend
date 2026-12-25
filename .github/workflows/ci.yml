@@ -440,26 +440,19 @@ jobs:
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
           npm install -g --ignore-scripts "npm@$v"
       - run: npm ci
-      # The browsers and their system packages come in Playwright's own image, so no run waits on
-      # the Ubuntu mirror; tools/playwright-image/README.md owns the pin and the server.
-      - name: Start the browsers
-        timeout-minutes: 15
-        run: bash tools/playwright-image/start.sh
-
-      # The recipe is the backend's own (docs/backend-architecture/
-      # 14-local-development.md): pull what is published, build each image
-      # that is not, and start without building anything else. If the
-      # packages are ever made private, `pull` fails with "denied" and this
-      # step needs a docker/login-action for ghcr.io before it.
+      # The recipe is the backend's own (docs/backend-architecture/14-local-development.md): pull
+      # what is published, build what is not, start without building. What the services wait on
+      # longest comes first and boots while the rest is pulled: docs/client-architecture.md §14.
+      # Were the packages private, `pull` would fail with "denied" and need a login to ghcr.io.
       - name: Start the platform
         timeout-minutes: 30
         working-directory: blueprint-backend
         run: |
           compose=deploy/compose/docker-compose.yml
-          # Both fetch from outside the repository, and a 504 from either is not a result; each
-          # attempt is bounded, so a fetch that stalls is tried again rather than held to the job.
-          # Four minutes an attempt: both loops' three attempts and their pauses then come to 25
-          # minutes, inside the step's 30 with five left for `up --wait`.
+          said() { echo "platform: $1 after ${SECONDS}s"; }
+          # Each fetches from outside the repository, and a 504 is not a result. Four minutes an
+          # attempt, so one that stalls is tried again: the longest chain of attempts, the build
+          # and the pull after it, is 25 minutes, inside the step's 30.
           retry() {
             for attempt in 1 2 3; do
               timeout 4m "$@" && return 0
@@ -468,26 +461,66 @@ jobs:
             done
             return 1
           }
-          retry docker compose -f "$compose" pull --quiet
-          # A service with a `build:` and no `image:` is published nowhere, so `pull` skips it and
-          # `--no-build` finds no image; the list is read from the file, not named here, so the
-          # next one the backend adds is built too. Assignments, not a pipe: the step runs
-          # without pipefail, and a `config` that fails must fail it. An empty list builds nothing.
+          # Assignments, not pipes: the step runs without pipefail, and a `config` that fails must
+          # fail it. The lists are read from the file, so what the backend adds is started too.
           config=$(docker compose -f "$compose" config --format json)
+          # Grafana is the largest image, nothing depends on it, and no spec looks at it.
+          wanted=$(jq -r '.services | keys[] | select(. != "grafana")' <<< "$config")
+          rest=$(jq -r '.services | to_entries[]
+            | select(.value.image and .key != "grafana" and .key != "sql") | .key' <<< "$config")
+          sql=$(jq -r '.services | keys[] | select(. == "sql")' <<< "$config")
+          # A service with a `build:` and no `image:` is published nowhere, so `pull` skips it and
+          # `--no-build` finds no image. An empty list builds nothing.
           caches=$(jq --arg cache "$BLUEPRINT_REGISTRY/compose-cache" '{services: (.services
             | with_entries(select(.value.build and (.value.image | not))
               | .value = {build: {cache_from: ["type=registry,ref=\($cache):\(.key)"]}}))}' \
             <<< "$config")
-          services=$(jq -r '.services | keys[]' <<< "$caches")
-          if [ -n "$services" ]; then
+          built=$(jq -r '.services | keys[]' <<< "$caches")
+          # Pulled beside everything else, these two were the last to be ready: an unpack waits on
+          # the disk. So the rest waits for the build, and the first two boot during its pull.
+          start_sql() {
+            [ -n "$sql" ] || return 0
+            retry docker compose -f "$compose" pull --quiet "$sql" &&
+              docker compose -f "$compose" up -d --no-build --no-deps "$sql" && said "$sql started"
+          }
+          start_sql &
+          first=$!
+          if [ -n "$built" ]; then
             # The backend's CI writes each such image's layers to its registry from `main`, so a
             # build asks Maven Central only for what that cache lacks. A service with no tag there
             # is a warning and a cold build.
             printf '%s\n' "$caches" > "$RUNNER_TEMP/layer-caches.json"
-            # shellcheck disable=SC2086 # one service name per word
-            retry docker compose -f "$compose" -f "$RUNNER_TEMP/layer-caches.json" build $services
+            # shellcheck disable=SC2086 # one service name per word, here and below
+            retry docker compose -f "$compose" -f "$RUNNER_TEMP/layer-caches.json" build $built
+            # shellcheck disable=SC2086
+            docker compose -f "$compose" up -d --no-build --no-deps $built
+            said "$(xargs <<< "$built") built and started"
           fi
-          docker compose -f "$compose" up -d --wait --no-build
+          # shellcheck disable=SC2086
+          retry docker compose -f "$compose" pull --quiet $rest
+          said "every image pulled"
+          wait "$first"
+          # Left running when the step ends, so the browsers start while the services boot. The step
+          # after them reads the result, and fails on one that is not 0.
+          {
+            # shellcheck disable=SC2086
+            if docker compose -f "$compose" up -d --wait --no-build $wanted; then healthy=0; else healthy=1; fi
+            said "up --wait ended with $healthy"
+            echo "$healthy" > "$RUNNER_TEMP/platform.exit"
+          } > "$RUNNER_TEMP/platform.log" 2>&1 &
+
+      # The browsers and their system packages come in Playwright's own image, so no run waits on
+      # the Ubuntu mirror; tools/playwright-image/README.md owns the pin and the server.
+      - name: Start the browsers
+        timeout-minutes: 15
+        run: bash tools/playwright-image/start.sh
+
+      - name: Wait for the platform
+        timeout-minutes: 10
+        run: |
+          until [ -s "$RUNNER_TEMP/platform.exit" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/platform.log"
+          exit "$(cat "$RUNNER_TEMP/platform.exit")"
 
       - name: Wait for the gateway
         timeout-minutes: 10
