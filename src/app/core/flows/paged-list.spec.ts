@@ -103,6 +103,16 @@ describe('PagedList', () => {
     expect(list.canLoadMore()).toBe(true);
   });
 
+  it('asks for a page once when both askers want it, and tells the second its read is over', () => {
+    const list = loaded();
+    const complete = vi.fn();
+    list.loadMore();
+    list.loadMore({ target: { complete } });
+
+    expect(reads).toHaveLength(2);
+    expect(complete).toHaveBeenCalledOnce();
+  });
+
   it('drops a page a restart overtook, but still tells its scroll it is over', () => {
     const list = loaded();
     const complete = vi.fn();
