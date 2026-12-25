@@ -1608,6 +1608,27 @@ waited is set aside, the retry rescheduled, and the page opened. And while
 nobody is signed in and a credential is held, `AuthService.storedSession()`
 is true and the account page offers to forget it, through `signOut()`.
 
+### A native token that expired in the background is renewed before anybody is asked to sign in
+
+*The claim.* Spec §4.2: "Renewal: refresh at 75% of lifetime". The entry above on sign-out says a native sign-in
+always asks.
+
+*What is true.* The renewal timer runs only while the web view does, and a suspended one stops it (§10). A buyer who
+came back after the token's life sent the expired bearer, and the 401 on a command opened the login page over a
+session the stored refresh token would have renewed (#980).
+
+*Where it shows.* `NativeAuthStrategy` keeps the renewal point as a wall-clock time beside its timer, and on
+`appStateChange` renews when that time has passed. The return cancels the timer it overtakes, since the realm refuses
+a refresh token redeemed twice. It renews nothing while a sign-in is pending, because coming back is also how the user
+leaves the login page. A request can still go out before that renewal lands, so `signIn()` called while somebody is
+signed in redeems the stored token first, and settles without a browser when the new token names the same subject.
+`ReplayOnce` (§22) then sends the command again, and its one replay bounds a token the gateway goes on refusing.
+
+*When it still asks.* Begun signed out, `signIn()` never tries the stored credential, for the reason the entry above
+gives under #694. Signed in, a refusal, an unreachable realm, a store that fails or a token for another subject opens
+the login page as before, at the cost of one request first. Whether a device's timers are merely late on return or
+stood still is unobserved; §15's round trip has the step that shows it. Spec §4.2's bullet is left as written.
+
 ### The cart belongs to the customer who adopted it
 
 *The claim.* Spec §3: the cart is "persisted through Capacitor Preferences on
@@ -2480,6 +2501,9 @@ order:
    Preferences) and the session must survive too (the refresh token in secure
    storage), which is the one behaviour that differs from the web by design
    and the sentence the account page shows because of it.
+6. Signed in, open an order that can be cancelled, lock the device for longer than the access token lives, unlock it
+   and cancel at once: no login page may open, and the cancellation must be sent (§12, *A native token that expired in
+   the background is renewed before anybody is asked to sign in*).
 
 Steps 1 and 2 were run on 2026-10-16 and `docs/testing.md`, *The emulator round
 trip*, records how, and what a hand has to do. Step 3's first half ran too: the
@@ -2490,7 +2514,7 @@ reverse on the host. Keycloak's frontend URL is pinned to `localhost`
 emulator's issuer is `http://localhost:8080/realms/commerce` rather than the
 `10.0.2.2` alias, and `adb reverse tcp:8080 tcp:8080` makes that the host's.
 Not observed: steps 4 and 5's cart and order path, and step 3's
-sign-out-and-in race.
+sign-out-and-in race. Step 6 was added after that run and has not been run.
 
 **The page draws under the notch, and what that does is unmeasured.**
 `src/index.html` asks for `viewport-fit=cover` (#86), without which
