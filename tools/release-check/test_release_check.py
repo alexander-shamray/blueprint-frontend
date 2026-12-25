@@ -82,6 +82,25 @@ class TheReleaseEnvironment(unittest.TestCase):
                     self.committed, {**GOOD, name: GOOD[name] + "/"})
                 self.assertEqual(1, len(problems))
 
+    def test_a_redirect_uri_with_no_trailing_slash_is_refused(self):
+        for bad in ("https://shop.test", "https://shop.test/app"):
+            with self.subTest(bad=bad):
+                text, problems = release_environment(
+                    self.committed, {**GOOD, "BLUEPRINT_REDIRECT_URI": bad})
+                self.assertIsNone(text)
+                self.assertEqual(1, len(problems), problems)
+                self.assertIn("does not end in '/'", problems[0])
+
+    def test_an_issuer_on_another_site_is_warned_of_and_still_written(self):
+        for issuer, warned in (("https://id.shop.test/realms/commerce", False),
+                               ("https://shop.test:8443/realms/commerce", False),
+                               ("https://login.idp.test/realms/commerce", True)):
+            with self.subTest(issuer=issuer), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp, "environment.release.ts")
+                code, _, err = quiet(["environment", str(out)], {**GOOD, "BLUEPRINT_ISSUER": issuer})
+                self.assertEqual((0, True), (code, out.exists()))
+                self.assertEqual(warned, "::warning::BLUEPRINT_ISSUER" in err, err)
+
     def test_a_placeholder_held_twice_or_not_at_all_is_refused(self):
         literal = f"'{HOSTS[0][1]}'"
         for committed in (self.committed.replace(literal, "'https://elsewhere.test'"),
