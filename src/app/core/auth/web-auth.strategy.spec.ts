@@ -89,6 +89,25 @@ describe('WebAuthStrategy', () => {
     expect(oauth.silentRefresh).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['three minutes slow', 180],
+    ['five minutes fast', -300],
+  ])("renews at three quarters of the token's own life on a device whose clock is %s", async (_, realmAhead) => {
+    const issued = Math.floor(Date.now() / 1000) + realmAhead;
+    const token = jwt({ preferred_username: 'demo', sub: 's', iat: issued, exp: issued + 300 });
+    oauth.token = token;
+    await strategy.initialize();
+
+    await vi.advanceTimersByTimeAsync(225_000 - 1_000);
+    expect(oauth.silentRefresh).not.toHaveBeenCalled();
+
+    oauth.silentRefresh.mockRejectedValueOnce(new OAuthErrorEvent('silent_refresh_timeout', {}));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+    // The token has 75s left by its own life, so the failed renewal keeps it.
+    expect(strategy.accessToken()).toBe(token);
+  });
+
   // What silentRefresh() rejects with: the callback's own error event, wrapped.
   const answered = (error: string) =>
     new OAuthErrorEvent('silent_refresh_error', new OAuthErrorEvent('code_error', {}, { error }));
