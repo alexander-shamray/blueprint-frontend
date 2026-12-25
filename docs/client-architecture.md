@@ -125,6 +125,20 @@ client release — the number 300 appears nowhere in this repository. Only a
 failed exchange keeps a still-valid one and tries again at 75% of the life left,
 as the native strategy does for an unreachable realm (#661).
 
+> **Superseded on 2026-12-25 as to whose clock the schedule reads** (#981). `exp` is the realm's clock and the timer
+> was set by the device's, so a slow device renewed after the gateway had begun to refuse the token and a fast one
+> never renewed. Both strategies now count the token's own life, `exp` less `iat`, from its receipt (`tokenEndsAt`),
+> and fall back to `exp` alone for a token without `iat`. The realm still moves the schedule, as the paragraph says.
+
+*The answer is taken from this origin only.* The library's listener for the iframe's message does not refuse another
+origin, so a page that opened the shop could post `login_required` and end the session. `WebAuthStrategy` stops such a
+message before the library reads it (#981); §16 says what the host can add.
+
+*The realm has to be same-site with the app.* The iframe is another origin's page inside ours, so where the issuer is
+on another registrable domain its session cookie is a third-party one. A browser that blocks those answers
+`login_required`, and every web session ends at its first renewal. It depends on the hosts a release is given, so
+`tools/release-check/` warns of a pair that shares no parent domain. No deployed pair has been tried (#981).
+
 *A reload signs you out, and the account page says so.*
 `AccountPage.tokenPosture` renders "Session ends on reload, no refresh token."
 from `AuthService.sessionEndsOnReload`. It is one sentence about a realm
@@ -2715,7 +2729,9 @@ also why Capacitor's Android bridge, injected straight after `<head>`, is not
 refused. `connect-src` is not limited: the gateway, the issuer and the object
 store differ per environment and `index.html` is one file for all of them.
 `frame-ancestors` needs a response header, and the host that would send it is
-not in this repository; Angular's `security.autoCsp` would replace the hashes,
+not in this repository; nor is the one that should send
+`Cross-Origin-Opener-Policy: same-origin`, which leaves a page that opened the
+shop no window to post to (§2, #981); Angular's `security.autoCsp` would replace the hashes,
 and `angular.json` is not this change's to edit. A production build served
 locally and the development server both loaded with no violation reported.
 
@@ -3176,6 +3192,12 @@ says of `ProductsPage`'s private members is `PagedList`'s now: the version
 captured at construction, which it calls `constructedAtVersion`, the generation
 and `load()`. Those entries are left as written. `CartPage` keeps its own
 sign-in, which replays nothing, and its own generation, which guards a quote.
+
+**Two things ask for a later page.** Ionic's infinite scroll asks from a `scroll` event alone, which a viewport taller
+than the rows never sends, so such a list stopped at its first page and looked complete (#981).
+`LoadUntilFullDirective` in `shared/`, on every list's `ion-infinite-scroll`, asks while the rows leave nothing to
+scroll, under the same `canLoadMore`. `PagedList.loadMore()` refuses while a read is out, so the two never ask for one
+cursor twice.
 
 **The replay is spent only by a send.** `ReplayOnce` asks the page to send and
 is told whether a request went out, so a page that refuses keeps its one replay
