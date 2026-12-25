@@ -5,6 +5,7 @@ import { environment } from '@core/config/environment';
 import { RealmSessionNotEnded } from './auth.service';
 import {
   adaptBrowser,
+  APP_ACTIVE_EVENTS,
   CLOSE_EVENT_BOUND_MS,
   NativeAuthStrategy,
   REFRESH_TOKEN_KEY,
@@ -61,6 +62,13 @@ describe('NativeAuthStrategy', () => {
       urlOpen.handler = h;
     }),
   };
+  /** Stands in for `appStateChange`; a test calls the handler to bring the app back. */
+  const appActive = {
+    handler: null as (() => void) | null,
+    onActive: vi.fn(async (h: () => void) => {
+      appActive.handler = h;
+    }),
+  };
   let strategy: NativeAuthStrategy;
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -75,6 +83,7 @@ describe('NativeAuthStrategy', () => {
     browser.open.mockImplementation(async () => undefined);
     browser.close.mockImplementation(async () => undefined);
     urlOpen.handler = null;
+    appActive.handler = null;
     browser.finished = null;
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -93,6 +102,7 @@ describe('NativeAuthStrategy', () => {
         { provide: SECURE_STORAGE, useValue: secure },
         { provide: SYSTEM_BROWSER, useValue: browser },
         { provide: URL_OPEN_EVENTS, useValue: urlOpen },
+        { provide: APP_ACTIVE_EVENTS, useValue: appActive },
       ],
     });
 
@@ -1015,6 +1025,162 @@ describe('NativeAuthStrategy', () => {
     expect(strategy.accessToken()).toBeNull();
   });
 
+  describe('after the app was suspended (#980)', () => {
+    /** Signs in from the stored credential, and answers the next renewal with `refresh-3`. */
+    async function restore(): Promise<string | null> {
+      store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+      fetchMock.mockResolvedValue(tokenResponse('refresh-2'));
+      await strategy.initialize();
+      fetchMock.mockReset();
+      fetchMock.mockImplementation(async () => tokenResponse('refresh-3'));
+      return strategy.accessToken();
+    }
+
+    /** Moves the wall clock and no timer, as a suspended web view does. */
+    function suspendFor(ms: number): void {
+      vi.setSystemTime(Date.now() + ms);
+    }
+
+    it('renews once on return when the renewal point passed while no timer ran', async () => {
+      const before = await restore();
+      suspendFor(10 * 60_000);
+
+      appActive.handler?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(strategy.accessToken()).not.toBe(before);
+      expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-3');
+
+      // The overdue timer was replaced, not left to redeem the credential again.
+      await vi.advanceTimersByTimeAsync(225_000 - 1_000);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('asks the realm nothing on return while the token is short of its renewal point', async () => {
+      const before = await restore();
+      suspendFor(225_000 - 1_000);
+
+      appActive.handler?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(strategy.accessToken()).toBe(before);
+    });
+
+    it('asks the realm nothing on return once signed out', async () => {
+      await restore();
+      fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+      await strategy.signOut();
+      fetchMock.mockClear();
+      suspendFor(10 * 60_000);
+
+      appActive.handler?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('does not redeem beneath a login page the user returns from', async () => {
+      await restore();
+      // Unreachable for the sign-in's own attempt, so the login page opens.
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      const { flow } = await startSignIn();
+      void flow.catch(() => undefined);
+      fetchMock.mockClear();
+      suspendFor(10 * 60_000);
+
+      appActive.handler?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('swallows a store that refuses the renewal on return, and ends the session', async () => {
+      await restore();
+      suspendFor(10 * 60_000);
+      secure.get.mockRejectedValueOnce(new Error('keychain is locked'));
+
+      appActive.handler?.();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(strategy.accessToken()).toBeNull();
+    });
+
+    it('settles a signed-in sign-in on the stored credential, and opens no login page', async () => {
+      const before = await restore();
+      suspendFor(10 * 60_000);
+
+      const flow = strategy.signIn();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+      await expect(flow).resolves.toBeUndefined();
+      expect(browser.open).not.toHaveBeenCalled();
+      expect(strategy.accessToken()).not.toBe(before);
+      expect(strategy.pendingState()).toBeNull();
+    });
+
+    it.each([
+      ['refuses the stored credential', async () => ({ ok: false, status: 400, json: async () => ({}) })],
+      ['cannot be reached', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('opens the login page when the realm %s', async (_case, answer) => {
+      await restore();
+      suspendFor(10 * 60_000);
+      fetchMock.mockImplementation(answer);
+
+      const { flow } = await startSignIn();
+      expect(fetchMock).toHaveBeenCalledOnce();
+
+      fetchMock.mockResolvedValue(tokenResponse('refresh-4'));
+      await deliverCallback();
+      await expect(flow).resolves.toBeUndefined();
+      expect(store.get(REFRESH_TOKEN_KEY)).toBe('refresh-4');
+    });
+
+    it('opens the login page when the store refuses the read', async () => {
+      await restore();
+      secure.get.mockRejectedValueOnce(new Error('keychain is locked'));
+
+      const { flow } = await startSignIn();
+      void flow.catch(() => undefined);
+
+      expect(browser.open).toHaveBeenCalledOnce();
+      expect(strategy.accessToken()).toBeNull();
+    });
+
+    it('opens the login page over a stored credential that turns out to be somebody else’s', async () => {
+      await restore();
+      suspendFor(10 * 60_000);
+      const other = jwt({ preferred_username: 'other', sub: 'o', exp: Math.floor(Date.now() / 1000) + 300 });
+      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ access_token: other, refresh_token: 'r' }) });
+
+      const { flow } = await startSignIn();
+      void flow.catch(() => undefined);
+
+      expect(strategy.accessToken()).toBeNull();
+    });
+
+    it('opens nothing when a sign-out crosses the sign-in’s renewal', async () => {
+      await restore();
+      suspendFor(10 * 60_000);
+      let answer!: (value: unknown) => void;
+      fetchMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      const flow = strategy.signIn();
+      const rejected = expect(flow).rejects.toThrow(/sign-out/i);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+      fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+      const signOut = strategy.signOut();
+      answer(tokenResponse('refresh-3'));
+      await signOut;
+      await rejected;
+
+      expect(browser.open).not.toHaveBeenCalled();
+      expect(strategy.accessToken()).toBeNull();
+      expect(store.has(REFRESH_TOKEN_KEY)).toBe(false);
+    });
+  });
+
   it('says the session survives a reload, because the token is stored', () => {
     expect(strategy.sessionEndsOnReload).toBe(false);
   });
@@ -1361,6 +1527,7 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
         },
         { provide: SYSTEM_BROWSER, useValue: adaptBrowser(plugin, 'android') },
         { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
+        { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
       ],
     });
     strategy = TestBed.inject(NativeAuthStrategy);

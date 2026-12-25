@@ -38,6 +38,11 @@ export interface UrlOpenEvents {
   onUrlOpen(handler: (url: string) => void): Promise<void>;
 }
 
+/** The app coming back to the foreground, where a suspended web view's timers have not run. */
+export interface AppActiveEvents {
+  onActive(handler: () => void): Promise<void>;
+}
+
 export const SECURE_STORAGE = new InjectionToken<SecureStore>('SECURE_STORAGE', {
   factory: (): SecureStore => ({
     // getItem/setItem/removeItem, not get/set/remove: the plugin's `get`
@@ -123,6 +128,16 @@ export const URL_OPEN_EVENTS = new InjectionToken<UrlOpenEvents>('URL_OPEN_EVENT
   }),
 });
 
+export const APP_ACTIVE_EVENTS = new InjectionToken<AppActiveEvents>('APP_ACTIVE_EVENTS', {
+  factory: (): AppActiveEvents => ({
+    onActive: async (handler) => {
+      await App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) handler();
+      });
+    },
+  }),
+});
+
 interface TokenResponse {
   readonly access_token?: string;
   readonly refresh_token?: string;
@@ -151,6 +166,7 @@ export class NativeAuthStrategy extends AuthService {
   private readonly secure = inject(SECURE_STORAGE);
   private readonly browser = inject(SYSTEM_BROWSER);
   private readonly urlOpen = inject(URL_OPEN_EVENTS);
+  private readonly appActive = inject(APP_ACTIVE_EVENTS);
 
   private readonly token = signal<string | null>(null);
   private readonly currentUser = computed<CurrentUser | null>(() => {
@@ -173,6 +189,9 @@ export class NativeAuthStrategy extends AuthService {
   private lifecycle: Promise<unknown> = Promise.resolve();
 
   private renewalTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** When the held token's renewal falls due by the wall clock, which runs on while a suspended timer does not. */
+  private renewalDueAt: number | null = null;
 
   /**
    * Whether secure storage holds a refresh token, as last read or written.
@@ -214,6 +233,8 @@ export class NativeAuthStrategy extends AuthService {
       await this.browser.onFinished(() => {
         if (this.pending?.stage === 'open') this.abandonPendingSignIn();
       });
+
+      await this.appActive.onActive(() => this.renewIfDue());
 
       const stored = await this.secure.get(REFRESH_TOKEN_KEY);
       if (stored) {
@@ -262,8 +283,14 @@ export class NativeAuthStrategy extends AuthService {
         // Abandoned while it waited its turn or its digest. Opening it would
         // put a dead flow's login page over whatever comes after it.
         if (this.pending !== flow) return;
-        // A renewal of the session at the call, adopted while this waited its
-        // turn, is the sign-in asked for. Opening the login page over it would
+        // Signed in at the call, so the caller's token was refused: expired over
+        // a suspension, most likely, with a stored credential that still renews.
+        if (tokenAtCall !== null && this.token() === tokenAtCall) {
+          await this.renewOrEnd().catch(() => undefined);
+          if (this.pending !== flow) return;
+        }
+        // A renewal of the session at the call, made above or adopted while this
+        // waited its turn, is the sign-in asked for. Opening the login page over it would
         // fail the caller on a dismissal, or overwrite the token it holds.
         const now = this.token();
         if (now !== null && now !== tokenAtCall && sameSubject(now, tokenAtCall)) {
@@ -328,21 +355,11 @@ export class NativeAuthStrategy extends AuthService {
   }
 
   /**
-   * Renews from the stored refresh token: on the renewal timer, and from
+   * Renews from the stored refresh token: when a renewal falls due, and from
    * `initialize`, to turn the stored credential back into a session at launch.
    */
   async renewNow(): Promise<void> {
-    return this.serialize(async () => {
-      try {
-        await this.renew();
-      } catch (failure) {
-        // A store that refuses the read or the rotated token's write leaves a
-        // token in memory that nothing will renew, and `initialize` and the
-        // timer both swallow this. End the in-memory session before reporting.
-        this.endInMemory();
-        throw failure;
-      }
-    });
+    return this.serialize(() => this.renewOrEnd());
   }
 
   async signOut(): Promise<void> {
@@ -506,7 +523,19 @@ export class NativeAuthStrategy extends AuthService {
     flow.resolve();
   }
 
-  /** `renewNow`'s body, run inside its turn. */
+  /** `renewNow`'s body, and a signed-in `signIn`'s first attempt. Call it only from inside a queued operation. */
+  private async renewOrEnd(): Promise<void> {
+    try {
+      await this.renew();
+    } catch (failure) {
+      // A store that refuses the read or the rotated token's write leaves a
+      // token in memory that nothing will renew, and the callers inside the app
+      // swallow this. End the in-memory session before reporting.
+      this.endInMemory();
+      throw failure;
+    }
+  }
+
   private async renew(): Promise<void> {
     const stored = await this.secure.get(REFRESH_TOKEN_KEY);
     if (!stored) {
@@ -667,17 +696,35 @@ export class NativeAuthStrategy extends AuthService {
     const lifetimeMs = user.expiresAt * 1000 - Date.now();
     if (lifetimeMs <= 0) return;
 
-    this.renewalTimer = setTimeout(() => {
-      // Nothing awaits this call, so a rejection, such as a locked Keychain's,
-      // would be unhandled. `renewNow` has already ended the in-memory session,
-      // and the next protected action prompts an interactive sign-in.
-      void this.renewNow().catch(() => undefined);
-    }, lifetimeMs * NativeAuthStrategy.RENEW_AT);
+    const delayMs = lifetimeMs * NativeAuthStrategy.RENEW_AT;
+    this.renewalDueAt = Date.now() + delayMs;
+    this.renewalTimer = setTimeout(() => this.renewDue(), delayMs);
+  }
+
+  /**
+   * The app came back: a timer that was suspended with it may be minutes late.
+   * Under an interactive sign-in the timer is left to it, since coming back is
+   * also how the user returns from the login page.
+   */
+  private renewIfDue(): void {
+    if (this.pending || this.renewalDueAt === null || Date.now() < this.renewalDueAt) return;
+    this.renewDue();
+  }
+
+  private renewDue(): void {
+    // Whichever of the timer and the return comes first cancels the other, or
+    // the credential would be redeemed twice.
+    this.clearRenewal();
+    // Nothing awaits this call, so a rejection, such as a locked Keychain's,
+    // would be unhandled. `renewNow` has already ended the in-memory session,
+    // and the next protected action prompts an interactive sign-in.
+    void this.renewNow().catch(() => undefined);
   }
 
   private clearRenewal(): void {
     if (this.renewalTimer !== null) clearTimeout(this.renewalTimer);
     this.renewalTimer = null;
+    this.renewalDueAt = null;
   }
 
   private async post(url: string, body: URLSearchParams): Promise<PostResult> {
