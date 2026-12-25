@@ -562,9 +562,9 @@ jobs:
           python3 tools/e2e-shards/e2e_shards.py plan "$SHARD" "$TOTAL" \
             "$PLAYWRIGHT_JSON_OUTPUT_FILE" | tee "$RUNNER_TEMP/e2e-plan.txt"
           test -s "$RUNNER_TEMP/e2e-plan.txt"
-      - env:
+      - run: npm run e2e -- --test-list="$RUNNER_TEMP/e2e-plan.txt" --reporter=dot,json
+        env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-report.json
-        run: npm run e2e -- --test-list="$RUNNER_TEMP/e2e-plan.txt" --reporter=dot,json
       # Fails a shard whose run is not its plan, since a list that matches nothing passes.
       - name: Hold the run to the plan, and keep its times
         run: |
