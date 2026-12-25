@@ -80,10 +80,9 @@ export class PagedList<T> {
       this.errorState() === null &&
       // A request this list never made can open the window.
       !this.source.rateLimit.blocked() &&
-      // A first page is out: `loadMore()` bumps no generation, so it would ask for
-      // that page again and both replies would be applied. A later page does not
-      // stop it: Ionic holds its own scroll until `complete()`, and disabling it
-      // mid-load turns that call into a no-op.
+      // A first page is out, so there is no later one to ask for yet. A later page
+      // does not stop it: Ionic holds its own scroll until `complete()`, and
+      // disabling it mid-load turns that call into a no-op.
       !(this.loadingState() && (this.itemsState().length === 0 || this.restartingState())),
   );
 
