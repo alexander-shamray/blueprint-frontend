@@ -1931,6 +1931,26 @@ third of the platform's start, its images run to gigabytes, and a cache that
 size would not load faster than a parallel pull and would evict the npm and
 browser caches from the repository's allowance.
 
+> **Superseded on 2026-12-25 as to how the suite is divided and how the stack
+> starts** (#979). The shards are no longer Playwright's own, which counts
+> tests: `tools/e2e-shards/` divides the spec files by the time each took on
+> `main`, and its README owns the rule. Two shards still end apart by as much
+> as their runners' speeds differ. Over six trials that day the same division
+> ended 5 to 75 seconds apart, and in the three furthest apart every spec on
+> one shard ran slower alike.
+>
+> *Start the platform* no longer pulls everything, builds, and then boots.
+> Keycloak, which every service with a port waits on, was 69 seconds of one
+> start's 174, so it, the broker and SQL Server are built or pulled first and
+> boot while the rest is pulled. Building them beside the whole pull was tried
+> and gained nothing, since unpacking images waits on the disk. The browsers
+> start while the services boot, and *Wait for the platform* reads how that
+> ended. Grafana is neither pulled nor started: its image was the last to
+> arrive, nothing depends on it, and no spec looks at it. A shard job took a
+> median of 312 seconds over the last six trial jobs, against 393 over the
+> eight of the four green pushes before. `game-day.yml` starts its stack as it
+> did.
+
 The images the backend publishes nowhere, Keycloak's among them, are built on
 every run from the layers its own CI keeps at its registry (#909), and
 `game-day.yml` builds them the same way. Built from nothing, Keycloak's
