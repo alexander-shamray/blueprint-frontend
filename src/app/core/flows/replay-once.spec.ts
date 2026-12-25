@@ -1,6 +1,16 @@
+import { webcrypto } from 'node:crypto';
 import { signal } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService, CurrentUser } from '@core/auth/auth.service';
+import {
+  APP_ACTIVE_EVENTS,
+  NativeAuthStrategy,
+  REFRESH_TOKEN_KEY,
+  SECURE_STORAGE,
+  SYSTEM_BROWSER,
+  URL_OPEN_EVENTS,
+} from '@core/auth/native-auth.strategy';
 import { DisplayError } from '@core/errors/error-mapper';
 import { Refused, ReplayOnce } from './replay-once';
 
@@ -190,5 +200,70 @@ describe('ReplayOnce', () => {
     refuse();
     await signedIn(1);
     expect(send).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ReplayOnce over the native strategy', () => {
+  beforeEach(() => {
+    vi.stubGlobal('crypto', webcrypto);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-12T00:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('replays a command refused on an expired token with no login page, from the stored credential (#980)', async () => {
+    const store = new Map([[REFRESH_TOKEN_KEY, 'refresh-1']]);
+    const open = vi.fn(async () => undefined);
+    const accessToken = (): string =>
+      ['{}', JSON.stringify({ sub: 'a', exp: Math.floor(Date.now() / 1000) + 300 }), ''].map(btoa).join('.');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ access_token: accessToken(), refresh_token: 'next' }) })),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        NativeAuthStrategy,
+        {
+          provide: SECURE_STORAGE,
+          useValue: {
+            get: async (key: string) => store.get(key) ?? null,
+            set: async (key: string, value: string) => void store.set(key, value),
+            remove: async (key: string) => void store.delete(key),
+          },
+        },
+        {
+          provide: SYSTEM_BROWSER,
+          useValue: { open, close: async () => undefined, onFinished: async () => undefined },
+        },
+        { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
+        { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
+      ],
+    });
+    const auth = TestBed.inject(NativeAuthStrategy);
+    await auth.initialize();
+    const refusedToken = auth.accessToken();
+    // The clock moves and no timer runs, as over a suspended web view.
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+
+    const sent: (string | null)[] = [];
+    new ReplayOnce(auth, {
+      blocked: signal(false),
+      remaining: signal(0),
+      refusal: signal<DisplayError | null>(null),
+    }).signInAndReplay({
+      error: signal<DisplayError | null>(SIGN_IN),
+      still: () => true,
+      send: () => sent.push(auth.accessToken()) > 0,
+      unsent: () => UNSENT,
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+    expect(open).not.toHaveBeenCalled();
+    expect(sent[0]).not.toBeNull();
+    expect(sent[0]).not.toBe(refusedToken);
   });
 });
