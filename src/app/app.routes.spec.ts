@@ -1,3 +1,7 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Route, Router, RouterOutlet, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 import { A11Y_ROUTES } from '../../e2e/a11y-routes';
 import { routes } from './app.routes';
@@ -20,5 +24,35 @@ describe('the accessibility walk', () => {
   it('is reading a router that has pages to scan', () => {
     // The equality above holds between two empty lists too.
     expect(renderedTabPaths().length).toBeGreaterThan(0);
+  });
+});
+
+@Component({ selector: 'app-stand-in', imports: [RouterOutlet], template: '<router-outlet />' })
+class StandInPage {}
+
+/** The router's own tree, with every lazy page and guard replaced: only the matching is under test. */
+function withStandIns(tree: readonly Route[]): Route[] {
+  return tree.map(({ path, pathMatch, redirectTo, children }) =>
+    redirectTo === undefined
+      ? { path, component: StandInPage, ...(children && { children: withStandIns(children) }) }
+      : { path, pathMatch, redirectTo },
+  );
+}
+
+describe('an address no route names', () => {
+  it.each(['/tabs/history', '/tabs/orders/1/lines', '/shop', '/tabs'])('lands %s on the catalogue', async (address) => {
+    TestBed.configureTestingModule({ providers: [provideRouter(withStandIns(routes))] });
+
+    await RouterTestingHarness.create(address);
+
+    expect(TestBed.inject(Router).url).toBe('/tabs/products');
+  });
+
+  it('leaves an address a route does name alone', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(withStandIns(routes))] });
+
+    await RouterTestingHarness.create('/tabs/orders/1');
+
+    expect(TestBed.inject(Router).url).toBe('/tabs/orders/1');
   });
 });
