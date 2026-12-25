@@ -121,6 +121,12 @@ class Measured(unittest.TestCase):
         self.add(2, {"a": 90.0})
         self.assertEqual({"a": 4.0, "b": 6.0}, self.read())
 
+    def test_incomplete_runs_do_not_use_up_the_newest(self):
+        self.add(1, {"a": 4.0}, {"b": 6.0})
+        for run in range(2, 3 + e2e_shards.RUNS):
+            self.add(run, {"a": 90.0})
+        self.assertEqual({"a": 4.0, "b": 6.0}, self.read())
+
     def test_another_branch_a_fork_and_an_expired_run_are_not_read(self):
         self.add(1, {"a": 1.0}, {}, branch="fix/x")
         self.add(2, {"a": 2.0}, {}, head=7)

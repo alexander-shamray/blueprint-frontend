@@ -5,6 +5,7 @@ README.md beside this file owns the rule. A unit is one spec file in one project
 line of Playwright's `--test-list`."""
 
 import io
+import itertools
 import json
 import os
 import statistics
@@ -16,6 +17,8 @@ ARTIFACT = "e2e-times-"
 BRANCH = "main"
 # Runs whose times are read: a runner's speed varies, so one run's times mislead.
 RUNS = 5
+# Runs looked at to find that many, since one with a red shard holds no whole set of times.
+TRIED = 20
 
 
 def units(report):
@@ -97,9 +100,9 @@ def measured(repository):
            if not artifact["expired"] and artifact["workflow_run"]["head_branch"] == BRANCH
            and artifact["workflow_run"]["head_repository_id"] == artifact["workflow_run"]["repository_id"]]
     own.sort(key=lambda artifact: artifact["created_at"], reverse=True)
-    newest = list(dict.fromkeys(artifact["workflow_run"]["id"] for artifact in own))[:RUNS]
-    runs = [run for run in (_times_of(repository, run) for run in newest) if run]
-    return merge(runs)
+    newest = list(dict.fromkeys(artifact["workflow_run"]["id"] for artifact in own))[:TRIED]
+    whole = (times for times in (_times_of(repository, run) for run in newest) if times)
+    return merge(itertools.islice(whole, RUNS))
 
 
 def _read(path):
