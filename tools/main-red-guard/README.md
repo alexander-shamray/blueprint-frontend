@@ -49,13 +49,25 @@ the path prefixes that reach it; `os`, one of `ubuntu-latest`,
 `macos-latest` and `windows-latest`; and `run`, the bash line that checks it.
 A file holding any other shape is refused whole, and the guard turns red.
 
-**The base decides.** `guard.py` and `causes.json` are read as the merge's
-first parent holds them, as the e2e decision is, so a pull request cannot edit
-its own guard away, and a cause it adds runs once it lands; a base holding
-neither runs the merge's `guard.py` and no cause. The legs decision is the
-merge's, as the pull request's run read it, so it runs in a job of its own,
-whose one verdict `guard.py` refuses unless `true` or `false`, and the drift
-gate refuses an edit to that managed file. That job also pins the merge
+**A merge built on an older `main` asks for a rebase.** GitHub does not build
+the merge ref again when `main` moves, while the run is `main`'s: its `ci.yml`
+could ask an older merge for a script only the newer `main` holds. So where
+the merge lacks the commit of `main` the run is of, `guard.py` refuses it if
+the head no longer merges with that commit, if a skipped leg is to run and
+`main` has since changed `ci.yml`, or if the merge touches a cause and `main`
+has since changed `causes.json`, whose newer list is then the one read. The
+refusal is an error in the `decide` job saying `rebase the branch onto main`,
+which `main-red-guard.sh` reads as a rebase owed and not a red
+(`docs/commands/ship.md`, *Step 6: the guard*). An older merge that lacks
+neither is tested as it was built.
+
+**The base decides.** `guard.py` is read as the run's own commit of `main`
+holds it, and `causes.json` and the e2e decision as the merge's first parent
+does, so a pull request cannot edit its own guard away, and a cause it adds
+runs once it lands; a base holding no list runs no cause. The legs decision is
+the merge's, as the pull request's run read it, so it runs in a job of its
+own, whose one verdict `guard.py` refuses unless `true` or `false`, and the
+drift gate refuses an edit to that managed file. That job also pins the merge
 commit, once it merges the reviewed head, and every later job checks out that
 commit rather than the ref, which a push rebuilds. The workflow sets
 `cache-mode: read`, which a called `ci.yml` cannot widen, so no job of the run

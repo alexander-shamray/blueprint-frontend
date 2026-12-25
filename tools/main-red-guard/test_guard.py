@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guard import CAUSES, GuardError, decide, load_causes, main, outputs, parse_causes
+from guard import CAUSES, CI, GuardError, decide, load_causes, main, outputs, parse_causes
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -66,6 +66,15 @@ class Repo:
         self.git("checkout", "-q", "main")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "topic")
         return heads
+
+    def main_moves(self, change: dict[str, str]) -> str:
+        """A commit `main` gained after the merge at HEAD was built, which stays checked out."""
+        self.git("checkout", "-q", "--detach", "HEAD^1")
+        for rel, text in change.items():
+            self.write(rel, text)
+        oid = self.commit("main moves")
+        self.git("checkout", "-q", "main")
+        return oid
 
 
 class Decision(unittest.TestCase):
@@ -143,6 +152,64 @@ class Decision(unittest.TestCase):
         self.assertEqual([], load_causes(self.repo.root))
 
 
+class OlderMerge(unittest.TestCase):
+    """A merge GitHub built before `main` gained a commit, which it does not build again."""
+
+    # The words `.claude/scripts/main-red-guard.sh` turns into a rebase rather than a stop.
+    REBASE = "rebase the branch onto main"
+    CAUSE = {"issue": 7, "paths": ["docs/"], "os": "ubuntu-latest", "run": "true"}
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Repo(Path(tmp.name))
+        self.repo.causes([])
+        self.repo.write(CI, "old\n")
+        self.repo.commit("ci")
+        self.repo.merge({"docs/x.md": "x\n"})
+
+    def decide(self, newest: str, tested: bool = False) -> dict:
+        return decide(self.repo.root, e2e_tested=tested, harness_tested=tested, newest=newest)
+
+    def test_a_ci_main_has_since_changed_asks_for_a_rebase(self) -> None:
+        newest = self.repo.main_moves({CI: "new\n", "tools/new.py": "new\n"})
+        with self.assertRaisesRegex(GuardError, f"{re.escape(CI)}.*{self.REBASE}"):
+            self.decide(newest)
+
+    def test_a_changed_ci_no_leg_is_to_run_from_asks_for_nothing(self) -> None:
+        newest = self.repo.main_moves({CI: "new\n"})
+        self.assertEqual({"e2e": False, "harness": False, "causes": []},
+                         self.decide(newest, tested=True))
+
+    def test_a_cause_main_has_since_listed_asks_for_a_rebase_where_the_merge_touches_it(self) -> None:
+        newest = self.repo.main_moves({CAUSES: json.dumps({"causes": [self.CAUSE]})})
+        with self.assertRaisesRegex(GuardError, f"{re.escape(CAUSES)}.*{self.REBASE}"):
+            self.decide(newest, tested=True)
+
+    def test_a_cause_main_has_since_listed_elsewhere_asks_for_nothing(self) -> None:
+        cause = dict(self.CAUSE, paths=["android/"])
+        newest = self.repo.main_moves({CAUSES: json.dumps({"causes": [cause]})})
+        self.assertEqual([], self.decide(newest)["causes"])
+
+    def test_a_head_that_no_longer_merges_asks_for_a_rebase_whatever_is_to_run(self) -> None:
+        newest = self.repo.main_moves({"docs/x.md": "another\n"})
+        with self.assertRaisesRegex(GuardError, f"does not merge.*{self.REBASE}"):
+            self.decide(newest, tested=True)
+
+    def test_a_main_that_changed_neither_is_tested_as_built(self) -> None:
+        newest = self.repo.main_moves({"src/y.ts": "y\n"})
+        self.assertEqual({"e2e": True, "harness": True, "causes": []}, self.decide(newest))
+
+    def test_a_merge_built_on_a_later_main_than_the_runs_is_not_older(self) -> None:
+        older = self.repo.git("rev-parse", "HEAD^1~1")
+        self.assertEqual({"e2e": True, "harness": True, "causes": []}, self.decide(older))
+
+    def test_a_main_this_clone_lacks_is_refused_and_asks_for_no_rebase(self) -> None:
+        with self.assertRaises(GuardError) as caught:
+            self.decide("f" * 40)
+        self.assertNotIn(self.REBASE, str(caught.exception))
+
+
 class Causes(unittest.TestCase):
     def load(self, data: object) -> list:
         return parse_causes(json.dumps(data))
@@ -182,14 +249,23 @@ class Causes(unittest.TestCase):
 
 
 class Command(unittest.TestCase):
-    def run_main(self, *argv: str) -> tuple[int, str]:
+    def run_main(self, *argv: str, newest: str = "f" * 40) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
-                code = main(["guard.py", *argv])
+                code = main(["guard.py", "--main", newest, *argv])
             except SystemExit as exc:
                 code = int(exc.code or 0)
-        return code, out.getvalue()
+        return code, out.getvalue(), err.getvalue()
+
+    def run_in(self, root: str, newest: str) -> tuple[int, str, str]:
+        cwd = os.getcwd()
+        os.chdir(root)
+        try:
+            return self.run_main("--e2e-tested", "false", "--harness-tested", "false",
+                                 newest=newest)
+        finally:
+            os.chdir(cwd)
 
     def test_the_outputs_are_one_line_each(self) -> None:
         cause = {"issue": 3, "paths": ["e2e/"], "os": "ubuntu-latest", "run": "true"}
@@ -204,21 +280,28 @@ class Command(unittest.TestCase):
     def test_a_verdict_other_than_true_or_false_is_a_usage_error(self) -> None:
         self.assertEqual(2, self.run_main("--e2e-tested", "yes", "--harness-tested", "true")[0])
 
+    def test_a_main_that_is_no_commit_oid_is_a_usage_error(self) -> None:
+        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true",
+                                          newest="main")[0])
+
     def test_a_refusal_exits_one(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            Repo(Path(tmp))
-            cwd = os.getcwd()
-            os.chdir(tmp)
-            try:
-                code, out = self.run_main("--e2e-tested", "false", "--harness-tested", "false")
-            finally:
-                os.chdir(cwd)
+            newest = Repo(Path(tmp)).git("rev-parse", "HEAD")
+            code, out, _ = self.run_in(tmp, newest)
         self.assertEqual((1, ""), (code, out))
+
+    def test_an_older_merge_is_one_error_line_the_helper_reads_as_a_rebase(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(Path(tmp))
+            repo.merge({"docs/x.md": "x\n"})
+            code, out, err = self.run_in(tmp, repo.main_moves({CI: "new\n"}))
+        self.assertEqual((1, ""), (code, out))
+        self.assertRegex(err, r"\A::error::[^\n]*rebase the branch onto main[^\n]*\n\Z")
 
 
 class Wiring(unittest.TestCase):
     """The guard workflow hands ci.yml the inputs it declares, and asks the decision this file
-    tests, as the base holds it."""
+    tests, as `main` holds it."""
 
     def test_ci_declares_the_inputs_the_guard_passes(self) -> None:
         ci = _code("ci.yml")
@@ -243,9 +326,18 @@ class Wiring(unittest.TestCase):
 
     def test_the_guard_runs_this_decision(self) -> None:
         guard = _code("main-red-guard.yml")
-        self.assertIn('git show "HEAD^1:$guard" > "$RUNNER_TEMP/guard.py"', guard)
-        self.assertIn('python "$guard" --e2e-tested', guard)
+        # `main`'s copy, since one an older merge holds could not say that the merge is older.
+        self.assertIn('git show "$GITHUB_SHA:tools/main-red-guard/guard.py" > "$RUNNER_TEMP/guard.py"',
+                      guard)
+        self.assertIn('python "$RUNNER_TEMP/guard.py" --main "$GITHUB_SHA" --e2e-tested', guard)
         self.assertIn("--harness-tested", guard)
+
+    def test_the_refusal_is_raised_where_the_helper_looks_for_it(self) -> None:
+        jobs = _code("main-red-guard.yml").split("\njobs:\n", 1)[1]
+        needs = dict(re.findall(r"^  (\S+):\n(?:    .*\n)*?    needs: (.+)$", jobs, re.M))
+        self.assertIn("/guard.py", jobs.split("\n  decide:\n", 1)[1].split("\n  ci:\n", 1)[0])
+        self.assertEqual({"ci": "decide", "cause": "decide"},
+                         {job: needs.get(job) for job in ("ci", "cause")})
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
         guard = _code("main-red-guard.yml")
