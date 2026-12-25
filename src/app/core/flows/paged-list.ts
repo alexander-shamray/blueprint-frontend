@@ -30,7 +30,7 @@ export interface PagedListSource<T> {
  * injection context, so a page builds one in a field.
  */
 export class PagedList<T> {
-  private cursor: string | null = null;
+  private readonly cursor = signal<string | null>(null);
 
   /**
    * Captured by each read and checked when its reply lands. One a later restart
@@ -71,6 +71,12 @@ export class PagedList<T> {
   );
   readonly reachedEnd = computed(() => !this.hasMoreState() && this.itemsState().length > 0);
 
+  /**
+   * A page has landed and named the next. False before the first read and after
+   * `clear()`, when whether to read at all is the page's to decide.
+   */
+  readonly hasNextCursor = computed(() => this.cursor() !== null);
+
   /** Whether the infinite scroll may ask for another page on its own: four reasons to stop it. */
   readonly canLoadMore = computed(
     () =>
@@ -104,7 +110,7 @@ export class PagedList<T> {
   restart(done?: () => void): void {
     this.held.set(false);
     this.generation++;
-    this.cursor = null;
+    this.cursor.set(null);
     this.source.restarting?.();
     this.restartingState.set(true);
     this.load(done);
@@ -123,7 +129,7 @@ export class PagedList<T> {
   clear(): void {
     this.held.set(false);
     this.generation++;
-    this.cursor = null;
+    this.cursor.set(null);
     this.itemsState.set([]);
     this.errorState.set(null);
     this.hasMoreState.set(true);
@@ -161,7 +167,7 @@ export class PagedList<T> {
     const generation = this.generation;
     this.loadingState.set(true);
 
-    this.source.fetch(this.cursor).subscribe({
+    this.source.fetch(untracked(this.cursor)).subscribe({
       next: (page) => {
         // Before the guard: the scroll element outlives a restart, and never
         // asks again until it is told its own read is over.
@@ -174,7 +180,7 @@ export class PagedList<T> {
         this.errorState.set(null);
         this.itemsState.update((rows) => (first ? page.items : [...rows, ...page.items]));
         this.restartingState.set(false);
-        this.cursor = page.nextCursor;
+        this.cursor.set(page.nextCursor);
         this.hasMoreState.set(page.nextCursor !== null);
       },
       error: (failure: unknown) => {
