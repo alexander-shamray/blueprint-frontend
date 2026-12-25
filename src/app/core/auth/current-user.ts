@@ -19,9 +19,8 @@ export function decodeUser(accessToken: string): CurrentUser | null {
 
 /**
  * When a token received at `receivedAt` ends, in epoch milliseconds by this device's
- * clock, or null where it does not say. `exp` is the realm's clock, which the device's
- * may differ from by minutes, so the life is counted from receipt
- * (client-architecture.md §2). A token with no `iat` leaves only `exp` to go by.
+ * clock, or null where it does not say. `exp` is the realm's clock, so the life is counted
+ * from receipt (client-architecture.md §2); with no `iat` there is only `exp` to go by.
  */
 export function tokenEndsAt(accessToken: string, receivedAt: number): number | null {
   const { exp, iat } = claimsOf(accessToken) ?? {};

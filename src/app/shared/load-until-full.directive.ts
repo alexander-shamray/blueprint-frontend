@@ -3,9 +3,8 @@ import { PagedList } from '@core/flows/paged-list';
 
 /**
  * Asks for the next page while the rows leave the scroll nothing to scroll. Ionic's
- * infinite scroll asks from a `scroll` event alone, which a viewport tall enough for
- * the first page never sends, so the list would look complete
- * (client-architecture.md §22).
+ * infinite scroll asks from a `scroll` event alone, which a viewport tall enough for the
+ * first page never sends, so the list would look complete (client-architecture.md §22).
  */
 @Directive({ selector: 'ion-infinite-scroll[appLoadUntilFull]', standalone: true })
 export class LoadUntilFullDirective<T> {
