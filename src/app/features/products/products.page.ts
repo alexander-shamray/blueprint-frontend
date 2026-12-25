@@ -29,6 +29,7 @@ import { PagedList, ScrollEvent } from '@core/flows/paged-list';
 import { OnlineStatus } from '@core/network/online-status';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+import { LoadUntilFullDirective } from '@shared/load-until-full.directive';
 import { MoneyPipe } from '@shared/money.pipe';
 import { PerUnitPipe } from '@shared/quantity.pipe';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
@@ -63,6 +64,7 @@ import { stockLabel, stockOf } from './stock';
     RouterLink,
     EmptyStateComponent,
     ErrorBannerComponent,
+    LoadUntilFullDirective,
     MoneyPipe,
     PerUnitPipe,
     SkeletonListComponent,
@@ -200,7 +202,7 @@ import { stockLabel, stockOf } from './stock';
         </p>
       }
 
-      <ion-infinite-scroll [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
+      <ion-infinite-scroll [appLoadUntilFull]="list" [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
         <ion-infinite-scroll-content></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     </ion-content>
@@ -279,7 +281,7 @@ export class ProductsPage {
    * a session and coming back to it reloads nothing. A publish asks through
    * `CatalogRefresh` instead (`client-architecture.md` §12).
    */
-  private readonly list = new PagedList<ProductSummary>({
+  protected readonly list = new PagedList<ProductSummary>({
     fetch: (cursor) => this.catalog.products(cursor, this.query),
     rateLimit: this.rateLimit,
     refresh: this.catalogRefresh.current,

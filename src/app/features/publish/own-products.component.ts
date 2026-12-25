@@ -35,6 +35,7 @@ import { PagedList, ScrollEvent } from '@core/flows/paged-list';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+import { LoadUntilFullDirective } from '@shared/load-until-full.directive';
 import { MoneyPipe } from '@shared/money.pipe';
 import { notSentError } from '@shared/not-sent-error';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
@@ -76,6 +77,7 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
     ReactiveFormsModule,
     EmptyStateComponent,
     ErrorBannerComponent,
+    LoadUntilFullDirective,
     MoneyPipe,
     SkeletonListComponent,
   ],
@@ -223,7 +225,7 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
       <p class="end" data-testid="end-of-own-list" i18n="@@own.end">That is everything this account has published.</p>
     }
 
-    <ion-infinite-scroll [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
+    <ion-infinite-scroll [appLoadUntilFull]="list" [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
       <ion-infinite-scroll-content></ion-infinite-scroll-content>
     </ion-infinite-scroll>
   `,
@@ -282,7 +284,7 @@ export class OwnProductsComponent {
   private sentWithExpiry = 0;
 
   /** A publish, a withdrawal or a reprice asks for the reload through `CatalogRefresh`. */
-  private readonly list = new PagedList<OwnProduct>({
+  protected readonly list = new PagedList<OwnProduct>({
     fetch: (cursor) => {
       this.sentWithExpiry = this.user()?.expiresAt ?? 0;
       return this.catalog.mine(cursor);
