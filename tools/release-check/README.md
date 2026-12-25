@@ -45,7 +45,16 @@ in one place. Nothing is written, and the exit is 1, when:
 | a value is not `https://`, a host, an optional port and a plain path | no query, fragment, credentials or quote, so the value is a TypeScript string literal as it stands and cannot be read as code |
 | a host is `.invalid` or under it | it never resolves (RFC 6761) |
 | the gateway or the issuer ends in `/` | an issuer must equal the realm's `iss`, which has none, and the gateway's base is joined to paths |
+| the redirect URI does not end in `/` | the client joins `silent-refresh.html` to it, so without the slash sign-in works and every silent renewal fails |
 | `environment.ts` holds a placeholder other than once, or names `example.invalid` beyond the three | the file moved under the check, which must learn the new shape before it writes anything |
+
+An issuer that shares no parent domain with the redirect URI is written with a
+`::warning::` and exit 0. The web client renews in a hidden iframe, which needs
+the realm to be same-site with the app: elsewhere a browser that blocks
+third-party cookies withholds the realm's session, and every web session ends
+at its first renewal (`docs/client-architecture.md` §2). The check compares the
+last two labels of each host and reads no public suffix list, so two sites
+under a suffix such as `co.uk` pass unwarned.
 
 `angular.json`'s `release` configuration replaces `environment.ts` with that
 file, and `npm run build:release` builds `production,release`; without the

@@ -10,6 +10,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / "src" / "app" / "core" / "config"
@@ -50,9 +51,26 @@ def url_problem(name, value):
     host = value[len("https://"):].split("/", 1)[0].split(":", 1)[0].lower()
     if host == "invalid" or host.endswith(".invalid"):
         return f"{name} names a host under .invalid, which never resolves: {value!r}"
-    if name != "BLUEPRINT_REDIRECT_URI" and value.endswith("/"):
+    if name == "BLUEPRINT_REDIRECT_URI":
+        if not value.endswith("/"):
+            return f"{name} does not end in '/', and the silent renewal's page is joined to it"
+    elif value.endswith("/"):
         return f"{name} ends in '/', which the realm's issuer and the gateway's base never do"
     return None
+
+
+def cross_site(values):
+    """Why the browser may withhold the realm's cookie from a silent renewal, or None.
+
+    It compares the last two labels, not the public suffix list, so two sites under one
+    two-label suffix, such as co.uk, pass unseen: a warning, never a refusal.
+    """
+    names = ("BLUEPRINT_ISSUER", "BLUEPRINT_REDIRECT_URI")
+    issuer, app = (urlsplit(values[name]).hostname for name in names)
+    if issuer.split(".")[-2:] == app.split(".")[-2:]:
+        return None
+    return (f"{names[0]} ({issuer}) and {names[1]} ({app}) share no parent domain: a browser that "
+            "blocks third-party cookies ends every web session at its first renewal")
 
 
 def release_environment(committed, values):
@@ -147,6 +165,8 @@ def run(argv, environ):
             print(f"::error::{problem}", file=sys.stderr)
         if problems:
             return 1
+        if warning := cross_site(environ):
+            print(f"::warning::{warning}", file=sys.stderr)
         out.write_text(text, encoding="utf-8", newline="\n")
         print(f"wrote {out}")
         return 0
