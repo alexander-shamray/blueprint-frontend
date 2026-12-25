@@ -105,6 +105,17 @@ describe('LoadUntilFullDirective', () => {
     expect(reads).toHaveLength(2);
   });
 
+  it('asks nothing for a list its page has cleared, whose first read is not its to start', async () => {
+    await land(0, 6, 'c1');
+
+    fixture.componentInstance.list.clear();
+    await settle();
+    resize();
+    await settle();
+
+    expect(reads).toHaveLength(1);
+  });
+
   it('asks nothing after a failure or inside a rate-limit window, and goes on once the window closes', async () => {
     blocked.set(true);
     await land(0, 1, 'c1');

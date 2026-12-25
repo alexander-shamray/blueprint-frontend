@@ -48,7 +48,8 @@ export class LoadUntilFullDirective<T> {
   }
 
   private mayAsk(): boolean {
-    return this.list().canLoadMore() && !this.list().loading();
+    const list = this.list();
+    return list.hasNextCursor() && list.canLoadMore() && !list.loading();
   }
 }
 
