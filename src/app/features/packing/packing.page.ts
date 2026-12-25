@@ -22,6 +22,7 @@ import { RateLimitWindows } from '@core/errors/rate-limit';
 import { PagedList } from '@core/flows/paged-list';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+import { LoadUntilFullDirective } from '@shared/load-until-full.directive';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
 import { currentPacker, onPackerChange, readWhile } from './packer';
 import { orderReference } from './packing-words';
@@ -52,6 +53,7 @@ import { orderReference } from './packing-words';
     RouterLink,
     EmptyStateComponent,
     ErrorBannerComponent,
+    LoadUntilFullDirective,
     SkeletonListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,7 +113,11 @@ import { orderReference } from './packing-words';
         }
       </ion-list>
 
-      <ion-infinite-scroll [disabled]="!list.canLoadMore()" (ionInfinite)="list.loadMore($event)">
+      <ion-infinite-scroll
+        [appLoadUntilFull]="list"
+        [disabled]="!list.canLoadMore()"
+        (ionInfinite)="list.loadMore($event)"
+      >
         <ion-infinite-scroll-content></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     </ion-content>

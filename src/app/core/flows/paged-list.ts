@@ -137,7 +137,15 @@ export class PagedList<T> {
     this.restart(() => event?.target.complete());
   }
 
+  /**
+   * The scroll and `LoadUntilFullDirective` both ask, so a page may be out already:
+   * a second read of one cursor would append its rows twice.
+   */
   loadMore(event?: ScrollEvent): void {
+    if (this.loadingState()) {
+      event?.target.complete();
+      return;
+    }
     this.load(() => event?.target.complete());
   }
 

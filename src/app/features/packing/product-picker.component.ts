@@ -16,6 +16,7 @@ import { stepQuantity } from '@core/cart/quantity-step';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { PagedList } from '@core/flows/paged-list';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+import { LoadUntilFullDirective } from '@shared/load-until-full.directive';
 import { MoneyPipe } from '@shared/money.pipe';
 import { PerUnitPipe, QuantityPipe } from '@shared/quantity.pipe';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
@@ -41,6 +42,7 @@ import { packedLabel, productNameOf } from './packing-words';
     IonNote,
     IonSearchbar,
     ErrorBannerComponent,
+    LoadUntilFullDirective,
     MoneyPipe,
     PerUnitPipe,
     QuantityPipe,
@@ -145,7 +147,11 @@ import { packedLabel, productNameOf } from './packing-words';
           </ion-item>
         }
       </ion-list>
-      <ion-infinite-scroll [disabled]="!list.canLoadMore()" (ionInfinite)="list.loadMore($event)">
+      <ion-infinite-scroll
+        [appLoadUntilFull]="list"
+        [disabled]="!list.canLoadMore()"
+        (ionInfinite)="list.loadMore($event)"
+      >
         <ion-infinite-scroll-content></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     }

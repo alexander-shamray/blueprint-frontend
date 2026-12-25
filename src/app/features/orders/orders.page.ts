@@ -22,6 +22,7 @@ import { RateLimitWindows } from '@core/errors/rate-limit';
 import { PagedList, ScrollEvent } from '@core/flows/paged-list';
 import { EmptyStateComponent } from '@shared/empty-state.component';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
+import { LoadUntilFullDirective } from '@shared/load-until-full.directive';
 import { MoneyPipe } from '@shared/money.pipe';
 import { OrderStatusComponent } from '@shared/order-status.component';
 import { SkeletonListComponent } from '@shared/skeleton-list.component';
@@ -51,6 +52,7 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
     RouterLink,
     EmptyStateComponent,
     ErrorBannerComponent,
+    LoadUntilFullDirective,
     MoneyPipe,
     OrderStatusComponent,
     SkeletonListComponent,
@@ -118,7 +120,7 @@ import { SkeletonListComponent } from '@shared/skeleton-list.component';
         <p class="end" data-testid="end-of-list" i18n="@@orders.end">That is every order on this account.</p>
       }
 
-      <ion-infinite-scroll [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
+      <ion-infinite-scroll [appLoadUntilFull]="list" [disabled]="!canLoadMore()" (ionInfinite)="loadMore($event)">
         <ion-infinite-scroll-content></ion-infinite-scroll-content>
       </ion-infinite-scroll>
     </ion-content>
@@ -144,7 +146,7 @@ export class OrdersPage {
   /** The expiry of the token the latest read went out with. */
   private sentWithExpiry = 0;
 
-  private readonly list = new PagedList<OrderSummary>({
+  protected readonly list = new PagedList<OrderSummary>({
     fetch: (cursor) => {
       this.skippedSignal.set(false);
       this.sentWithExpiry = this.user()?.expiresAt ?? 0;

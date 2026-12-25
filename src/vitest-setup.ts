@@ -43,6 +43,14 @@ await new Promise<void>((resolve) => {
   setTimeout(resolve, 500);
 });
 
+// jsdom has no layout and so no `ResizeObserver`, which `LoadUntilFullDirective` builds.
+const unreported = (): void => undefined;
+globalThis.ResizeObserver ??= class {
+  readonly observe = unreported;
+  readonly unobserve = unreported;
+  readonly disconnect = unreported;
+};
+
 // The configuration `app.config.ts` provides, which a spec that resets the
 // `TestBed` provides itself (client-architecture.md §21). The builder's
 // `providersFile` would serve as well; a hook keeps the setup in one file.
