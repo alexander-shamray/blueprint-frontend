@@ -139,6 +139,35 @@ class Decision(unittest.TestCase):
         got = decide(self.repo.root, e2e_tested=True, harness_tested=True)
         self.assertEqual({"e2e": False, "harness": False, "causes": [cause]}, got)
 
+    def test_a_cause_listed_after_since_passed_is_asked_of_the_whole_merge(self) -> None:
+        cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
+        listed = json.dumps({"causes": [cause]})
+        # The second branch lists the cause itself first, which no pass of the guard read.
+        for n, first in enumerate(({}, {CAUSES: listed})):
+            with self.subTest(first=first):
+                self.repo.git("checkout", "-q", "-B", "main", "main" if n == 0 else "start")
+                self.repo.git("branch", "-f", "start")
+                self.repo.git("checkout", "-q", "-B", "topic")
+                for rel, text in {"src/x.ts": "x\n", **first}.items():
+                    self.repo.write(rel, text)
+                since = self.repo.commit("change")
+                self.repo.write("docs/x.md", "x\n")
+                self.repo.commit("later change")
+                self.repo.git("checkout", "-q", "main")
+                self.repo.write(CAUSES, listed)
+                self.repo.commit("a cause")
+                self.repo.git("merge", "-q", "--no-ff", "-m", "merge", "topic")
+                got = decide(self.repo.root, e2e_tested=True, harness_tested=True, since=since)
+                self.assertEqual([cause], got["causes"])
+
+    def test_since_narrows_the_causes_where_main_listed_none_after_it(self) -> None:
+        cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
+        self.repo.causes([cause])
+        self.repo.commit("a cause")
+        since, _ = self.repo.merge({"src/x.ts": "x\n"}, {"docs/x.md": "x\n"})
+        got = decide(self.repo.root, e2e_tested=True, harness_tested=True, since=since)
+        self.assertEqual([], got["causes"])
+
     def test_a_cause_the_pull_request_adds_waits_until_it_lands(self) -> None:
         cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
         self.repo.merge({CAUSES: json.dumps({"causes": [cause]}), "src/x.ts": "x\n"})
