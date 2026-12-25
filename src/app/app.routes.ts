@@ -79,4 +79,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'products' },
     ],
   },
+  // A mistyped or outdated link. With no match the first navigation rejects, and the
+  // shell stays blank with no tab bar. An address under `tabs` ends here too.
+  { path: '**', redirectTo: 'tabs/products' },
 ];
