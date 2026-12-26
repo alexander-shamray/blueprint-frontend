@@ -111,18 +111,16 @@ def decide(root: Path, e2e_tested: bool, harness_tested: bool, since: str = "",
     `e2e_tested` and `harness_tested` are that run's verdicts, over the whole merge, so `since`
     narrows what is run and not whether that run skipped a leg. A merge older than `main`'s
     `newest` is refused where `main` has since changed what is to run."""
-    paths = reach = merge_paths(root)
+    paths = merge_paths(root)
     older = is_older(root, newest)
     base = newest if older else "HEAD^1"
-    if since and (delta := since_paths(root, since)) is not None:
-        paths = delta
-        # A cause `main` listed after `since` left it was never asked of what came before `since`.
-        # `since`'s own copy is the pull request's word, and no pass of the guard read it.
-        fork = (_git(root, "merge-base", since, base) or "").strip()
-        if fork and _git(root, "show", f"{fork}:{CAUSES}") == _git(root, "show", f"{base}:{CAUSES}"):
-            reach = delta
+    # A pass on `since` says nothing of what came before it beside a commit of `main` it lacks, nor
+    # of a cause that commit listed.
+    if since and _git(root, "merge-base", "--is-ancestor", base, since) is not None:
+        delta = since_paths(root, since)
+        paths = paths if delta is None else delta
     causes = [cause for cause in load_causes(root, base)
-              if any(path.startswith(tuple(cause["paths"])) for path in reach)]
+              if any(path.startswith(tuple(cause["paths"])) for path in paths)]
     e2e, harness = bool(paths) and not e2e_tested, bool(paths) and not harness_tested
     for runs, path in ((e2e or harness, CI), (causes, CAUSES)):
         if older and runs and _git(root, "diff", "--quiet", "HEAD^1", newest, "--", path) is None:
