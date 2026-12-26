@@ -38,12 +38,11 @@ request's run ran it; `!inputs.ref` skips every other job, and `commits` and
 cause touched, passes at once.
 
 **`since` narrows what runs, never whether a leg was skipped.** It is the
-head the guard last passed on: only what the head changed after it counts, and
-a `since` that is not in its history, as after a rebase, counts the whole
-merge. So do the causes where `main` has changed `causes.json` since the commit
-of it `since` was built on, since a cause listed later was never asked of what
-came before it. The pull request's run decided over the whole merge, so its
-verdicts stand.
+head the guard last passed on: only what the head changed after it counts. A
+`since` that is not in its history, as after a rebase, counts the whole merge,
+and so does one that lacks a commit of `main` this run reads, since its pass
+says nothing of the earlier commits beside that one, nor of a cause it listed.
+The pull request's run decided over the whole merge, so its verdicts stand.
 
 **A cause** is one that turned `main` red more than once, which the Red main
 tracker counts: an entry holds exactly `issue`, its issue's number; `paths`,
