@@ -30,19 +30,20 @@ from pathlib import Path
 from dispatch_board import (BATCH_HELD, BRANCH_NAME, DATE, DEPENDS, DISPATCHED, EVERYWHERE, ISSUE_REF, MODEL, MODELS,
                             FOREIGN_REF, MODES,
                             NOT_OWNERS, OWNER, PR_BODY, ROW_GROUP, SENT_BACK, YIELD_DUE, GitHubDown, Group, HOLDING_LABELS, LABELS,
-                            OpenIssues, OWNERS_LABEL, Part, TASK, Weights, Refusal, _blocker, _bodies, _checked, _child,
+                            OpenIssues, OWNERS_LABEL, Part, TASK, Weights, Refusal, _blocker, _bodies, _child,
                             _every_text, CONFLICTS, _failed, _held, _kept, _line, _number, _one_line, _own_issues,
                             _own_slug, _read, _row, _unmarked, _without_owner, _write, clashes, extract_paths,
                             fresh_groups, git, runnable, unshared,
-                            git_bash, group_claim, groups, held_back, helper, lift, main_checkout, model_problem,
-                            mode_of, one_line, open_issues, parse_tasks, path_which, pick, pr_merged, _read_github,
-                            ready_groups, recurring, released, row_branch, run_bounded, scope_lists, strangers,
-                            task_list, to_place, touch_set, unplaced, _normalise, branch_paths, issue_body,
-                            issue_paths)
+                            git_bash, group_claim, groups, held_back, helper, lift_settled, main_checkout,
+                            model_problem, mode_of, one_line, open_issues, parse_tasks, path_which, pick,
+                            pr_merged, _read_github, ready_groups, recurring, released, row_branch, run_bounded,
+                            scope_lists, settled_lines, strangers, task_list, to_place, touch_set, unplaced, _normalise,
+                            branch_paths, issue_body, issue_paths)
+import awake
 import gh_limit
 import hang_watch
 from issue_decisions import PART_LIMIT, entries, holds
-from sync_pr import SYNC_HEAD
+from sync_pr import HARNESS_REPO, SYNC_HEAD
 
 try:
     import msvcrt
@@ -115,8 +116,31 @@ DISPATCH_ISSUES = "HARNESS_DISPATCH_ISSUES"
 # `claude` the executor starts inherits its environment.
 RESULT_ENV = "HARNESS_RESULT"
 SESSION_ENV = "HARNESS_EXECUTOR_SESSION"
+# The processors an executor's tools may take, which `shard-harness-suite.py` reads, and the variables other tools
+# read the same number from (docs/commands/dispatch.md, *A share of the processors*).
+SHARE_ENV = "HARNESS_PROCESSORS"
+SHARE_TOOLS = ("DOTNET_PROCESSOR_COUNT", "VITEST_MAX_WORKERS")
+# The least share: one worker would run a suite in series.
+SHARE_LEAST = 2
+# The state.json of the /conduct run a night belongs to, whose `pairs` are the seats of every night on the machine.
+SEATS_ENV = "HARNESS_SEATS_FILE"
 # The root of the executors' temp directories, the system's when None; a suite points it at its own directory.
 TEMP_ROOT = None
+# How often a temp directory still in use is tried again, and the seconds between.
+TEMP_TRIES, TEMP_PAUSE = 4, 0.5
+# What a directory being removed is renamed to, so one that could not go whole is still known by its name.
+REMOVING = ".removing"
+# The directories the harness makes, or made in an earlier version, in the temp directory, each as `mkdtemp` finishes a
+# name. One another program could make too, as `fixture-`, `checkout-` or a bare `tmp`, is left out and never counted.
+LEFT_NAME = re.compile(r"(?:dispatch-[\w.-]+-\d{8}-\d{6}-[\w-]+|harness-shards|game-day(?:-test)?|"
+                       r"guard-(?:root|outside|decoy)|(?:batch|issue|label|owned|suppress)-stub|ghstub|"
+                       r"cbx(?:-[a-z0-9]+)+|destructive-(?:crlf|rescue|root)|hook-shells|ignorescope|pick-python|"
+                       r"rescue-index|rootignore|launcher-(?:apos|mark|sourced|usersite)|conduct[ -]watch|"
+                       r"locality-(?:map|gate)|mutationrun|prlist-(?:repo|rebase|noop))"
+                       r"-[a-z0-9_]{8}"
+                       rf"(?:{re.escape(REMOVING)})*")
+# How many days nothing in one changed before it counts as left: past any night, whose folder its executors write to.
+LEFT_DAYS = 7
 # How /ship opens the line of a sync's hand-back, in its result's `decisions`, that names what holds it. A line there and
 # no key of its own: the sync bringing a new key runs under its head's `ship.md` and is judged by the dispatcher before
 # it, which relaunches a result with an unknown key, and the fresh round could merge what the first refused.
@@ -287,27 +311,52 @@ def _holding_state(step):
 
 def shared_pairs(state):
     """The night's pairs, less the seats heavy work on the machine takes. A conducted night's are its conductor's to
-    lower, who counts them once over every night."""
+    lower, who counts them once over every night, and none where it `lent` the last to another repository's."""
     pairs = state.get("pairs")
+    if state.get("conducted") is True and state.get("lent") is True:
+        return 0
     if state.get("conducted") is True or not _number(pairs):
         return pairs
     import heavy_work
     return max(1, pairs - heavy_work.seats())
 
 
+def heavy_wait(state):
+    """Until when a night with no executor waits for heavy work's release, or None: its conductor lowered it for that work
+    alone, and since then no longer has passed than a session waits for the lock."""
+    if shared_pairs(state) != 0:
+        return None
+    import heavy_work
+    try:
+        until = datetime.fromisoformat(state["lent_for_heavy"]) + timedelta(seconds=heavy_work.WAIT_LIMIT)
+        return until if now() < until else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _lowered_for(state, pairs):
+    """Why the conductor's number is what it is, as far as this night can tell: seats that come back, or that do not."""
+    import heavy_work
+    if pairs:
+        taken = heavy_work.seats()
+        return f" while heavy work holds {taken} of the machine's seats" if taken else ""
+    return (" for heavy work on the machine, whose release gives the seat back" if state.get("lent_for_heavy") else
+            " for a repository the owner put first")
+
+
 def over_pool(state, gid):
     """Why a conducted night moves `gid` into no executor now, or None: its conductor lowered `pairs` after the `wake`
     that named it, and the groups running, waiting on a limit, or moved and not yet launched use them all. Refused here
     the rows never leave Remaining, so no `tasks back` marks them for the owner."""
-    pairs = state.get("pairs")
-    if state.get("conducted") is not True or not _number(pairs):
+    pairs = shared_pairs(state)
+    if state.get("conducted") is not True or not (_number(pairs) or pairs == 0):
         return None
     held = sum(1 for other, entry in state.get("groups", {}).items() if other != gid and isinstance(entry, dict)
                and (entry.get("status") in ACTIVE or (entry.get("status") is None and "rows" in entry)))
     if held < pairs:
         return None
-    return (f"pool: the conductor lowered this night to {pairs}, all held by the groups it runs or moved; "
-            f"{gid} stays in Remaining")
+    return (f"pool: the conductor lowered this night to {pairs}{_lowered_for(state, pairs)}, all held by the groups it "
+            f"runs or moved; {gid} stays in Remaining")
 
 
 def _record_move(directory, gid, moved):
@@ -3076,6 +3125,131 @@ def sync_launch(root, run, pr, branch, worktree, oid, red_source):
     save_state(directory, state)
 
 
+# The mark of a sync a night is landing: a comment, which both the owner's login and the sync's token may write and
+# read. harness_sync/pr.py leaves a marked sync open; harness_sync/tests/test_sync_landing.py holds the two together.
+LANDING = "<!-- harness-landing {} -->"
+LANDING_SAID = "A night is landing this sync. The sync workflow opens no newer one beside it until that ends."
+LANDING_STEP = 30  # seconds between two looks at whether a landing's rebase has moved its head
+LANDING_RENEW = 3600  # seconds a live landing keeps one mark, half of what pr.py's LANDING_ENDS allows
+
+
+def _landing_gh(root, *args, again=True):
+    """gh's stdout; `again` retries a dropped connection, for a call that may be made twice."""
+    gh = path_which("gh")
+    if not gh:
+        raise Refusal("no gh on PATH")
+    code, out, err = (_read_github if again else _child)([gh, *args], root)
+    if code:
+        raise Refusal(f"gh {' '.join(args[:2])} failed: {one_line(err or out, 200)}")
+    return out
+
+
+def _landing_marks(root, pr):
+    """The ids of the marks this login left on the pull request."""
+    try:
+        return [re.search(r"#issuecomment-(\d+)$", comment["url"])[1]
+                for comment in json.loads(_landing_gh(root, "pr", "view", str(pr), "--json", "comments"))["comments"]
+                if comment["viewerDidAuthor"] and comment["body"].startswith(LANDING.partition("{")[0])]
+    except (ValueError, KeyError, TypeError):
+        raise Refusal(f"the comments of #{pr} could not be read") from None
+
+
+def _delete_mark(root, mark):
+    _landing_gh(root, "api", "-X", "DELETE", f"repos/{{owner}}/{{repo}}/issues/comments/{mark}", again=False)
+
+
+def _clear_landing(root, pr):
+    for mark in _landing_marks(root, pr):
+        _delete_mark(root, mark)
+
+
+def _mark_landing(root, pr, oid):
+    # The new one first, so that no look of the sync's falls between two marks.
+    old = _landing_marks(root, pr)
+    _landing_gh(root, "pr", "comment", str(pr), "--body", f"{LANDING.format(oid)}\n{LANDING_SAID}", again=False)
+    for mark in old:
+        try:
+            _delete_mark(root, mark)
+        except Refusal as error:
+            # Said, not raised: the new mark is made, and a retry would post another beside it at every look.
+            print(f"landing mark: #{pr} keeps an older one beside the new: {error}", file=sys.stderr)
+
+
+def _has_origin(root):
+    try:
+        return bool(git(root, "remote", "get-url", "origin").strip())
+    except Refusal:
+        return False
+
+
+def start_landing(root, pr, oid):
+    """Mark a launched sync, for the sync workflow to leave open. Returns what failed, or None: a sync with no mark
+    lands as it did before there was one."""
+    if not _has_origin(root):
+        return None
+    try:
+        _mark_landing(root, pr, oid)
+    except Refusal as error:
+        return f"landing mark: #{pr} may carry none, so a newer sync may close it: {error}"
+    return None
+
+
+def end_landing(root, entry):
+    """Take an ended sync's mark away and start the next sync where the harness has moved past it. Returns the lines
+    to print; a failure is one of them, since the mark ages out and the workflow runs on its schedule."""
+    if not _has_origin(root):
+        return []
+    said, pr = [], entry.get("pr")
+    try:
+        _clear_landing(root, pr)
+    except Refusal as error:
+        said.append(f"landing mark: #{pr} keeps its own until it is two hours old: {error}")
+    try:
+        tip = _landing_gh(root, "api", f"repos/{HARNESS_REPO}/commits/main", "--jq", ".sha").strip()
+        if not tip.startswith(entry["branch"].rpartition("-")[2]):
+            _landing_gh(root, "workflow", "run", "sync.yml", "--repo", HARNESS_REPO, "--ref", "main", again=False)
+            said.append(f"next sync: started at {tip[:7]}")
+    except Refusal as error:
+        said.append(f"next sync: left to the workflow's schedule: {error}")
+    return said
+
+
+def _landing_follower(root, entry):
+    """A step that marks the sync afresh as its session starts, once the landing's own rebase published another head,
+    and every LANDING_RENEW, so a live landing never ages out; or None for a group that is no sync."""
+    if entry.get("kind") != "sync":
+        return None
+    marked = made = looked = None
+
+    def step():
+        nonlocal marked, made, looked
+        at = time.monotonic()
+        if looked is not None and at - looked < LANDING_STEP:
+            return
+        looked = at
+        try:
+            heads = git(Path(root) / entry["worktree"], "rev-parse", "HEAD",
+                        f"refs/remotes/origin/{entry['branch']}").split()
+        except Refusal:
+            return
+        # Another's push is on origin alone, and a replay not yet published is in the worktree alone.
+        if len(heads) != 2 or heads[0] != heads[1] or (heads[0] == marked and at - made < LANDING_RENEW):
+            return
+        _mark_landing(root, entry["pr"], heads[0])
+        # Only once it is made, so a refused one is tried again at the next look.
+        marked, made = heads[0], at
+    return step
+
+
+def _follow_landing(landing):
+    """One step of the follower, whose failure is said and holds nothing up."""
+    try:
+        if landing:
+            landing()
+    except Exception as error:
+        print(f"landing mark: {type(error).__name__}: {error}", file=sys.stderr)
+
+
 # How many executors at once, over every night on the machine, hold the fast cores, and how many of those cores they
 # share. Four of an i9-12900HX's eight levelled off at 76 C under a full burn; six passed 80 C within seconds.
 FAST_SLOTS = 3
@@ -3142,6 +3316,49 @@ def fast_cores():
             kernel.CloseHandle(slot)
 
 
+def held_processors():
+    """How many logical processors this process may run on, which a child inherits; all of them where that is unread."""
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0))
+    if os.name != "nt":
+        return os.cpu_count() or 1
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.GetProcessAffinityMask.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_size_t)] * 2)
+    own, system = ctypes.c_size_t(), ctypes.c_size_t()
+    known = kernel.GetProcessAffinityMask(kernel.GetCurrentProcess(), ctypes.byref(own), ctypes.byref(system))
+    # A mask of 0 is a process in several processor groups, held to nothing.
+    return own.value.bit_count() if known and own.value else os.cpu_count() or 1
+
+
+def run_seats(state):
+    """The seats an executor shares the machine with: its conductor's run's, where one started the night, since the
+    night's own `pairs` are then a part of them; the night's own otherwise. None where neither is a number."""
+    try:
+        named = json.loads(_read(os.environ[SEATS_ENV]))["pairs"]
+    except (KeyError, OSError, ValueError, TypeError):
+        named = None
+    seats = named if _number(named) else state.get("pairs")
+    return seats if _number(seats) else None
+
+
+def processor_share(seats, processors, held):
+    """One seat's part of the machine's `processors`, no less than SHARE_LEAST, and no more than the `held` ones its
+    processes may run on: .NET takes DOTNET_PROCESSOR_COUNT over the affinity it would count by itself."""
+    return min(held, max(SHARE_LEAST, processors // seats))
+
+
+def share_environment(state):
+    """What bounds an executor's tools, by the seats now; empty where the seats are not known."""
+    seats = run_seats(state)
+    if seats is None:
+        return {}
+    share = processor_share(seats, os.cpu_count() or 1, held_processors())
+    return dict.fromkeys((SHARE_ENV, *SHARE_TOOLS), str(share))
+
+
 @fast_cores()
 def run_session(root, run, gid, open_source=None):
     """The dispatcher's background task for one executor, ending with its session; a relaunch reads `open_source`.
@@ -3190,7 +3407,8 @@ def run_session(root, run, gid, open_source=None):
                              _notice(directory, gid), done=result.is_file,
                              over=lambda pr, by: _runs_over(root, pr, by))
     try:
-        out, err = _wait_watching(child, text.encode("utf-8"), watch)
+        with awake.Awake() as held:
+            out, err = _wait_watching(child, text.encode("utf-8"), watch, held, _landing_follower(root, entry))
     finally:
         _end_heavy(lambda work: work.ended(result.resolve().as_posix()))
         _remove_temp(scratch)
@@ -3262,7 +3480,7 @@ def _notice(directory, gid):
     return (Path(directory) / f"{gid}.hang-notice").resolve()
 
 
-def _wait_watching(child, given, watch):
+def _wait_watching(child, given, watch, held, landing=None):
     """The executor's output once it exits, its commands watched for a hang meanwhile (*A hung command*). The pipes
     are read on a thread of their own, as `communicate` reads them; a watch step that fails judges nothing."""
     done = []
@@ -3273,10 +3491,14 @@ def _wait_watching(child, given, watch):
         if not reader.is_alive():
             break
         try:
+            slept = held.look()
+            if slept:
+                watch.woke = slept[-1][1]
             watch.step(time.time())
         except Exception as error:
             # The watch is best effort; the session record it would hold up is not.
             print(f"hang watch: {type(error).__name__}: {error}", file=sys.stderr)
+        _follow_landing(landing)
     if not done:
         raise Refusal("the executor's output could not be read")
     return done[0]
@@ -3340,6 +3562,7 @@ def _start(root, directory, run, gid, entry, flag, pid_file, earlier=False, open
     _remove_stale(result)
     # A sync holds none; a description that passes over an issue of its group is refused before it is published.
     issues = _field(entry, gid, "issues", _numbers_list, [])
+    share = share_environment(load_state(directory))
     scratch = executor_temp(root, run, gid)
     # Parallel executors sharing the system temp directory ran each other's scratch scripts. The marker makes the
     # task-list helper refuse the executor's writes: the dispatcher is the list's one writer while it runs.
@@ -3347,12 +3570,13 @@ def _start(root, directory, run, gid, entry, flag, pid_file, earlier=False, open
     # The npm `claude.cmd` shim runs a bare `node`, which Windows looks for in the worktree before PATH, and any
     # merged branch can put one there: NO_CWD_SEARCH turns that search off, set once whatever case it came in.
     env = {name: value for name, value in os.environ.items()
-           if name not in ("ANTHROPIC_API_KEY", DISPATCH_ISSUES) and name.upper() != NO_CWD_SEARCH.upper()}
+           if name not in ("ANTHROPIC_API_KEY", DISPATCH_ISSUES, SEATS_ENV) and name.upper() != NO_CWD_SEARCH.upper()}
     # Its command limits are its own, whatever the dispatcher inherited, and two hooks read their files here.
     session = str(uuid.uuid4())
     env.update({"TMP": str(scratch), "TEMP": str(scratch), "TMPDIR": str(scratch), DISPATCHED: "1",
                 NO_CWD_SEARCH: "1", **hang_watch.LIMITS, hang_watch.NOTICE_ENV: str(_notice(directory, gid)),
-                RESULT_ENV: result.resolve().as_posix(), SESSION_ENV: session})
+                RESULT_ENV: result.resolve().as_posix(), SESSION_ENV: session,
+                **share})
     if issues:
         env[DISPATCH_ISSUES] = " ".join(str(number) for number in sorted(set(issues)))
     started = now()
@@ -3448,11 +3672,117 @@ def executor_temp(root, run, gid):
         raise Refusal(f"could not create the executor's temp directory under {base}: {error}") from None
 
 
-def _remove_temp(scratch):
-    """The executor's temp directory removed once it has exited. Best effort: a process the executor left holding
-    a file in it is the system's to clear later, and must not stop `run` writing the session record or the refusal
-    that follows."""
-    shutil.rmtree(scratch, ignore_errors=True)
+def _remove_temp(scratch, tries=TEMP_TRIES):
+    """Remove a temp directory once its process has exited, and say whether it is gone. Never raises: what stays must
+    not stop `run` writing the session record or the refusal that follows.
+
+    It is renamed first, which Windows refuses while anything in it is open, so one in use is left whole; a browser's or
+    a compiler's children hold it for a moment past their parent, hence the tries. POSIX refuses no such rename."""
+    doomed = Path(f"{scratch}{REMOVING}")
+    for left in reversed(range(tries)):
+        try:
+            os.rename(scratch, doomed)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            if left:
+                time.sleep(TEMP_PAUSE)
+            continue
+        shutil.rmtree(_whole_path(doomed), onexc=_writable_first)
+        if not os.path.lexists(doomed):
+            return True
+        if left:
+            time.sleep(TEMP_PAUSE)
+    return False
+
+
+def _whole_path(path):
+    """`path` without Windows' 260-character limit, which a checkout in a folder nested in a night's passes."""
+    return f"\\\\?\\{Path(path).absolute()}" if os.name == "nt" else str(path)
+
+
+def _writable_first(remove, path, _error):
+    """What `rmtree` could not remove, tried once more with the read-only bit off, which git sets on every object and
+    Windows refuses to delete over; never through a link, whose target is another's."""
+    with contextlib.suppress(OSError):
+        if not (os.path.islink(path) or os.path.isjunction(path)):
+            os.chmod(path, stat.S_IRWXU)
+        if remove in (os.unlink, os.rmdir):
+            remove(path)
+
+
+# What runs of the harness left in the temp directory
+
+def _machine_temp():
+    """The temp directory the harness's own are made in: above the outermost of them, where this process has one."""
+    if TEMP_ROOT:
+        return Path(TEMP_ROOT)
+    root = Path(tempfile.gettempdir()).resolve()
+    return next((folder.parent for folder in reversed((root, *root.parents)) if LEFT_NAME.fullmatch(folder.name)), root)
+
+
+def _tree(folder):
+    """(bytes, newest change) of a tree, following no link. What cannot be read counts as changed now, so it stays."""
+    size, newest, todo = 0, os.lstat(folder).st_mtime, [_whole_path(folder)]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for entry in entries:
+                    found = entry.stat(follow_symlinks=False)
+                    newest = max(newest, found.st_mtime)
+                    if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                        todo.append(entry.path)
+                    else:
+                        size += found.st_size
+        except OSError:
+            newest = max(newest, time.time())
+    return size, newest
+
+
+def left_temp(days=LEFT_DAYS):
+    """[(path, bytes)] of the directories the harness made in the temp directory in which nothing changed for `days`: by
+    its own names in the shape `mkdtemp` gives them, the user's own, and never a link."""
+    before, out = time.time() - days * 86400, []
+    try:
+        with os.scandir(_machine_temp()) as entries:
+            found = [entry for entry in entries if LEFT_NAME.fullmatch(entry.name)]
+    except OSError:
+        return []
+    for entry in sorted(found, key=lambda entry: entry.name):
+        try:
+            about = os.lstat(entry.path)
+            if (not stat.S_ISDIR(about.st_mode) or entry.is_junction() or about.st_mtime > before
+                    or hasattr(os, "getuid") and about.st_uid != os.getuid()):
+                continue
+            size, newest = _tree(entry.path)
+        except OSError:
+            continue
+        if newest <= before:
+            out.append((Path(entry.path), size))
+    return out
+
+
+def _left_text(left):
+    return f"{len(left)} temporary folder{'' if len(left) == 1 else 's'}, {sum(size for _, size in left) / 1e6:.0f} MB"
+
+
+def left_temp_line(days=LEFT_DAYS):
+    """What older runs left, for a person: its count, its size and the command that removes it; None for nothing."""
+    left = left_temp(days)
+    return left and (f"Older runs left {_left_text(left)}, unchanged for {days} days, in {_machine_temp()}; the owner "
+                     f"removes them with `py -3.12 .claude/scripts/dispatch_board.py left-temp --remove"
+                     f"{'' if days == LEFT_DAYS else f' --days {days}'}`") or None
+
+
+def remove_left_temp(days=LEFT_DAYS):
+    """Remove what `left_temp` finds, for the owner alone; one line of what went, and one a folder that stayed."""
+    if DISPATCHED in os.environ:
+        raise Refusal("a /dispatch executor removes no folder an older run left: the owner starts that")
+    left = left_temp(days)
+    # One try each: a folder in use after days is not one that is about to come free.
+    kept = [path for path, _ in left if not _remove_temp(path, tries=1)]
+    return [f"removed {_left_text([item for item in left if item[0] not in kept])}",
+            *(f"kept {path}: something in it is open or could not be removed" for path in kept)]
 
 
 def _prune_worktrees(root):
@@ -4555,12 +4885,19 @@ def window_wait(resets_at, now):
 
 
 def wait(root, run, gid):
+    # A machine asleep at the reset would relaunch nothing.
+    with awake.Awake():
+        return _wait(root, run, gid)
+
+
+def _wait(root, run, gid):
     directory = run_dir(root, run)
     entry = _entry(load_state(directory), gid)
     resets = _parse_stamp(entry.get("resets_at"))
     if entry.get("status") != "window" or resets is None:
         raise Refusal(f"{gid} is {entry.get('status') or 'not launched'}, not waiting on a window")
     total = left = window_wait(resets, now())
+    landing = _landing_follower(root, entry)
     # In steps, so the owner's stop file ends a five-hour wait within a minute; a reset already past still reads it.
     # A stop-group mark ends it too, and the `run` that follows refuses on it, so the group goes back at once.
     while True:
@@ -4571,6 +4908,7 @@ def wait(root, run, gid):
             return f"{gid} was stopped mid-run: {stopped}"
         if left <= 0:
             break
+        _follow_landing(landing)
         step = min(60.0, left)
         SLEEP(step)
         left -= step
@@ -4715,8 +5053,9 @@ def _awaited(root, state, tasks):
 
 
 def _answered_now(root, directory, state, tasks, listed, rows, body_source):
-    """The issues of `rows` the owner has settled since the last wake, which freed every one it found settled. A row's
-    text is read again only once the list says its issue changed."""
+    """The issues of `rows` the owner has settled since the last wake, which freed every one it found settled but a row
+    another session changed during its reads: a watch ends on that one too, so the next wake judges it. A row's text is
+    read again only once the list says its issue changed."""
     rows = [row for row in rows if row.number in listed]
     bodies = _bodies(replace(tasks, remaining=rows, in_progress=[]), directory, body_source, listed.updated)
     return set(_settled(root, state, tasks, bodies, listed))
@@ -4736,10 +5075,13 @@ def watch(root, run, tasks_path, open_source=None, today=None, body_source=None)
     try:
         # From the number the last wake shared by, so a raise made while the night launched what it named counts.
         lowest = load_state(directory).get("woke_pairs")
-        seen, waited, lowest = _unplaced_numbers(tasks_path), 0.0, lowest if _number(lowest) else None
+        seen, waited, lowest = _unplaced_numbers(tasks_path), 0.0, lowest if _number(lowest) or lowest == 0 else None
         # A refused wake recorded what woke it and acted on none of it, so the watch wakes the night again.
         refused_at = None
         parked = _parked(parse_tasks(_read(tasks_path)))
+        # Whether the night runs nothing and waits for heavy work, seen here or left so by its last wake: the watch goes
+        # on then until the release, or until that wait is over.
+        waits = None
         # The rows an open issue held at a step with a pair free; None until such a step has read the list.
         waiting = None
         while True:
@@ -4751,13 +5093,19 @@ def watch(root, run, tasks_path, open_source=None, today=None, body_source=None)
             # With none at work no exit follows, so the stop file is for the next wake to read.
             if refused_at is not None and (waited - refused_at >= UNREAD_WAIT or stop and not running):
                 return f"watched {waited:.0f} s: the last wake was refused"
-            if stop:
-                return "stop file: yes"
-            if not running and refused_at is None:
-                return "running: none"
             # Heavy work that ends gives its seats back, which reads as the raise it is.
             pairs = shared_pairs(state)
-            if _number(pairs):
+            heavy = heavy_wait(state) is not None and state.get("woke_end") is not True
+            waits = not running and state.get("woke_end") is not True and (
+                heavy or (lowest == 0 if waits is None else waits))
+            if stop:
+                return f"watched {waited:.0f} s: the stop file is there" if waits else "stop file: yes"
+            if not running and refused_at is None and not heavy:
+                if not waits:
+                    return "running: none"
+                if pairs == 0:
+                    return f"watched {waited:.0f} s: this night waits no longer for heavy work"
+            if _number(pairs) or pairs == 0:
                 if lowest is not None and pairs > lowest and pairs > running:
                     return f"pairs: {lowest} to {pairs}"
                 lowest = pairs if lowest is None else min(lowest, pairs)
@@ -4830,12 +5178,19 @@ def _still_standing(directory, state, why):
 
 def wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source, owned_source,
          red_source):
-    """What the night does next. One refused is marked `woke_refused`, so the next watch wakes the night again."""
+    """What the night does next. One refused is marked `woke_refused`, so the next watch wakes the night again, and one
+    that ends the night `woke_end`, so that no watch waits for heavy work after it."""
     # An executor whose `run` died with it has nobody else to take its stack down.
     _end_heavy(lambda work: work.sweep())
     try:
-        return _wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source,
-                     owned_source, red_source)
+        out = _wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source,
+                    owned_source, red_source)
+        directory, ends = run_dir(root, run), out[-1].startswith("end: ")
+        with state_lock(directory):
+            state = load_state(directory)
+            if (state.get("woke_end") is True) != ends:
+                save_state(directory, {**state, "woke_end": ends})
+        return out
     except Refusal:
         directory = run_dir(root, run)
         # The wake's own refusal is the one to print, a state nobody can read included.
@@ -4862,10 +5217,19 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
         live = transcript_path(str(worktree), None, _launch_time(directory, gid, entry))
         out.append(f"transcript {gid}: {live or 'none yet'}")
     pairs = shared_pairs(state)
-    if not _number(pairs):
+    if not (_number(pairs) or pairs == 0):
         raise Refusal(f"{directory / 'state.json'} has no whole number of pairs")
     slots = max(0, pairs - len(active))
     out.append(f"free slots: {slots}")
+    until = heavy_wait(state)
+    if until:
+        out.append("pool: the conductor lent this night's last executor to heavy work on the machine, so nothing launches "
+                   f"before its release, waited for until {until.astimezone().isoformat(timespec='minutes')}")
+    elif pairs == 0 and state.get("lent_for_heavy"):
+        out.append(f"pool: heavy work on the machine has had this night's last executor since {state['lent_for_heavy']}, "
+                   "longer than a night waits for it, so nothing launches")
+    elif pairs == 0:
+        out.append("pool: the conductor gave this night's last executor to another repository, so nothing launches")
     with state_lock(directory):
         # A wake that ends before its pick holds nothing back by choice, so the last wake's reasons go with it.
         save_state(directory, {**load_state(directory), "woke_pairs": pairs, "held_back": {}, "woke_refused": False,
@@ -5006,10 +5370,12 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
                 + [f"released {gid}: {why}" for gid, why in named.items()] + [f"launch: {' '.join(chosen)}"])
     if red:
         return out + red + ["launch: none"]
-    if active:
+    ready = any(ok for ok, _ in ready_map.values())
+    if active or until and ready:
         return out + ["launch: none"]
-    # With nothing running every slot is free, so a ready group left unchosen is held by an In progress row.
-    return out + ["end: held" if any(ok for ok, _ in ready_map.values()) else "end: drained"]
+    # With nothing running every slot is free, so a ready group left unchosen is held by an In progress row, or by a
+    # conductor that gave the night's last seat away.
+    return out + ["end: held" if ready else "end: drained"]
 
 
 def _note_held_back(directory, held, waited, passed):
@@ -5026,18 +5392,17 @@ def _note_loops(directory, loops):
 
 
 def _lift_answered(root, tasks_path, tasks, bodies, listed, state):
-    """(the list, a `freed` line per row) after `tasks lift`'s release of each Remaining row the issue's answers settle,
-    written to `tasks_path` read again at the write, so another write since this wake read it is kept. A row the night
-    placed stays held until `_unread` lets it go."""
+    """(the list, a `freed` or `held` line per row) after `tasks lift`'s release of each Remaining row the issue's
+    answers settle, written to `tasks_path` read again at the write, so another write since this wake read it is kept,
+    and a row it changed is held. A row the night placed stays held until `_unread` lets it go."""
     freed = _settled(root, state, tasks, bodies, listed)
     if not freed:
         return tasks, []
     text = _read(tasks_path)
-    lifted = _checked(lift(text, set(freed)), text)
-    _write(tasks_path, lifted)
-    tasks = parse_tasks(lifted)
-    shown = {row.number: row.cells[DEPENDS] for row in tasks.remaining}
-    return tasks, [f"freed #{n}: depends on {shown[n]}" for n in freed if n in shown]
+    lifted, said = lift_settled(text, settled_lines(tasks, freed), "wake")
+    if lifted != text:
+        _write(tasks_path, lifted)
+    return parse_tasks(lifted), said
 
 
 @_holding_state
@@ -5416,6 +5781,7 @@ def report(root, run, tasks_path, today, open_source, owned_source):
                   and _blocker(row, open_set, today) == "waits on a human"]
     left.append(f"Tracking: {len(tasks.tracking)} rows and Paused: {len(tasks.paused)} rows, which no night runs")
     left += _security_lines(directory)
+    left += filter(None, [left_temp_line()])
     spent = (usage or ["executors: no usage read"]) + _weekly_lines(state.get("usage"))
     sections = list(zip(REPORT_SECTIONS, (merged, needs, interrupted, [_issues_text(filed)], left, spent, syncs)))
     hung = [_hang_line(gid, hang) for gid, entry in entries.items() for hang in _hangs(entry)]
@@ -5606,6 +5972,9 @@ def add_commands(sub):
     f.add_argument("run")
     f.add_argument("issue")
     sub.add_parser("usage").add_argument("run")
+    t = sub.add_parser("left-temp")
+    t.add_argument("--days", type=int, default=LEFT_DAYS)
+    t.add_argument("--remove", action="store_true")
     r = sub.add_parser("report")
     r.add_argument("run")
     r.add_argument("--tasks", required=True)
@@ -5645,6 +6014,10 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
                args.resumed, args.approved, open_from)
     elif args.command == "sync-launch":
         sync_launch(root, args.run, args.pr, args.branch, args.worktree, args.oid, red_from)
+        # Outside the state lock, which no other writer should wait on GitHub for.
+        failed = start_landing(root, args.pr, args.oid)
+        if failed:
+            print(failed, file=sys.stderr)
     elif args.command == "sync-ready":
         sync_ready(root, args.run, args.pr, red_from)
     elif args.command == "sync-drop":
@@ -5652,6 +6025,8 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
             print(line, flush=True)
     elif args.command == "sync-close":
         sync_close(root, args.run, args.group)
+        for line in end_landing(root, _entry(load_state(run_dir(root, args.run)), args.group)):
+            print(line)
     elif args.command == "run":
         run_session(root, args.run, args.group, open_from)
     elif args.command == "stop-group":
@@ -5697,6 +6072,11 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
         _note_placed(run_dir(root, args.run), issue)
     elif args.command == "usage":
         print(usage_line(*take_reading(run_dir(root, args.run), weekly_from)))
+    elif args.command == "left-temp":
+        if args.days < 1:
+            raise Refusal("--days takes at least one day: a younger folder may be a running night's")
+        print("\n".join(remove_left_temp(args.days) if args.remove
+                        else [left_temp_line(args.days) or "older runs left no temporary folder"]))
     elif args.command == "report":
         print("\n".join(report(root, args.run, args.tasks, today, open_from, owned_from)))
     else:
