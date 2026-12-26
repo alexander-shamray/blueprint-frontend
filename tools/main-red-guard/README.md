@@ -64,9 +64,10 @@ which `main-red-guard.sh` reads as a rebase owed and not a red
 neither is tested as it was built.
 
 **The base decides.** `guard.py` is read as the run's own commit of `main`
-holds it, and `causes.json` and the e2e decision as the merge's first parent
-does, so a pull request cannot edit its own guard away, and a cause it adds
-runs once it lands; a base holding no list runs no cause. The legs decision is
+holds it, `causes.json` as the merge's first parent does, or as that commit
+does where the merge lacks it, and the e2e decision as the first parent does,
+so a pull request cannot edit its own guard away, and a cause it adds runs once
+it lands; a base holding no list runs no cause. The legs decision is
 the merge's, as the pull request's run read it, so it runs in a job of its
 own, whose one verdict `guard.py` refuses unless `true` or `false`, and the
 drift gate refuses an edit to that managed file. That job also pins the merge
