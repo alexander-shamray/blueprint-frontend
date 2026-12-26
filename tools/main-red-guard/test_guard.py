@@ -160,6 +160,23 @@ class Decision(unittest.TestCase):
                 got = decide(self.repo.root, e2e_tested=True, harness_tested=True, since=since)
                 self.assertEqual([cause], got["causes"])
 
+    def test_a_since_that_lacks_a_commit_of_main_reads_the_whole_merge(self) -> None:
+        cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
+        self.repo.causes([cause])
+        self.repo.commit("a cause")
+        for later in ({}, {"docs/x.md": "x\n"}):
+            with self.subTest(later=later):
+                self.repo.git("checkout", "-q", "-B", "start", "main")
+                since, _ = self.repo.merge({"src/x.ts": "x\n"}, later)
+                self.repo.git("reset", "-q", "--hard", "start")
+                self.repo.write("ios/y.txt", "y\n")
+                self.repo.commit("main moves")
+                self.repo.git("merge", "-q", "--no-ff", "-m", "merge", "topic")
+                got = decide(self.repo.root, e2e_tested=False, harness_tested=False, since=since)
+                self.assertEqual({"e2e": True, "harness": True, "causes": [cause]}, got)
+                self.repo.git("reset", "-q", "--hard", "start")
+                self.repo.git("branch", "-D", "topic")
+
     def test_since_narrows_the_causes_where_main_listed_none_after_it(self) -> None:
         cause = {"issue": 7, "paths": ["src/"], "os": "ubuntu-latest", "run": "true"}
         self.repo.causes([cause])
