@@ -61,8 +61,7 @@ TEXT_CAP = 300
 # test_ship_landing_method.py each hold one command-walking case among cases that test a helper, and the first
 # runs for minutes: they stay in CI, and a local command they would refuse is met there.
 COMMAND_WALKERS = tuple(f".claude/scripts/{name}" for name in
-                        ("test_command_grants.py", "test_command_runbooks.py",
-                         "test_grants_name_existing_helpers.py"))
+                        ("test_command_grants.py", "test_command_runbooks.py", "test_grants_name_existing_helpers.py"))
 
 
 class Refusal(Exception):
@@ -162,8 +161,18 @@ def is_sync_body(body):
 
 def sync_rows():
     """Open same-repository pull requests into main from a sync branch with the sync footer, oldest first."""
-    raw = read_json(["gh", "pr", "list", "--state", "open", "--base", "main", "--limit", LIST_LIMIT, "--json",
-                     "number,headRefName,headRefOid,baseRefName,isCrossRepository,body"])
+    raw = read_json([
+        "gh",
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--base",
+        "main",
+        "--limit",
+        LIST_LIMIT,
+        "--json",
+        "number,headRefName,headRefOid,baseRefName,isCrossRepository,body"])
     if not isinstance(raw, list):
         raise Refusal("gh pr list returned no list")
     if len(raw) >= int(LIST_LIMIT):
@@ -230,8 +239,9 @@ def fetch_head(number, pin=None):
     # pull request or another, would rewrite it between the fetch and the read, or hold its lock.
     ref = f"refs/sync-pr/{number}-{os.getpid()}"
     try:
-        read(["git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin",
-              f"+refs/heads/{row['head']}:{ref}"], GIT_TIMEOUT)
+        read(
+            ["git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", f"+refs/heads/{row['head']}:{ref}"],
+            GIT_TIMEOUT)
         fetched = read(["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"]).strip()
     finally:
         run(["git", "update-ref", "-d", ref])  # best effort: a ref left behind only keeps its commits from gc
@@ -239,8 +249,16 @@ def fetch_head(number, pin=None):
         raise Refusal(f"#{number}: the fetched head {fetched} is not the pinned oid {pin}; it moved")
     if fetched != row["oid"]:
         raise Refusal(f"#{number}: the fetched head {fetched} is not the listed oid {row['oid']}; it moved")
-    read(["git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin",
-          "+refs/heads/main:refs/remotes/origin/main"], GIT_TIMEOUT)
+    read(
+        [
+            "git",
+            "fetch",
+            "-q",
+            "--no-tags",
+            "--no-write-fetch-head",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main"],
+        GIT_TIMEOUT)
     return row["oid"]
 
 
@@ -600,14 +618,21 @@ def _listed(path, key):
     return rows
 
 
+def _own(flow):
+    """Whether a workflow run's head is in this repository, and not in a fork whose pull request is at the commit."""
+    head, base = ((flow.get(key) or {}).get("full_name") for key in ("head_repository", "repository"))
+    return bool(head) and head == base
+
+
 def ci_jobs(pin, names):
     """{job: (`passed`, `failed`, `running` or `unread`, its run's address)}, of each workflow's newest run at `pin`.
 
-    By the commit alone, never the branch or the time. Anything but a settled pass or failure is `unread`, a job two
-    workflows share included, since nothing says then which of the two runs the suites."""
+    By the commit alone, never the branch or the time, and by this repository's own runs, never a fork's. Anything
+    but a settled pass or failure is `unread`, a job two workflows share included, since nothing says then which of
+    the two runs the suites."""
     newest, found, going = {}, {name: [] for name in names}, None
     for flow in _listed(f"actions/runs?head_sha={pin}&", "workflow_runs"):
-        if flow.get("head_sha") == pin and flow.get("event") in CI_EVENTS:
+        if flow.get("head_sha") == pin and flow.get("event") in CI_EVENTS and _own(flow):
             kept = newest.setdefault(flow["workflow_id"], flow)
             newest[flow["workflow_id"]] = max(kept, flow, key=lambda each: each["run_number"])
     for flow in newest.values():
@@ -617,7 +642,8 @@ def ci_jobs(pin, names):
             if job.get("name") in found and job.get("head_sha") == pin:
                 settled = job.get("status") == "completed"
                 state = {"success": "passed", "failure": "failed", "timed_out": "failed"}.get(
-                    job.get("conclusion"), "unread") if settled else "unread" if ended else "running"
+                    job.get("conclusion"),
+                    "unread") if settled else "unread" if ended else "running"
                 found[job["name"]].append((state, address))
     # A job that waits on another is listed only once it starts, so one missing from a run still going may yet come.
     return {name: jobs[0] if len(jobs) == 1 else ("running", going) if going and not jobs else ("unread", None)
@@ -644,9 +670,14 @@ def _run_suite(path):
     """(exit, output, seconds) of one suite, as its own discover from the root."""
     directory, _, name = path.rpartition("/")
     began = time.monotonic()
-    done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", directory or ".", "-p", name],
-                          cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
-                          errors="replace", check=False)
+    done = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", directory or ".", "-p", name],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        check=False)
     return done.returncode, done.stdout, time.monotonic() - began
 
 
