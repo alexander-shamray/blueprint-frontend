@@ -1,7 +1,7 @@
 """gh-issue-batch.sh: a low finding a pull request leaves open goes on its repository's one `Low findings batch`.
 
-A stub `gh` sits first on PATH for every case, so a check that regressed cannot touch a real issue; it answers the
-open list, the batch's body and the repository, and records each call and what it was handed on stdin.
+A stub `gh` first on PATH, so a check that regressed cannot touch a real issue, answers the open list, the batch's body
+and the repository, and records each call and its stdin. A stub `date` gives the script one day, whatever the clock.
 """
 
 import os
@@ -27,7 +27,8 @@ HERE_REPO = "someone/target"
 TITLE = "Low findings batch"
 HAND_TRAILER = "Filed by hand rather than by a sweep: no second auditor verified it at filing."
 ITEM = "`payload/a.sh:12` — left by #900, found by its review round 2: the loop reads one line too few. Fix: read to EOF."
-ADDED = f"{ITEM} (added {date.today().isoformat()})"
+DAY = date(2026, 11, 3)
+ADDED = f"{ITEM} (added {DAY.isoformat()})"
 
 
 class LowFindingsGoOnOneBatch(unittest.TestCase):
@@ -74,17 +75,28 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
             encoding="utf-8",
         )
         gh.chmod(0o755)
+        clock = d / "date"
+        clock.write_text(
+            f'#!/usr/bin/env bash\n[ "$*" = +%F ] || exec /bin/date "$@"\necho {DAY.isoformat()}\n',
+            encoding="utf-8")
+        clock.chmod(0o755)
 
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def run_helper(self, *args, item=ITEM + "\n"):
         env = dict(os.environ)
-        env["PATH"] = self.dir + os.pathsep + env["PATH"]
         # A dispatched run places no task-list row, so the filing writes none here either.
         env["HARNESS_DISPATCHED"] = "1"
-        return subprocess.run([BASH, str(self.helper), *args], capture_output=True, text=True,
-                              encoding="utf-8", input=item, env=env)
+        # First inside the shell: Git for Windows' `bin\bash.exe` puts its own `date` ahead of the PATH it inherits.
+        first = 'PATH="$(cd "$0" && pwd):$PATH"; exec bash "$@"'
+        return subprocess.run(
+            [BASH, "-c", first, self.dir, str(self.helper), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            input=item,
+            env=env)
 
     def calls(self):
         f = Path(self.dir) / "argv"
@@ -102,8 +114,10 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
 
     def batch_body(self, *items):
         rows = "".join(f"- {item}\n" for item in items)
-        Path(self.dir, "current").write_text(f"Low findings left open.\n\n{rows}\n{HAND_TRAILER}\n",
-                                             encoding="utf-8", newline="")
+        Path(self.dir, "current").write_text(
+            f"Low findings left open.\n\n{rows}\n{HAND_TRAILER}\n",
+            encoding="utf-8",
+            newline="")
 
     def test_with_no_batch_open_the_first_item_files_it(self):
         for where, repo, owner in (("harness", HARNESS_REPO, "alexander-shamray"), ("here", HERE_REPO, "someone")):
@@ -138,7 +152,7 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         self.assertEqual(HAND_TRAILER, lines[-1])
         self.assertEqual(f"- [ ] {ADDED}", lines[-3])
         # The board reads the item back with the day it was added, which is what its three days count from.
-        self.assertEqual([date.today()], dispatch_board.batch_items(self.read("edited")))
+        self.assertEqual([DAY], dispatch_board.batch_items(self.read("edited")))
         self.assertEqual("- [x] `b.py:3` — left by #800, round 1. Fix: x.", lines[-4])
 
     def test_the_oldest_of_two_open_batches_takes_the_item(self):
@@ -160,16 +174,20 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
 
     def test_another_line_of_the_same_file_is_not_a_duplicate(self):
         self.open_issues((31, TITLE), owner="someone")
-        self.batch_body("[ ] `payload/a.sh:120` — left by #850. Fix: y.", "[ ] `payload/a.sh:1` — left by #851. Fix: y.")
+        self.batch_body(
+            "[ ] `payload/a.sh:120` — left by #850. Fix: y.",
+            "[ ] `payload/a.sh:1` — left by #851. Fix: y.")
         self.assertEqual(0, self.run_helper("here", "harness").returncode)
         self.assertEqual(1, len([c for c in self.calls() if c.startswith("issue edit ")]))
 
     def test_an_item_outside_its_shape_reaches_no_gh(self):
-        for item, reason in (("a.sh:12 — #9. Fix: x.\n", "does not open with its `file:line`"),
-                             ("`a.sh` — #9. Fix: x.\n", "does not open with its `file:line`"),
-                             ("`a.sh:12` — no pull request. Fix: x.\n", "names no pull request"),
-                             (f"{ITEM}\n{ITEM}\n", "more than one line"),
-                             ("", "does not open with its `file:line`")):
+        for item, reason in (
+            ("a.sh:12 — #9. Fix: x.\n", "does not open with its `file:line`"),
+            ("`a.sh` — #9. Fix: x.\n", "does not open with its `file:line`"),
+            ("`a.sh:12` — no pull request. Fix: x.\n", "names no pull request"),
+            (f"{ITEM}\n{ITEM}\n", "more than one line"),
+            ("", "does not open with its `file:line`")
+        ):
             with self.subTest(item=item):
                 result = self.run_helper("here", "harness", item=item)
                 self.assertEqual(2, result.returncode, result.stderr)
@@ -186,8 +204,10 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
                 form = form.removesuffix(" from one").removesuffix(" ``").replace("<n>", "150")
                 self.open_issues((31, TITLE), owner="alexander-shamray")
                 self.batch_body("[ ] `b.py:3` — left by #800. Fix: x.")
-                result = self.run_helper("harness", "harness",
-                                         item=f"`payload/a.sh:12` found by the review of {form}. Fix: x.\n")
+                result = self.run_helper(
+                    "harness",
+                    "harness",
+                    item=f"`payload/a.sh:12` found by the review of {form}. Fix: x.\n")
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertIn(f"of {form}. Fix: x.", self.read("edited"))
 
@@ -216,12 +236,14 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         result = self.tick("31", keys=["`c.py:4`"])
         self.assertEqual((0, "batch #31 keeps 1 open\n"), (result.returncode, result.stdout), result.stderr)
         self.assertEqual([f"issue edit 31 --repo {HERE_REPO} --body-file -"], self.writes())
-        self.assertEqual(["- [x] `b.py:3` — left by #800.", "- [x] `c.py:4` — left by #801.",
-                          "- [ ] `d.py:5` — left by #802."],
-                         [text for text in self.read("edited").splitlines() if text.startswith("- ")])
+        self.assertEqual(
+            ["- [x] `b.py:3` — left by #800.", "- [x] `c.py:4` — left by #801.", "- [ ] `d.py:5` — left by #802."],
+            [text for text in self.read("edited").splitlines() if text.startswith("- ")])
         result = self.tick("31", "77", keys=["d.py:5"])
-        self.assertEqual((0, "closed batch #31: every item is ticked\n"), (result.returncode, result.stdout),
-                         result.stderr)
+        self.assertEqual(
+            (0, "closed batch #31: every item is ticked\n"),
+            (result.returncode, result.stdout),
+            result.stderr)
         self.assertEqual(f"issue close 31 --repo {HERE_REPO} --reason completed", self.writes()[-1])
         lines = self.read("edited").rstrip().splitlines()
         self.assertIn("- [x] `d.py:5` — left by #802.; filed as #77", lines)
@@ -235,8 +257,10 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         self.assertNotIn("issue close", " ".join(self.writes()))
 
     def test_a_tick_of_crlf_text_keeps_its_line_ends(self):
-        Path(self.dir, "current").write_text("Left open.\r\n\r\n- [ ] `c.py:4` — x.\r\n- [ ] `d.py:5` — y.\r\n",
-                                             encoding="utf-8", newline="")
+        Path(self.dir, "current").write_text(
+            "Left open.\r\n\r\n- [ ] `c.py:4` — x.\r\n- [ ] `d.py:5` — y.\r\n",
+            encoding="utf-8",
+            newline="")
         result = self.tick("31", "77", keys=["c.py:4", "d.py:5"])
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("closed batch #31", result.stdout)
@@ -246,16 +270,22 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         Path(self.dir, "comments").write_text("".join(line + newline for line in lines), encoding="utf-8", newline="")
 
     def test_an_item_written_by_hand_is_ticked_by_its_file_and_line(self):
-        for row, key in (("- [ ] c.py:4 — left by #801.", "c.py:4"),
-                         ("* [ ] `c.py:4` — left by #801.", "c.py:4"),
-                         ("  + [ ] **c.py:4**: left by #801.", "c.py:4"),
-                         ("- [ ] In `dir/c.py:4` the loop stops early (#801).", "dir/c.py:4")):
+        for row, key in (
+            ("- [ ] c.py:4 — left by #801.", "c.py:4"),
+            ("* [ ] `c.py:4` — left by #801.", "c.py:4"),
+            ("  + [ ] **c.py:4**: left by #801.", "c.py:4"),
+            ("- [ ] In `dir/c.py:4` the loop stops early (#801).", "dir/c.py:4")
+        ):
             with self.subTest(row=row):
-                Path(self.dir, "current").write_text(f"Left open.\n\n{row}\n\n{HAND_TRAILER}\n",
-                                                     encoding="utf-8", newline="")
+                Path(self.dir, "current").write_text(
+                    f"Left open.\n\n{row}\n\n{HAND_TRAILER}\n",
+                    encoding="utf-8",
+                    newline="")
                 result = self.tick("31", keys=[key])
-                self.assertEqual((0, "closed batch #31: every item is ticked\n"),
-                                 (result.returncode, result.stdout), result.stderr)
+                self.assertEqual(
+                    (0, "closed batch #31: every item is ticked\n"),
+                    (result.returncode, result.stdout),
+                    result.stderr)
                 self.assertIn(row.replace("[ ]", "[x]") + "\n", self.read("edited"))
 
     def test_a_mention_does_not_tick_an_item_opening_with_its_own_file_and_line(self):
@@ -280,8 +310,12 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         self.assertEqual([], self.writes())
 
     def test_an_item_added_as_a_comment_keeps_the_batch_open(self):
-        for line in ("- [ ] e.py:6 — left by #803.", "`e.py:6` — left by #803.", "- `e.py:6` — left by #803.",
-                     "- [ ] The README names no owner."):
+        for line in (
+            "- [ ] e.py:6 — left by #803.",
+            "`e.py:6` — left by #803.",
+            "- `e.py:6` — left by #803.",
+            "- [ ] The README names no owner."
+        ):
             with self.subTest(line=line):
                 self.batch_body("[ ] `c.py:4` — left by #801.")
                 self.comments("#1208 landed it. Left: the fourth, `z.py:1`.", line, "- [x] `y.py:2` — done.")
@@ -295,13 +329,17 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
         self.batch_body("[ ] `c.py:4` — left by #801.")
         self.comments("- [ ] e.py:6 — left by #803.", "- [ ] The README names no owner.", newline="\r\n")
         result = self.tick("31", "77", keys=["c.py:4", "e.py:6", "- [ ] The README names no owner."])
-        self.assertEqual((0, "closed batch #31: every item is ticked\n"), (result.returncode, result.stdout),
-                         result.stderr)
+        self.assertEqual(
+            (0, "closed batch #31: every item is ticked\n"),
+            (result.returncode, result.stdout),
+            result.stderr)
         lines = self.read("edited").rstrip().splitlines()
-        self.assertEqual(["- [x] `c.py:4` — left by #801.; filed as #77",
-                          "- [x] e.py:6 — left by #803.; filed as #77",
-                          "- [x] The README names no owner.; filed as #77"],
-                         [text for text in lines if text.startswith("- ")])
+        self.assertEqual(
+            [
+                "- [x] `c.py:4` — left by #801.; filed as #77",
+                "- [x] e.py:6 — left by #803.; filed as #77",
+                "- [x] The README names no owner.; filed as #77"],
+            [text for text in lines if text.startswith("- ")])
         self.assertEqual(HAND_TRAILER, lines[-1])
 
     def test_a_comments_items_are_ranked_and_refused_with_the_bodys(self):
@@ -330,8 +368,7 @@ class LowFindingsGoOnOneBatch(unittest.TestCase):
             with self.subTest(row=row):
                 Path(self.dir, "current").write_text(f"- [ ] `c.py:4` — x.\n{row}\n", encoding="utf-8", newline="")
                 result = self.tick("31", keys=["c.py:4"])
-                self.assertEqual((0, "batch #31 keeps 1 open\n"), (result.returncode, result.stdout),
-                                 result.stderr)
+                self.assertEqual((0, "batch #31 keeps 1 open\n"), (result.returncode, result.stdout), result.stderr)
                 # dispatch_board.py's count of a batch's open items reads the same line.
                 self.assertEqual([None], dispatch_board.batch_items(row))
 

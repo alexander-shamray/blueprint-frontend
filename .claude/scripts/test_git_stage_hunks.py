@@ -44,7 +44,8 @@ def build(root):
         'set -eu\ncd "$W"\ngit init -q --initial-branch=main\ngit config user.email test@example.invalid\n'
         'git config user.name Test\ngit config core.autocrlf false\n'
         'git add two.txt three.txt crlf.txt sub/deep.txt bin.dat\ngit commit -qm base\n',
-        W=work.as_posix(), **QUIET)
+        W=work.as_posix(),
+        **QUIET)
     if built.returncode != 0:
         raise RuntimeError(built.stderr)
 
@@ -65,8 +66,7 @@ class Fixture(unittest.TestCase):
         return run_bash(script, W=(self.work / cwd).as_posix(), H=HELPER.as_posix(), **env, **QUIET)
 
     def git(self, *args):
-        result = subprocess.run([GIT, "-C", str(self.work), *args], capture_output=True,
-                                env={**os.environ, **QUIET})
+        result = subprocess.run([GIT, "-C", str(self.work), *args], capture_output=True, env={**os.environ, **QUIET})
         self.assertEqual(0, result.returncode, result.stderr)
         return result.stdout
 
@@ -87,15 +87,18 @@ class Listing(Fixture):
         result = self.helper("--list", "three.txt")
         self.assertEqual(0, result.returncode, result.stderr)
         numbered = [line for line in result.stdout.splitlines() if not line.startswith(" ")]
-        self.assertEqual(["1: @@ -1,5 +1,5 @@", "2: @@ -12,7 +12,7 @@ line 11", "3: @@ -25,6 +25,6 @@ line 24"],
-                         numbered)
+        self.assertEqual(
+            ["1: @@ -1,5 +1,5 @@", "2: @@ -12,7 +12,7 @@ line 11", "3: @@ -25,6 +25,6 @@ line 24"],
+            numbered)
         self.assertIn("    -line 15\n    +edit 15\n    (+1 -1)", result.stdout)
         self.staged_nothing()
 
     def test_a_crlf_file_lists_without_its_carriage_returns(self):
         # Bytes: `run_bash` decodes in text mode, whose universal newlines turn every `\r` into a newline first.
-        result = subprocess.run([BASH, "-c", 'cd "$W"\nbash "$H" --list crlf.txt'], capture_output=True,
-                                env={**os.environ, "W": self.work.as_posix(), "H": HELPER.as_posix(), **QUIET})
+        result = subprocess.run(
+            [BASH, "-c", 'cd "$W"\nbash "$H" --list crlf.txt'],
+            capture_output=True,
+            env={**os.environ, "W": self.work.as_posix(), "H": HELPER.as_posix(), **QUIET})
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertNotIn(b"\r", result.stdout)
         self.assertIn(b"    +edit 18\n", result.stdout)
@@ -148,15 +151,72 @@ class Staging(Fixture):
         base[2] = b"\n"
         (self.work / "two.txt").write_bytes(b"".join(base))
         self.git("commit", "-qam", "a blank line 03")
-        for key, value in (("diff.noprefix", "true"), ("color.diff", "always"), ("color.ui", "always"),
-                           ("diff.suppressBlankEmpty", "true"), ("apply.whitespace", "error"),
-                           ("diff.context", "0"), ("diff.relative", "true")):
+        for key, value in (
+            ("diff.noprefix", "true"),
+            ("color.diff", "always"),
+            ("color.ui", "always"),
+            ("diff.suppressBlankEmpty", "true"),
+            ("apply.whitespace", "error"),
+            ("diff.context", "0"),
+            ("diff.relative", "true")
+        ):
             self.git("config", key, value)
         wanted = b"".join(base).replace(b"line 02\n", b"edit 02   \n")
         (self.work / "two.txt").write_bytes(wanted.replace(b"line 18\n", b"edit 18\n"))
         result = self.helper("two.txt", "1")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(wanted, self.index("two.txt"))
+
+
+def blocks(above=(), edited=None):
+    """Four equal blocks of eight lines, `above` before them, line 4 of block `edited` rewritten."""
+    block = [b"block line %d\n" % n for n in range(1, 9)]
+    copies = [list(block) for _ in range(4)]
+    if edited is not None:
+        copies[edited - 1][3] = b"edited\n"
+    return b"".join([*above, *(line for copy in copies for line in copy)])
+
+
+ADDED = [b"added %d\n" % n for n in range(1, 7)]
+
+
+class EqualBlocks(Fixture):
+    """A hunk whose context matches in four places, so only its line number says which one it changes."""
+
+    def commit_then_edit(self, committed, edited):
+        (self.work / "two.txt").write_bytes(committed)
+        self.git("commit", "-qm", "blocks", "--", "two.txt")
+        (self.work / "two.txt").write_bytes(edited)
+        self.assertIn("\n2: @@ ", self.helper("--list", "two.txt").stdout)
+
+    def test_a_hunk_below_a_left_out_addition_stays_in_its_block(self):
+        self.commit_then_edit(blocks(), blocks(ADDED, edited=2))
+        result = self.helper("two.txt", "2")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(blocks(edited=2), self.index("two.txt"))
+
+    def test_a_hunk_below_a_left_out_removal_stays_in_its_block(self):
+        self.commit_then_edit(blocks(ADDED), blocks(edited=3))
+        result = self.helper("two.txt", "2")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(blocks(ADDED, edited=3), self.index("two.txt"))
+
+    def test_an_index_moved_after_the_diff_is_refused_not_matched_elsewhere(self):
+        # A `git` that puts six lines above the blocks in the index just before the first `git apply`.
+        self.commit_then_edit(blocks(), blocks(ADDED, edited=2))
+        (self.work / "moved").write_bytes(blocks(ADDED))
+        moved = self.git("hash-object", "-w", "moved").decode().strip()
+        result = run_bash(
+            'cd "$W"\ngit() {\n  case " $* " in\n    *" apply "*)\n'
+            '      command git update-index --cacheinfo "100644,$MOVED,two.txt" ;;\n  esac\n'
+            '  command git "$@"\n}\nexport -f git\nbash "$H" two.txt 2',
+            W=self.work.as_posix(),
+            H=HELPER.as_posix(),
+            MOVED=moved,
+            **QUIET)
+        self.assertEqual(5, result.returncode, result.stderr)
+        self.assertIn("nothing was staged", result.stderr)
+        self.assertEqual(blocks(ADDED), self.index("two.txt"))
 
 
 class Refusals(Fixture):
