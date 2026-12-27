@@ -58,6 +58,11 @@ reason and its limits.
   block makes the pull request own all of it. It reads committed state:
   run it after the commit, and amend the unpushed commit if it finds a
   block over its limit.
+- **A list is on one line or has one line for each element**, in C#,
+  TypeScript and Python: `docs/harness/list-shape.md` owns the rule and
+  `.github/list-shape-gate/` judges each list a pull request touches, whole.
+  Its `--fix` rewrites them, so run that before the commit rather than
+  laying a list out again by hand.
 
 ## Pull requests
 
@@ -246,8 +251,14 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   this: in every attempt of each push run red since, the runner or the network
   alone made each job red, by the same rule; the newer commit contains theirs;
   and no job of the newer run is red and each job that was red is green there,
-  not skipped. A test that failed in any of them is never closed so, nor is an
-  issue the retry closed or left before. Three tries an issue are all
+  not skipped, with every step it left red or did not reach in success there: a
+  job passes too with its publish skipped by a path filter. A step past the
+  red one that is skipped on every run counts as not reached, so it leaves the
+  close to a person. So does a job the red run skipped because one it needs, by
+  the workflow file at that commit, was red, unless it is in success in the
+  newer run or the green push runs show it skipped on every push. A test that
+  failed in any of them is never closed so, nor is an issue the retry closed or
+  left before. Three tries an issue are all
   there are, so a red that stays is not hidden: the rerun and the close are then
   the owner's, as they are for any other green no try made. A session reruns no
   run of `main` on a night, since a second caller would spend the same tries
@@ -289,8 +300,8 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
 - **A check red on a pull request that touched none of it belongs to
   `main`**, whether or not `main` ran red: a fix can land before `main` runs
   again, and `closure-gate`, `comment-gate`, `commit-gate`,
-  `duplication-gate` and `harness-drift` run on `pull_request` alone, so
-  `main` never runs them.
+  `duplication-gate`, `harness-drift` and `list-shape-gate` run on
+  `pull_request` alone, so `main` never runs them.
   *None of it* means a fault outside what the pull request changed, so a
   gate's refusal of its own commits, body or added lines is its own to fix.
   A rerun comes first, and one that turns green is a flake, as above. Failing
@@ -383,18 +394,23 @@ keeping the guide's *Comments* rules be reworded, completed or expanded.
   retried or loosened in what it asserts to answer either. The issue a red
   `main`'s recorder files for a test it counted is by test, whatever the
   limit, and stands (*CI*, above).
-- **An issue, comment or batch item in a public repository names no private
-  target**: neither its repository nor a word its `.harness/config.json`
-  lists under `own_words`; write `a private target` in its place.
-  `gh-issue-create.sh`, `gh-issue-harness.sh`, `gh-issue-sibling.sh` and
-  `gh-issue-batch.sh` refuse such a text with exit 5 before anything is
-  published, taking the private targets, by each repository's visibility,
-  from this checkout's config and from the owner's list,
-  `.private/harness-targets.json` beside the main checkout. The harness names
+- **Nothing published in a public repository names a private target**: no
+  issue, comment, batch item, recorded decision, pull request title or
+  description, or commit message holds its repository or a word its
+  `.harness/config.json` lists under `own_words`; write `a private target`
+  in its place. GitHub keeps every earlier text, so a later edit hides
+  nothing. `gh-issue-create.sh`, `gh-issue-harness.sh`,
+  `gh-issue-sibling.sh` and `gh-issue-batch.sh` refuse such a text with exit
+  5 before anything is published, `gh-pr-create.sh` and `gh-pr-body.sh` with
+  4, `commit-form.sh` with 1, `git-reword-pr.sh` with 9 and
+  `issue_decisions.py` with 2, taking the
+  private targets, by each repository's visibility, from this checkout's
+  config and from the owner's list, `.private/harness-targets.json` beside
+  the main checkout. The harness names
   no private target in its own files, so its checkout publishes nothing where
-  that list is missing; a target's knows itself alone there. So an issue or
-  comment in another repository goes through them, never a raw `gh issue
-  create` or `gh issue comment`.
+  that list is missing; a target's knows itself alone there. So a text goes
+  through them, never a raw `gh issue create`, `gh issue comment` or `gh pr
+  create`, and a commit is judged by `commit-form.sh` before its push.
 - **A defect is filed once, in the repository whose code it is.** For a
   sibling's, `gh-issue-sibling.sh <repo> <kind> <severity> <area> <file>
   '<symbol>'` files it there, `<repo>` being one the harness lists as a

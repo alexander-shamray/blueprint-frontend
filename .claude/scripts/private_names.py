@@ -17,7 +17,7 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 # main checkout. harness_sync/private.py owns its shape, and only the harness, which holds TARGETS, must find it.
 LIST = Path(".private") / "harness-targets.json"
 TARGETS = "targets.json"
-ADVICE = 'an issue, comment or batch item in a public repository names none: write "a private target"'
+ADVICE = 'nothing published in a public repository names one: write "a private target"'
 
 
 def word_hash(word: str) -> str:
@@ -31,8 +31,12 @@ def configs(root: Path) -> list[Path]:
 
 def listed(root: Path) -> Path | None:
     """The owner's list, or None in a repository other than the harness on a machine that holds none."""
-    done = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                          capture_output=True, text=True, encoding="utf-8", check=False)
+    done = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False)
     main = Path(done.stdout.strip()).parent if done.returncode == 0 else root.resolve()
     path = main.parent / LIST
     return path if path.is_file() or (root / TARGETS).is_file() else None
