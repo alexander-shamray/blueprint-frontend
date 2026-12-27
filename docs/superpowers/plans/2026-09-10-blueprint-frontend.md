@@ -5596,7 +5596,7 @@ describe('AccountPage', () => {
     // a direct call proves the method works but not that the page OFFERS
     // it, and both the button and the @if/@else branch it lives in are
     // deletable with a green suite otherwise (this branch's recurring
-    // defect class: df9bd25 fixed the same shape for the chips).
+    // defect class: 9b4bb62 fixed the same shape for the chips).
     findButton(fixture, 'Sign in').click();
 
     expect(fixture.componentInstance.username()).toBeNull();

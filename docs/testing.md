@@ -101,7 +101,7 @@ change touches**: `py -3.12 -m unittest discover -s .claude/scripts -p
 `git` and Git Bash processes starting
 (alexander-shamray/blueprint-frontend#259), and the suite the harness sync
 delivers is larger than the one that issue measured (2,089 s on one Windows
-host at harness `9a774e5`, blueprint-harness#162). The per-class runner #259
+host at harness `b646081`, blueprint-harness#162). The per-class runner #259
 added was this repository's alone and went with the first sync
 (`docs/harness-local.md` names what stayed). **CI's `harness` job runs the
 whole suite on Linux always, and on Windows and macOS whenever

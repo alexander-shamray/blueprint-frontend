@@ -9,7 +9,7 @@ odd, the oddity is downstream of a fact, and the fact is cited so a reader can
 check it at both ends.
 
 **What it was checked against.** The backend at
-`alexander-shamray/blueprint-backend`, branch `main`, commit `0d76d27` (the
+`alexander-shamray/blueprint-backend`, branch `main`, commit `c9d6d9c` (the
 merge of PR #201). Library behaviour was read out of this repository's own
 `node_modules`: `@ionic/angular@9.0.3`, `@angular/core@22.1.6`,
 `@angular/build@22.1.8`, `angular-oauth2-oidc@22.0.2`. Where a claim depends on
@@ -288,7 +288,7 @@ is shown as sent.
 
 **The fourth arrived after this section was written, and it carries more than
 its `detail` says.** Until backend PR #371 merged ADR-057, "A command id is
-bound to the fingerprint of the command that claimed it" (merge `c5f29e0`),
+bound to the fingerprint of the command that claimed it" (merge `7209b39`),
 there were three handlers and this section said three. A second, different
 command under an id already used was answered 200 with the first command's
 result. ADR-057 stores only a *successful* command's result, behind a
@@ -575,7 +575,7 @@ earlier wording did, blaming a CORS exposure that the next paragraph shows is in
 place.
 
 **What the backend's Task 0 changed.** That exposure is recent: it arrived with
-`27b54a7` ("feat(gateway): route catalog writes, expose Retry-After, add
+`74539f9` ("feat(gateway): route catalog writes, expose Retry-After, add
 mobile-app client"), merged to `main` in PR #200, alongside the correlation-id
 exposure. Against a gateway at or after that commit, with `Cors__Enabled` set as
 `deploy/compose/services/gateway.yml` sets it, the countdown a user sees is the
@@ -595,7 +595,7 @@ What remains is everything between that gateway and `mapError`: a header that
 arrives empty, whitespace-only, non-numeric or in HTTP's date form; an
 intermediary that strips it; a deployment with `Cors__Enabled` off, where the
 header is sent and the browser is not permitted to read it; and a gateway older
-than `27b54a7`, which is every gateway before the exposure landed. The header
+than `74539f9`, which is every gateway before the exposure landed. The header
 forms are what `error-mapper.spec.ts` pins, one test each, alongside the header
 being absent altogether — five cases, which is every shape `mapError` can be
 handed. The client's answer to all of them is the same, and that is the point:
@@ -1221,7 +1221,7 @@ object — worth recording, because the obvious object form fails.
 projection and nothing pushes", and §7's paragraph on the lag said the polling
 is deleted when a stream exists.
 
-*What was true.* blueprint-backend `8c04435` serves
+*What was true.* blueprint-backend `64225e0` serves
 `GET /bff/v1/orders/{id}/events` (`OrderEndpoints`, `OrderEventStream`,
 ADR-108): `text/event-stream`, an `order` event carrying the whole `OrderDetail`
 with the row's `AsOf` as its `id:`, a `retry:` hint, a `: keep-alive` comment,
@@ -1298,7 +1298,7 @@ stands, and both are left as written.
 *The claim.* Spec §10: search is out of scope.
 
 *What is true.* Catalog's listing takes `q`, a search over names, and `sort`,
-`newest` or `name` (ADR-073, backend `8c04435`; `GetProductsValidator.cs`,
+`newest` or `name` (ADR-073, backend `64225e0`; `GetProductsValidator.cs`,
 `ProductSort.cs`). A cursor is minted for one `q` and `sort`, and the
 validator refuses it under another (`ProductCursor.Matches`). That makes a
 search a different listing, not a view of the one on screen.
@@ -1799,7 +1799,7 @@ required at bootstrap and cannot be deferred: Ionic's core runtime, initialized
 by `provideIonicAngular()`, and the OIDC library, which `provideAuth()` pulls in
 because its app initializer runs there.
 
-So the budget moved to **warn at 1.2 MB, error at 1.5 MB** (`3450e13`). The
+So the budget moved to **warn at 1.2 MB, error at 1.5 MB** (`73d1683`). The
 numbers are chosen to still catch the regression worth catching — a lazy route
 made eager, or a heavy library pulled into the shell — which costs hundreds of
 kilobytes rather than tens. A budget set to exactly current usage fails on the

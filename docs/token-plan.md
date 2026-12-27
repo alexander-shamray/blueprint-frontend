@@ -20,7 +20,7 @@ review rounds and plans* since the shared harness's first sync here, and
 their reasons [`harness/token-rules.md`](harness/token-rules.md)'s; the
 steps below keep the record and the measurements. The
 figures are [`token-usage.md`](token-usage.md)'s, taken against `main` at
-`77951c9` on 2026-10-19, and nothing here is kept current.
+`2ca6fb4` on 2026-10-19, and nothing here is kept current.
 
 ## 1. What the baseline says
 

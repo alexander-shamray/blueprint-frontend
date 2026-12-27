@@ -17,7 +17,7 @@ started are one context in the total and one in each of their rows.
 
 ## 2026-10-19 — the baseline, the owner's machine
 
-**Taken against `main` at `77951c9`**, with 119 transcript directories read:
+**Taken against `main` at `2ca6fb4`**, with 119 transcript directories read:
 this checkout's, and every worktree and `claude -p` run beside it. The first
 response counted is 2026-09-19.
 
@@ -139,7 +139,7 @@ single cost the table shows.
 
 ## 2026-10-20 — step 3, what is resident now
 
-**Taken against `main` at `7c5839b` plus this change.** Only sizes, because a
+**Taken against `main` at `513e24a` plus this change.** Only sizes, because a
 step's effect on `mean_context` needs a window of sessions run after it
 merges; that comparison is the next section of this file, not this one.
 Bytes over four.
@@ -161,7 +161,7 @@ further or to withdraw it is for the next measurement to say.
 
 ## 2026-10-20 — step 2, what the briefing rules cost
 
-**Taken against `main` at `80c4301` plus this change.** Step 2 moves rules
+**Taken against `main` at `819d877` plus this change.** Step 2 moves rules
 into `CLAUDE.md` that were in the owner's user-level memory, so it is the one
 step that makes the file larger: 10,755 bytes become 12,497, 2.7 k tokens
 become 3.1 k, which is every turn of every session. **The target for
@@ -175,7 +175,7 @@ wake share moved is the next window's to show, not this section's.
 
 ## 2026-11-12 — steps 7 and 7d, the days since the harness brought them
 
-**Taken against `main` at `d2b37ec`**, with 90 transcript directories read,
+**Taken against `main` at `992c932`**, with 90 transcript directories read,
 over the responses from 2026-11-08, the day the shared harness's first sync
 (#382) brought both steps' rules here, to 2026-11-12. That is four days
 against the baseline's month, so it says which way each exit points and
@@ -220,7 +220,7 @@ part lives.
 
 ## 2026-12-04 — steps 7 and 7d, three weeks on
 
-**Taken against `main` at `e6e580d`**, with 79 transcript directories read,
+**Taken against `main` at `6ef0051`**, with 79 transcript directories read,
 over the responses from 2026-11-13, the day after the last section, to
 2026-12-04: three weeks, against that section's four days, which it said
 settle no exit. It is the longer span of the wake share #370 asked for, and

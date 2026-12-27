@@ -62,7 +62,7 @@ is not short of the ruleset; no gate compares the two.
 
 Seven passages the managed `docs/harness-boundaries.md` no longer carries
 live here, because only this repository's tree or toolchain makes them true.
-The harness's `IMPORT.md`, *Frontend audit, pinned at 41a3f45*, cluster F,
+The harness's `IMPORT.md`, *Frontend audit, pinned at 0399f3a*, cluster F,
 names each one's source line in this repository's copy before the first
 sync. Their arguments are kept; where a paragraph named a file the sync
 dropped, it now names the file that holds the case.
@@ -207,7 +207,7 @@ out of the files** (blueprint-frontend#383). `test_codebase_index_frontend.py`,
 `test_settings_frontend.py` came out of suites the first sync dropped, by the
 backend's plan 5 Task 7, and stay local because each reads this repository's
 own files, which no payload suite could hold; the harness's `IMPORT.md`,
-*Frontend audit, pinned at 41a3f45*, clusters A and F, records it. Each case's
+*Frontend audit, pinned at 0399f3a*, clusters A and F, records it. Each case's
 issue: the settings suite held the toolchain's denies, because `npm-checks.sh`
 runs the JavaScript configuration on the host while `/ship` holds `Write`
 (blueprint-frontend#115), until the owner accepted that residual and lifted
