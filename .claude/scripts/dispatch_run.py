@@ -27,22 +27,96 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from dispatch_board import (BATCH_HELD, BRANCH_NAME, DATE, DEPENDS, DISPATCHED, EVERYWHERE, ISSUE_REF, MODEL, MODELS,
-                            FOREIGN_REF, MODES,
-                            NOT_OWNERS, OWNER, PR_BODY, ROW_GROUP, SENT_BACK, YIELD_DUE, GitHubDown, Group, HOLDING_LABELS, LABELS,
-                            OpenIssues, OWNERS_LABEL, Part, TASK, Weights, Refusal, _blocker, _bodies, _checked, _child,
-                            _every_text, CONFLICTS, _failed, _held, _kept, _line, _number, _one_line, _own_issues,
-                            _own_slug, _read, _row, _unmarked, _without_owner, _write, clashes, extract_paths,
-                            fresh_groups, git, runnable, unshared,
-                            git_bash, group_claim, groups, held_back, helper, lift, main_checkout, model_problem,
-                            mode_of, one_line, open_issues, parse_tasks, path_which, pick, pr_merged, _read_github,
-                            ready_groups, recurring, released, row_branch, run_bounded, scope_lists, strangers,
-                            task_list, to_place, touch_set, unplaced, _normalise, branch_paths, issue_body,
-                            issue_paths)
+from dispatch_board import (
+    BATCH_HELD,
+    BRANCH_NAME,
+    DATE,
+    DEPENDS,
+    DISPATCHED,
+    EVERYWHERE,
+    ISSUE_REF,
+    MODEL,
+    MODELS,
+    FOREIGN_REF,
+    MODES,
+    NOT_OWNERS,
+    OWNER,
+    PR_BODY,
+    ROW_GROUP,
+    SENT_BACK,
+    YIELD_DUE,
+    GitHubDown,
+    Group,
+    HOLDING_LABELS,
+    LABELS,
+    OpenIssues,
+    OWNERS_LABEL,
+    Part,
+    TASK,
+    Weights,
+    Refusal,
+    _blocker,
+    _bodies,
+    _child,
+    _every_text,
+    CONFLICTS,
+    _failed,
+    _held,
+    _kept,
+    _line,
+    _number,
+    _one_line,
+    _own_issues,
+    _own_slug,
+    _read,
+    _row,
+    _unmarked,
+    _without_owner,
+    _write,
+    clashes,
+    extract_paths,
+    fresh_groups,
+    git,
+    runnable,
+    unshared,
+    git_bash,
+    group_claim,
+    groups,
+    held_back,
+    helper,
+    lift_settled,
+    main_checkout,
+    model_problem,
+    mode_of,
+    one_line,
+    open_issues,
+    parse_tasks,
+    path_which,
+    pick,
+    pr_merged,
+    _read_github,
+    ready_groups,
+    recurring,
+    released,
+    row_branch,
+    run_bounded,
+    scope_lists,
+    settled_lines,
+    strangers,
+    task_list,
+    to_place,
+    touch_set,
+    unplaced,
+    _normalise,
+    branch_paths,
+    issue_body,
+    issue_paths)
+import awake
 import gh_limit
 import hang_watch
+import task_load
 from issue_decisions import PART_LIMIT, entries, holds
-from sync_pr import SYNC_HEAD
+from sync_pr import HARNESS_REPO, SYNC_HEAD
 
 try:
     import msvcrt
@@ -61,8 +135,19 @@ OUTCOMES = ("merged", "handed-back", "stopped")
 REVIEW_ENDS = ("clean", "comments-rule", "plan", "ceiling")
 ROUND_KEYS = ("kind", "raised", "fixed", "refused")
 ROUND_KINDS = ("full", "recheck")
-RESULT_KEYS = ("group", "issues", "outcome", "pr", "title", "merge_oid", "rounds", "review_end", "filed",
-               "reason", "workspace", "decisions")
+RESULT_KEYS = (
+    "group",
+    "issues",
+    "outcome",
+    "pr",
+    "title",
+    "merge_oid",
+    "rounds",
+    "review_end",
+    "filed",
+    "reason",
+    "workspace",
+    "decisions")
 RESULT_CAP = 1 << 20
 # A `filed` entry of another repository's, as gh-issue-sibling.sh prints it: its name and the issue's number.
 SIBLING_ISSUE = re.compile(r"[A-Za-z0-9][\w.-]*#[1-9][0-9]{0,6}", re.ASCII)
@@ -89,7 +174,7 @@ WAITING_ON_GITHUB = "waiting on GitHub"
 # not as a crash, and no relaunch, window wait or resume takes it again; only a fresh launch of the group clears it.
 STOPPED_MARK = ".stopped"
 # The group's files under the run beside state.json, the stop mark among them, which a fresh launch clears.
-LAUNCH_FILES = (".refused.json", ".json", ".session.json", ".pid", STOPPED_MARK)
+LAUNCH_FILES = (".refused.json", ".json", ".session.json", ".pid", task_load.SUFFIX, STOPPED_MARK)
 WINDOW = timedelta(hours=5, minutes=10)
 # A limit is read from fields the CLI writes, never from text the executor writes: a limit with a reset is a window
 # or a week, which the crash cap never counts, so a forged one would relaunch a session all night.
@@ -98,7 +183,8 @@ ISO_STAMP = r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2
 # A time counts as the reset only right after a reset phrase; any other date in the text is about something else.
 RESET_PATTERN = re.compile(
     rf"\breset(?:s)?\s+(?:at\s+|on\s+)?(?:(?P<iso>{ISO_STAMP})|(?P<hour>\d{{1,2}})(?![\d-])(?::(?P<minute>\d{{2}}))?"
-    r"\s*(?P<half>[ap]\.?m\b\.?)?(?:\s*\((?P<zone>[A-Za-z_]+(?:/[A-Za-z_+-]+)+)\))?)", re.IGNORECASE)
+    r"\s*(?P<half>[ap]\.?m\b\.?)?(?:\s*\((?P<zone>[A-Za-z_]+(?:/[A-Za-z_+-]+)+)\))?)",
+    re.IGNORECASE)
 RESET_KEYS = ("resetsAt", "resets_at", "resetAt", "reset_at")
 # What the API answers an account it will not serve at all, no credit or no valid key: every launch meets it too.
 ACCOUNT_STATUSES = (400, 401)
@@ -115,8 +201,31 @@ DISPATCH_ISSUES = "HARNESS_DISPATCH_ISSUES"
 # `claude` the executor starts inherits its environment.
 RESULT_ENV = "HARNESS_RESULT"
 SESSION_ENV = "HARNESS_EXECUTOR_SESSION"
+# The processors an executor's tools may take, which `shard-harness-suite.py` reads, and the variables other tools
+# read the same number from (docs/commands/dispatch.md, *A share of the processors*).
+SHARE_ENV = "HARNESS_PROCESSORS"
+SHARE_TOOLS = ("DOTNET_PROCESSOR_COUNT", "VITEST_MAX_WORKERS")
+# The least share: one worker would run a suite in series.
+SHARE_LEAST = 2
+# The state.json of the /conduct run a night belongs to, whose `pairs` are the seats of every night on the machine.
+SEATS_ENV = "HARNESS_SEATS_FILE"
 # The root of the executors' temp directories, the system's when None; a suite points it at its own directory.
 TEMP_ROOT = None
+# How often a temp directory still in use is tried again, and the seconds between.
+TEMP_TRIES, TEMP_PAUSE = 4, 0.5
+# What a directory being removed is renamed to, so one that could not go whole is still known by its name.
+REMOVING = ".removing"
+# The directories the harness makes, or made in an earlier version, in the temp directory, each as `mkdtemp` finishes a
+# name. One another program could make too, as `fixture-`, `checkout-` or a bare `tmp`, is left out and never counted.
+LEFT_NAME = re.compile(r"(?:dispatch-[\w.-]+-\d{8}-\d{6}-[\w-]+|harness-shards|game-day(?:-test)?|"
+                       r"guard-(?:root|outside|decoy)|(?:batch|issue|label|owned|suppress)-stub|ghstub|"
+                       r"cbx(?:-[a-z0-9]+)+|destructive-(?:crlf|rescue|root)|hook-shells|ignorescope|pick-python|"
+                       r"rescue-index|rootignore|launcher-(?:apos|mark|sourced|usersite)|conduct[ -]watch|"
+                       r"locality-(?:map|gate)|mutationrun|prlist-(?:repo|rebase|noop))"
+                       r"-[a-z0-9_]{8}"
+                       rf"(?:{re.escape(REMOVING)})*")
+# How many days nothing in one changed before it counts as left: past any night, whose folder its executors write to.
+LEFT_DAYS = 7
 # How /ship opens the line of a sync's hand-back, in its result's `decisions`, that names what holds it. A line there and
 # no key of its own: the sync bringing a new key runs under its head's `ship.md` and is judged by the dispatcher before
 # it, which relaunches a result with an unknown key, and the fresh round could merge what the first refused.
@@ -157,8 +266,9 @@ REVIEWED = re.compile(r"reviewed ([0-9a-f]{40})")
 # The word by which an answer sends a group back to a check its own change broke (docs/commands/dispatch.md, *An
 # answered stop goes on red*), and what in the same sentence makes it say no such thing.
 REPAIR = re.compile(r"\brepair(?:s|ed)?\b", re.IGNORECASE)
-NEGATED = re.compile(r"\b(?:no|not|never|nobody|nothing|neither|nor|without|cannot|cant|dont)\b|n['\u2019]t\b",
-                     re.IGNORECASE)
+NEGATED = re.compile(
+    r"\b(?:no|not|never|nobody|nothing|neither|nor|without|cannot|cant|dont)\b|n['\u2019]t\b",
+    re.IGNORECASE)
 # A line of `pr-checks.sh --whose` naming a workflow file a red run came from.
 WORKFLOW = re.compile(r"workflow: (\.github/workflows/[A-Za-z0-9._-]+\.ya?ml)")
 # What of two reasons may differ while they say the same: a commit, a run's or a job's number, a time.
@@ -166,8 +276,10 @@ VARIES = re.compile(r"\b[0-9a-f]{7,40}\b|(?<![#\d])\b\d{5,}\b|\b\d+:\d\d(?::\d\d
 # How a hold on a group that came back for a reason it was answered for opens; the conductor's `wake` tells it once.
 LOOPS = "loops: "
 # What no session lands so, at any depth: the harness, CI, what a session loads, and a guard or ruleset by name.
-GUARDED = re.compile(r"(?:^|/)(?:\.claude/|\.harness/|harness_sync/|\.github/|CLAUDE[^/]*\.md$|\.claude\.json$|"
-                     r"\.mcp\.json$|managed-settings[^/]*\.json$)|guard|ruleset", re.IGNORECASE)
+GUARDED = re.compile(
+    r"(?:^|/)(?:\.claude/|\.harness/|harness_sync/|\.github/|CLAUDE[^/]*\.md$|\.claude\.json$|"
+    r"\.mcp\.json$|managed-settings[^/]*\.json$)|guard|ruleset",
+    re.IGNORECASE)
 # One such path and how many: the next session's prompt carries them, so nothing in them may read as words, as a clause
 # only the dispatcher writes would.
 WAITED_PATH = re.compile(r"[\w.@+\[\]-][\w./@+\[\]-]{0,199}")
@@ -287,27 +399,52 @@ def _holding_state(step):
 
 def shared_pairs(state):
     """The night's pairs, less the seats heavy work on the machine takes. A conducted night's are its conductor's to
-    lower, who counts them once over every night."""
+    lower, who counts them once over every night, and none where it `lent` the last to another repository's."""
     pairs = state.get("pairs")
+    if state.get("conducted") is True and state.get("lent") is True:
+        return 0
     if state.get("conducted") is True or not _number(pairs):
         return pairs
     import heavy_work
     return max(1, pairs - heavy_work.seats())
 
 
+def heavy_wait(state):
+    """Until when a night with no executor waits for heavy work's release, or None: its conductor lowered it for that work
+    alone, and since then no longer has passed than a session waits for the lock."""
+    if shared_pairs(state) != 0:
+        return None
+    import heavy_work
+    try:
+        until = datetime.fromisoformat(state["lent_for_heavy"]) + timedelta(seconds=heavy_work.WAIT_LIMIT)
+        return until if now() < until else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _lowered_for(state, pairs):
+    """Why the conductor's number is what it is, as far as this night can tell: seats that come back, or that do not."""
+    import heavy_work
+    if pairs:
+        taken = heavy_work.seats()
+        return f" while heavy work holds {taken} of the machine's seats" if taken else ""
+    return (" for heavy work on the machine, whose release gives the seat back" if state.get("lent_for_heavy") else
+            " for a repository the owner put first")
+
+
 def over_pool(state, gid):
     """Why a conducted night moves `gid` into no executor now, or None: its conductor lowered `pairs` after the `wake`
     that named it, and the groups running, waiting on a limit, or moved and not yet launched use them all. Refused here
     the rows never leave Remaining, so no `tasks back` marks them for the owner."""
-    pairs = state.get("pairs")
-    if state.get("conducted") is not True or not _number(pairs):
+    pairs = shared_pairs(state)
+    if state.get("conducted") is not True or not (_number(pairs) or pairs == 0):
         return None
     held = sum(1 for other, entry in state.get("groups", {}).items() if other != gid and isinstance(entry, dict)
                and (entry.get("status") in ACTIVE or (entry.get("status") is None and "rows" in entry)))
     if held < pairs:
         return None
-    return (f"pool: the conductor lowered this night to {pairs}, all held by the groups it runs or moved; "
-            f"{gid} stays in Remaining")
+    return (f"pool: the conductor lowered this night to {pairs}{_lowered_for(state, pairs)}, all held by the groups it "
+            f"runs or moved; {gid} stays in Remaining")
 
 
 def _record_move(directory, gid, moved):
@@ -439,8 +576,10 @@ def looped(root, run, gid, reason):
         return None
     before = entry.get("came_back")
     if not isinstance(before, dict):
-        before = next((each for each in reversed(_run_entries(root)) if each.get("status") == "returned"
-                       and each.get("kind") != "sync" and set(_entry_issues(each)) == set(_entry_issues(entry))), None)
+        before = next(
+            (each for each in reversed(_run_entries(root)) if each.get("status") == "returned"
+             and each.get("kind") != "sync" and set(_entry_issues(each)) == set(_entry_issues(entry))),
+            None)
     if before is None or not _same_reason(before, reason, entry.get("checks_stop")):
         return None
     texts = {int(n): d for n, d in _decided(directory, entry).items()}
@@ -476,8 +615,10 @@ def loop_holds(root, candidates, resumed, body_source):
         own = _own_issues(group)
         if group.id in resumed or not own:
             continue
-        last = next((each for each in reversed(entries)
-                     if each.get("kind") != "sync" and own & set(_entry_issues(each))), None)
+        last = next(
+            (each for each in reversed(entries)
+             if each.get("kind") != "sync" and own & set(_entry_issues(each))),
+            None)
         loop = last.get("loops") if last and last.get("status") == "returned" else None
         if not isinstance(loop, dict) or not _count(loop.get("times")) or not isinstance(loop.get("why"), str):
             continue
@@ -764,8 +905,16 @@ def new_run(root, pairs, lang, now, flag=False, **fields):
     directory = run_dir(root, name)
     if directory.exists():
         raise Refusal(f"{directory} already exists")
-    save_state(directory, {"run": name, "pairs": pairs, "lang": lang, "berserk": flag, "started": now.isoformat(),
-                           "groups": {}, **fields})
+    save_state(
+        directory,
+        {
+            "run": name,
+            "pairs": pairs,
+            "lang": lang,
+            "berserk": flag,
+            "started": now.isoformat(),
+            "groups": {},
+            **fields})
     return name
 
 
@@ -782,8 +931,11 @@ def open_run(root, tasks_path):
     base = Path(root) / "artifacts" / "dispatch"
     if not base.is_dir():
         return None, None
-    runs = sorted((p for p in base.iterdir() if p.is_dir() and RUN_NAME.fullmatch(p.name)
-                   and (p / "state.json").is_file()), key=lambda p: p.name, reverse=True)
+    runs = sorted(
+        (p for p in base.iterdir() if p.is_dir() and RUN_NAME.fullmatch(p.name)
+         and (p / "state.json").is_file()),
+        key=lambda p: p.name,
+        reverse=True)
     read = []
 
     def listed():
@@ -1043,8 +1195,10 @@ def _left_behind(root, entry, earlier=False):
         pass
     try:
         rows = json.loads(helper(root, "pr-for-branch.sh", branch))
-        opened = next((r["number"] for r in rows if isinstance(r, dict) and r.get("state") == "OPEN"
-                       and _number(r.get("number"))), None)
+        opened = next(
+            (r["number"] for r in rows if isinstance(r, dict) and r.get("state") == "OPEN"
+             and _number(r.get("number"))),
+            None)
         if opened:
             parts.append(f"PR #{opened} open")
         elif parts and rows == []:
@@ -1279,8 +1433,19 @@ def _going_on(root, run, candidates, listed, body_source, branch_source):
     return {**yields(root, candidates, branch_source, listed)[0], **found}
 
 
-def next_part(root, run, group, paths, text, today, body_source, open_source, branch_source, owned_source,
-              merged_source):
+def next_part(
+    root,
+    run,
+    group,
+    paths,
+    text,
+    today,
+    body_source,
+    open_source,
+    branch_source,
+    owned_source,
+    merged_source
+):
     """Whether an executor that merged a part of its issue goes on to the next, on `paths`: the `yield:` line naming
     each ready group its claim alone would hold back, or nothing once its worktree records the paths, which are then its
     whole claim. It reads the run in the main checkout and writes nothing there."""
@@ -1304,8 +1469,17 @@ def next_part(root, run, group, paths, text, today, body_source, open_source, br
     resumed = _going_on(main, run, candidates, listed, body_source, branch_source)
     kept_claims = yielded_claims(resumed)
     mode = mode_of(state)
-    ready_map = ready_groups(candidates, owned_source(), listed, today, flag, kept, restored(resumed), resumed, mode,
-                             runner_waits(resumed))
+    ready_map = ready_groups(
+        candidates,
+        owned_source(),
+        listed,
+        today,
+        flag,
+        kept,
+        restored(resumed),
+        resumed,
+        mode,
+        runner_waits(resumed))
     ready = [g for g in candidates if ready_map[g.id][0]]
 
     def copy(number):
@@ -1321,16 +1495,25 @@ def next_part(root, run, group, paths, text, today, body_source, open_source, br
     mine = group_claim(own, bodies, wanted), group, _own_issues(own)
     waiting, meets = [], MODES[mode]
     for each in ready:
-        theirs = (group_claim(each, bodies, kept_claims.get(each.id, frozenset()), each.id in kept_claims), each.id,
-                  _own_issues(each))
+        theirs = (
+            group_claim(each, bodies, kept_claims.get(each.id, frozenset()), each.id in kept_claims),
+            each.id,
+            _own_issues(each))
         if meets(*theirs, *mine) and not any(meets(*theirs, *other) for other in others):
             waiting.append(each.id)
     if waiting:
         return [f"yield: {', '.join(waiting)}"]
     record = tree / PART_RECORD
     record.parent.mkdir(parents=True, exist_ok=True)
-    _write(record, json.dumps({"branch": branch, "head": git(tree, "rev-parse", "HEAD").strip(),
-                               "body": _body_digest(tree), "paths": sorted(wanted)}, indent=2) + "\n")
+    _write(
+        record,
+        json.dumps(
+            {
+                "branch": branch,
+                "head": git(tree, "rev-parse", "HEAD").strip(),
+                "body": _body_digest(tree),
+                "paths": sorted(wanted)},
+            indent=2) + "\n")
     return []
 
 
@@ -1364,8 +1547,9 @@ LONG_WORDS = 400
 SPLIT_PARTS = 4
 SPLIT_KEYS = {"title", "body", "paths"}
 # The fixed last line `gh-issue-create.sh` asks of each route a part is filed under.
-SPLIT_TRAILERS = {"hand": "Filed by hand rather than by a sweep: no second auditor verified it at filing.",
-                  "request": "Filed by hand as a requested change, not a finding: nothing was verified at filing."}
+SPLIT_TRAILERS = {
+    "hand": "Filed by hand rather than by a sweep: no second auditor verified it at filing.",
+    "request": "Filed by hand as a requested change, not a finding: nothing was verified at filing."}
 SPLIT_SHORT = "its split was cut short, and it waits to be run again"
 WHOLE_LANDED = "every part of it landed, and it waits to be closed"
 
@@ -1492,8 +1676,10 @@ def _apart(number, row, body, parts, texts, gids):
     claims = []
     for at, (part, text, gid) in enumerate(zip(parts, texts, gids), 1):
         cells = ("1", gid, str(at), "a part", "none", "none", row.cells[MODEL], row.cells[CONFLICTS])
-        claims.append((group_claim(Group(gid, 1, (_row("Remaining", _line(cells, "")),), row.cells[MODEL]), {at: text}),
-                       gid, {at}))
+        claims.append((
+            group_claim(Group(gid, 1, (_row("Remaining", _line(cells, "")),), row.cells[MODEL]), {at: text}),
+            gid,
+            {at}))
     for at, one in enumerate(claims):
         for other, two in enumerate(claims[at + 1:], at + 1):
             if clashes(*one, *two):
@@ -1547,8 +1733,13 @@ def split_issue(root, run, number, tasks_path, today, body_source, open_source, 
     if any(_decisions(text) for text in texts):
         # Read from the whole text as it is filed, since what comes before a section decides whether it is one.
         raise Refusal(f"split-{number}.json records an owner's decision, which only the owner gives")
-    _apart(number, row, body_source(number), parts, texts,
-           fresh_groups(parse_tasks(_read(tasks_path)), group.id[0], len(parts), state.get("groups", {})))
+    _apart(
+        number,
+        row,
+        body_source(number),
+        parts,
+        texts,
+        fresh_groups(parse_tasks(_read(tasks_path)), group.id[0], len(parts), state.get("groups", {})))
     digests = [issue_filing.digest(text) for text in texts]
     filed = list(before["parts"]) if before else []
     if filed and before.get("texts") != digests[:len(filed)]:
@@ -1563,8 +1754,14 @@ def split_issue(root, run, number, tasks_path, today, body_source, open_source, 
         found = issue_filing.open_titled(root, texts[at]) if at == unsure else None
         if found is None:
             try:
-                found = issue_filing.create(Path(root), _own_slug(Path(root)), texts[at], kind, severity, area,
-                                            route)[0]
+                found = issue_filing.create(
+                    Path(root),
+                    _own_slug(Path(root)),
+                    texts[at],
+                    kind,
+                    severity,
+                    area,
+                    route)[0]
             except issue_filing.NotFiled:
                 if not filed:
                     # Nothing reached GitHub, so there is no split to finish and the issue may launch whole.
@@ -1628,17 +1825,20 @@ def _resume_fields(data, keys=RESUME_KEYS, name=RESUME_RECORD):
     script = data["script"]
     checks = (
         (isinstance(data["group"], str) and ROW_GROUP.fullmatch(data["group"]), "group is not a group id"),
-        (isinstance(data["issues"], list) and data["issues"] and all(_number(n) for n in data["issues"]),
-         "issues is not a list of issues"),
+        (
+            isinstance(data["issues"], list) and data["issues"] and all(_number(n) for n in data["issues"]),
+            "issues is not a list of issues"),
         (isinstance(data["branch"], str) and BRANCH_NAME.fullmatch(data["branch"]), "branch is not a branch name"),
         (isinstance(data["head"], str) and OID.fullmatch(data["head"]), "head is not a whole oid"),
-        (isinstance(script, str) and HANDOFF_SCRIPT.fullmatch(script) and ".." not in script,
-         f"script is not a file under {HANDOFF}"),
+        (
+            isinstance(script, str) and HANDOFF_SCRIPT.fullmatch(script) and ".." not in script,
+            f"script is not a file under {HANDOFF}"),
         (data["receipt"] == f"{script}.receipt", "receipt is not the script's name with .receipt"),
         # None for a script that edits no file, as a command run for the owner may: its receipt is the only sign.
-        (isinstance(data["paths"], list)
-         and all(isinstance(p, str) and p.strip() and not p.startswith(f"{HANDOFF}/") for p in data["paths"]),
-         f"paths is not a list of the paths the script edits outside {HANDOFF}"),
+        (
+            isinstance(data["paths"], list)
+            and all(isinstance(p, str) and p.strip() and not p.startswith(f"{HANDOFF}/") for p in data["paths"]),
+            f"paths is not a list of the paths the script edits outside {HANDOFF}"),
     )
     for ok, why in checks:
         if not ok:
@@ -1655,9 +1855,14 @@ def write_resume_record(tree, group, script, issues, paths, edits=True):
     script = script.replace("\\", "/")
     if "/" not in script:
         script = f"{HANDOFF}/{script}"
-    data = {"group": group, "issues": issues, "branch": git(tree, "branch", "--show-current").strip(),
-            "head": git(tree, "rev-parse", "HEAD").strip(), "script": script, "receipt": f"{script}.receipt",
-            "paths": paths}
+    data = {
+        "group": group,
+        "issues": issues,
+        "branch": git(tree, "branch", "--show-current").strip(),
+        "head": git(tree, "rev-parse", "HEAD").strip(),
+        "script": script,
+        "receipt": f"{script}.receipt",
+        "paths": paths}
     _resume_fields(data, name="the record")
     _script_checks(tree, script, edits)
     changed = _changed_paths(tree)
@@ -1718,7 +1923,8 @@ def _tests_already(code, i, shell):
         return True
     depth = len(line) - len(line.lstrip())
     opener = _shell_opener(code, i) if shell else next(
-        (up for _, up in reversed(code[:i]) if len(up) - len(up.lstrip()) < depth), "")
+        (up for _, up in reversed(code[:i]) if len(up) - len(up.lstrip()) < depth),
+        "")
     return bool(TEST_WORD.search(opener)) and "__name__" not in opener
 
 
@@ -1791,8 +1997,11 @@ def replace_handback(root, worktree, script, paths):
         script = f"{HANDOFF}/{script}"
     if script == old:
         raise Refusal(f"{script} is the recorded script; a replacement is another file beside it")
-    new = {**data, "script": script, "receipt": f"{script}.receipt",
-           "paths": sorted(set(data["paths"] if paths is None else paths))}
+    new = {
+        **data,
+        "script": script,
+        "receipt": f"{script}.receipt",
+        "paths": sorted(set(data["paths"] if paths is None else paths))}
     _resume_fields({key: new[key] for key in RESUME_KEYS}, name="the replacement")
     _script_checks(tree, script)
     _worktree_on(root, worktree, data["branch"])
@@ -2000,8 +2209,14 @@ def record_handback(root, run, gid, entry, text):
         _applied_early(tree, data)
         rows = _returned_rows(entry, gid, text)
         store[_slash(worktree)] = {
-            "run": run, "group": gid, "issues": issues, "branch": branch, "head": data["head"],
-            "script": data["script"], "receipt": data["receipt"], "paths": sorted(set(data["paths"])),
+            "run": run,
+            "group": gid,
+            "issues": issues,
+            "branch": branch,
+            "head": data["head"],
+            "script": data["script"],
+            "receipt": data["receipt"],
+            "paths": sorted(set(data["paths"])),
             "sha256": _sha256(tree / data["script"]),
             "rows": rows}
         _save_handbacks(root, store)
@@ -2173,8 +2388,9 @@ def yield_waits(decisions):
     """{"holders": …, "paths": …} from the line of a result's `decisions` that says its session yields, or None."""
     for text in (" ".join(d.split()) for d in decisions if isinstance(d, str)):
         found = WAITS_FOR.fullmatch(text)
-        waits = {"holders": list(dict.fromkeys(found[1].split(", "))),
-                 "paths": list(dict.fromkeys(map(_normalise, found[2].split(","))))} if found else None
+        waits = {
+            "holders": list(dict.fromkeys(found[1].split(", "))),
+            "paths": list(dict.fromkeys(map(_normalise, found[2].split(","))))} if found else None
         if _waits_of(waits):
             return waits
     return None
@@ -2193,8 +2409,10 @@ def _on_runner(result, at):
     if not (isinstance(result, Result) and (result.reason or "").startswith(RUNNER) and _number(result.pr)):
         return None
     cause = RUNNER_CAUSE.search(result.reason)
-    return {"holders": [], "paths": [], "runner": {"pr": result.pr, "at": at.isoformat(),
-                                                   **({"issue": int(cause[1])} if cause else {})}}
+    return {
+        "holders": [],
+        "paths": [],
+        "runner": {"pr": result.pr, "at": at.isoformat(), **({"issue": int(cause[1])} if cause else {})}}
 
 
 def _runner_of(waits):
@@ -2354,8 +2572,13 @@ def yields(root, candidates, branch_source=None, open_issues=frozenset()):
         except Refusal as why:
             holds.append(f"yield held {worktree}: {why}")
             continue
-        found[group.id] = Yielded(worktree, branch, sent["waits"], sent["yields"] if _count(sent.get("yields")) else 1,
-                                  claim, held=held)
+        found[group.id] = Yielded(
+            worktree,
+            branch,
+            sent["waits"],
+            sent["yields"] if _count(sent.get("yields")) else 1,
+            claim,
+            held=held)
     return found, list(dict.fromkeys(holds))
 
 
@@ -2474,8 +2697,11 @@ def read_approval(root, group, open_issues):
     code, out, err = _read_github([git_bash(), ".claude/scripts/pr-checks.sh", str(pr)], root, child=_child)
     if code:
         raise _failed(code, out, err, f"PR #{pr}'s checks are not green: pr-checks.sh exited {code}")
-    return Approved(worktree, branch, pr,
-                    {row.key: _without_sent_back(_without_owner(row.cells[DEPENDS])) for row in group.rows})
+    return Approved(
+        worktree,
+        branch,
+        pr,
+        {row.key: _without_sent_back(_without_owner(row.cells[DEPENDS])) for row in group.rows})
 
 
 class OwnerApproves(Refusal):
@@ -2492,11 +2718,17 @@ def _labelled_since(root, numbers, since):
     if gh is None:
         raise Refusal("no gh on PATH")
     for number in numbers:
-        code, out, err = _read_github([gh, "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/timeline",
-                                       "--jq", LABELLED_AT], root, child=_child)
+        code, out, err = _read_github(
+            [gh, "api", "--paginate", f"repos/{{owner}}/{{repo}}/issues/{number}/timeline", "--jq", LABELLED_AT],
+            root,
+            child=_child)
         if code:
-            raise _failed(code, out, err, f"when {MERGE_OK} went on #{number} could not be read, gh exited {code}: "
-                                          f"{one_line(err or out, 200)}")
+            raise _failed(
+                code,
+                out,
+                err,
+                f"when {MERGE_OK} went on #{number} could not be read, gh exited {code}: "
+                f"{one_line(err or out, 200)}")
         if any(at and at > since for at in map(_parse_stamp, out.split())):
             return True
     return False
@@ -2615,8 +2847,12 @@ def read_green(root, group, sent, body_source):
     if code:
         said = f"PR #{pr}'s checks are not green: pr-checks.sh exited {code}"
         raise NotGreen(said) if code == 1 else _failed(code, out, err, said)
-    return Green(worktree, branch, pr, head,
-                 {row.key: _lifted(stop["rows"].get(row.key, {}), row.cells[DEPENDS]) for row in group.rows})
+    return Green(
+        worktree,
+        branch,
+        pr,
+        head,
+        {row.key: _lifted(stop["rows"].get(row.key, {}), row.cells[DEPENDS]) for row in group.rows})
 
 
 @dataclass(frozen=True)
@@ -2687,9 +2923,14 @@ def read_red(root, group, sent, body_source):
     if why is None:
         named = next((text for text in said if text.startswith("the red is the change's")), "the red is the change's")
         raise StillRed(f"PR #{pr} is red, and no answer says to repair it: {one_line(named, 200)}")
-    return Red(worktree, branch, pr, head,
-               {row.key: _lifted(stop["rows"].get(row.key, {}), row.cells[DEPENDS]) for row in group.rows}, why,
-               mended or ())
+    return Red(
+        worktree,
+        branch,
+        pr,
+        head,
+        {row.key: _lifted(stop["rows"].get(row.key, {}), row.cells[DEPENDS]) for row in group.rows},
+        why,
+        mended or ())
 
 
 def read_stopped(root, group, sent, body_source):
@@ -2841,13 +3082,27 @@ def _note_refused(directory, gid, said, down, unapproved=False):
         state = load_state(directory)
         entry = state.get("groups", {}).get(gid)
         if isinstance(entry, dict) and entry.get("status") is None and "rows" in entry:
-            entry.update({"launch_refused": said, GITHUB_WAIT: down, "needs_approval":
-                          now().isoformat() if unapproved and not entry.get("approval_retried") else None})
+            entry.update({
+                "launch_refused": said,
+                GITHUB_WAIT: down,
+                "needs_approval":
+                now().isoformat() if unapproved and not entry.get("approval_retried") else None})
             save_state(directory, state)
 
 
-def _launch_moved(root, run, gid, tasks_path, branch, worktree, owned_source, red_source, resumed=False,
-                  approved=False, open_source=None):
+def _launch_moved(
+    root,
+    run,
+    gid,
+    tasks_path,
+    branch,
+    worktree,
+    owned_source,
+    red_source,
+    resumed=False,
+    approved=False,
+    open_source=None
+):
     directory = run_dir(root, run)
     state = load_state(directory)
     entry = _entry(state, gid)
@@ -2895,9 +3150,16 @@ def _launch_moved(root, run, gid, tasks_path, branch, worktree, owned_source, re
     # refused, rather than a later run meeting them beside its own and _refused holding the slot all night.
     _remove_stale(*(directory / f"{gid}{suffix}" for suffix in LAUNCH_FILES))
     # What the issues named as the executor launches stays claimed, as the text it read, whatever a later edit drops.
-    entry.update(status="running", model=group.model, issues=[r.number for r in group.rows], branch=branch,
-                 worktree=worktree, launched=now().isoformat(), crashes=0, launch_paths=launch_paths(directory, group),
-                 mode=mode_of(state))
+    entry.update(
+        status="running",
+        model=group.model,
+        issues=[r.number for r in group.rows],
+        branch=branch,
+        worktree=worktree,
+        launched=now().isoformat(),
+        crashes=0,
+        launch_paths=launch_paths(directory, group),
+        mode=mode_of(state))
     # A resumed, approved or yielded group's worktree already holds the rebases of its earlier launches: this launch
     # counts from there, beside what a yielded session of this group made.
     entry["rebases_before"] = (_rebases(Path(root) / worktree) or 0) - (entry.get("rebases") or 0)
@@ -2917,21 +3179,26 @@ def _launch_moved(root, run, gid, tasks_path, branch, worktree, owned_source, re
             raise Refusal(f"{gid} is not launched: {refused}") from None
     if found:
         # The cell the lift left on each moved row, an answer given since the back included, for a later back.
-        entry.update(resumed=found.script,
-                     restored={r.key: _lifted(found.rows.get(r.key, {}), r.cells[DEPENDS]) for r in group.rows})
+        entry.update(
+            resumed=found.script,
+            restored={r.key: _lifted(found.rows.get(r.key, {}), r.cells[DEPENDS]) for r in group.rows})
         if found.outside:
             entry.update(resumed_outside=True)
     if pull:
         entry.update(approved=pull.pr, restored=pull.cells)
     if green:
-        entry.update(restored=green.cells, **(
-            {"red": {"pr": green.pr, "why": green.why, "by": list(green.by)}} if isinstance(green, Red)
-            else {"green": {"pr": green.pr, "head": green.head}}))
+        entry.update(
+            restored=green.cells,
+            **(
+                {"red": {"pr": green.pr, "why": green.why, "by": list(green.by)}} if isinstance(green, Red)
+                else {"green": {"pr": green.pr, "head": green.head}}))
     if gone_on:
         # What it waited for is its own from the launch on, before it has touched it.
         start = entry["launch_paths"]
-        entry.update(goes_on=gone_on.waits, yields=gone_on.count,
-                     launch_paths=None if start is None else sorted({*start, *gone_on.waits["paths"]}))
+        entry.update(
+            goes_on=gone_on.waits,
+            yields=gone_on.count,
+            launch_paths=None if start is None else sorted({*start, *gone_on.waits["paths"]}))
     save_state(directory, state)
 
 
@@ -3065,15 +3332,152 @@ def sync_launch(root, run, pr, branch, worktree, oid, red_source):
     old = entries.get(gid)
     # `keys` is empty rather than absent: `_holds_rows` reads it, and a sync holds nothing open. `rows` stays absent,
     # which is what keeps `wake`'s running groups and `tasks done` and `back` away from it.
-    entries[gid] = {"kind": "sync", "keys": [], "issues": [], "pr": pr, "oid": oid, "status": "running",
-                    "model": "Sonnet", "branch": branch, "worktree": worktree, "launched": now().isoformat(),
-                    "crashes": 0}
+    entries[gid] = {
+        "kind": "sync",
+        "keys": [],
+        "issues": [],
+        "pr": pr,
+        "oid": oid,
+        "status": "running",
+        "model": "Sonnet",
+        "branch": branch,
+        "worktree": worktree,
+        "launched": now().isoformat(),
+        "crashes": 0}
     if old is not None:
         # As `launch` clears them: each is the earlier launch's, and read beside this one's would hold the slot.
         _remove_stale(*(directory / f"{gid}{suffix}" for suffix in LAUNCH_FILES))
         entries[gid].update({key: old[key] for key in SPENT_KEYS if key in old}, retakes=_retakes(old) + 1)
         state["placed"] = list(dict.fromkeys((state.get("placed") or []) + (old.get("filed") or [])))
     save_state(directory, state)
+
+
+# The mark of a sync a night is landing: a comment, which both the owner's login and the sync's token may write and
+# read. harness_sync/pr.py leaves a marked sync open; harness_sync/tests/test_sync_landing.py holds the two together.
+LANDING = "<!-- harness-landing {} -->"
+LANDING_SAID = "A night is landing this sync. The sync workflow opens no newer one beside it until that ends."
+LANDING_STEP = 30  # seconds between two looks at whether a landing's rebase has moved its head
+LANDING_RENEW = 3600  # seconds a live landing keeps one mark, half of what pr.py's LANDING_ENDS allows
+
+
+def _landing_gh(root, *args, again=True):
+    """gh's stdout; `again` retries a dropped connection, for a call that may be made twice."""
+    gh = path_which("gh")
+    if not gh:
+        raise Refusal("no gh on PATH")
+    code, out, err = (_read_github if again else _child)([gh, *args], root)
+    if code:
+        raise Refusal(f"gh {' '.join(args[:2])} failed: {one_line(err or out, 200)}")
+    return out
+
+
+def _landing_marks(root, pr):
+    """The ids of the marks this login left on the pull request."""
+    try:
+        return [re.search(r"#issuecomment-(\d+)$", comment["url"])[1]
+                for comment in json.loads(_landing_gh(root, "pr", "view", str(pr), "--json", "comments"))["comments"]
+                if comment["viewerDidAuthor"] and comment["body"].startswith(LANDING.partition("{")[0])]
+    except (ValueError, KeyError, TypeError):
+        raise Refusal(f"the comments of #{pr} could not be read") from None
+
+
+def _delete_mark(root, mark):
+    _landing_gh(root, "api", "-X", "DELETE", f"repos/{{owner}}/{{repo}}/issues/comments/{mark}", again=False)
+
+
+def _clear_landing(root, pr):
+    for mark in _landing_marks(root, pr):
+        _delete_mark(root, mark)
+
+
+def _mark_landing(root, pr, oid):
+    # The new one first, so that no look of the sync's falls between two marks.
+    old = _landing_marks(root, pr)
+    _landing_gh(root, "pr", "comment", str(pr), "--body", f"{LANDING.format(oid)}\n{LANDING_SAID}", again=False)
+    for mark in old:
+        try:
+            _delete_mark(root, mark)
+        except Refusal as error:
+            # Said, not raised: the new mark is made, and a retry would post another beside it at every look.
+            print(f"landing mark: #{pr} keeps an older one beside the new: {error}", file=sys.stderr)
+
+
+def _has_origin(root):
+    try:
+        return bool(git(root, "remote", "get-url", "origin").strip())
+    except Refusal:
+        return False
+
+
+def start_landing(root, pr, oid):
+    """Mark a launched sync, for the sync workflow to leave open. Returns what failed, or None: a sync with no mark
+    lands as it did before there was one."""
+    if not _has_origin(root):
+        return None
+    try:
+        _mark_landing(root, pr, oid)
+    except Refusal as error:
+        return f"landing mark: #{pr} may carry none, so a newer sync may close it: {error}"
+    return None
+
+
+def end_landing(root, entry):
+    """Take an ended sync's mark away and start the next sync where the harness has moved past it. Returns the lines
+    to print; a failure is one of them, since the mark ages out and the workflow runs on its schedule."""
+    if not _has_origin(root):
+        return []
+    said, pr = [], entry.get("pr")
+    try:
+        _clear_landing(root, pr)
+    except Refusal as error:
+        said.append(f"landing mark: #{pr} keeps its own until it is two hours old: {error}")
+    try:
+        tip = _landing_gh(root, "api", f"repos/{HARNESS_REPO}/commits/main", "--jq", ".sha").strip()
+        if not tip.startswith(entry["branch"].rpartition("-")[2]):
+            _landing_gh(root, "workflow", "run", "sync.yml", "--repo", HARNESS_REPO, "--ref", "main", again=False)
+            said.append(f"next sync: started at {tip[:7]}")
+    except Refusal as error:
+        said.append(f"next sync: left to the workflow's schedule: {error}")
+    return said
+
+
+def _landing_follower(root, entry):
+    """A step that marks the sync afresh as its session starts, once the landing's own rebase published another head,
+    and every LANDING_RENEW, so a live landing never ages out; or None for a group that is no sync."""
+    if entry.get("kind") != "sync":
+        return None
+    marked = made = looked = None
+
+    def step():
+        nonlocal marked, made, looked
+        at = time.monotonic()
+        if looked is not None and at - looked < LANDING_STEP:
+            return
+        looked = at
+        try:
+            heads = git(
+                Path(root) / entry["worktree"],
+                "rev-parse",
+                "HEAD",
+                f"refs/remotes/origin/{entry['branch']}").split()
+        except Refusal:
+            return
+        # Another's push is on origin alone, and a replay not yet published is in the worktree alone.
+        if len(heads) != 2 or heads[0] != heads[1] or (heads[0] == marked and at - made < LANDING_RENEW):
+            return
+        _mark_landing(root, entry["pr"], heads[0])
+        # Only once it is made, so a refused one is tried again at the next look.
+        marked, made = heads[0], at
+    return step
+
+
+def _follow_landing(landing):
+    """One step of the follower, whose failure is said and holds nothing up."""
+    try:
+        if landing:
+            landing()
+    except Exception as error:
+        print(f"landing mark: {type(error).__name__}: {error}", file=sys.stderr)
 
 
 # How many executors at once, over every night on the machine, hold the fast cores, and how many of those cores they
@@ -3117,8 +3521,12 @@ def fast_cores():
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     kernel.GetProcessAffinityMask.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_size_t)] * 2)
     kernel.SetProcessAffinityMask.argtypes = (wintypes.HANDLE, ctypes.c_size_t)
-    kernel.GetSystemCpuSetInformation.argtypes = (wintypes.LPVOID, wintypes.ULONG, ctypes.POINTER(wintypes.ULONG),
-                                                  wintypes.HANDLE, wintypes.ULONG)
+    kernel.GetSystemCpuSetInformation.argtypes = (
+        wintypes.LPVOID,
+        wintypes.ULONG,
+        ctypes.POINTER(wintypes.ULONG),
+        wintypes.HANDLE,
+        wintypes.ULONG)
     this, own, system, size = kernel.GetCurrentProcess(), ctypes.c_size_t(), ctypes.c_size_t(), wintypes.ULONG()
     kernel.GetSystemCpuSetInformation(None, 0, ctypes.byref(size), None, 0)
     sets = ctypes.create_string_buffer(size.value)
@@ -3142,12 +3550,55 @@ def fast_cores():
             kernel.CloseHandle(slot)
 
 
+def held_processors():
+    """How many logical processors this process may run on, which a child inherits; all of them where that is unread."""
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0))
+    if os.name != "nt":
+        return os.cpu_count() or 1
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.GetProcessAffinityMask.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(ctypes.c_size_t)] * 2)
+    own, system = ctypes.c_size_t(), ctypes.c_size_t()
+    known = kernel.GetProcessAffinityMask(kernel.GetCurrentProcess(), ctypes.byref(own), ctypes.byref(system))
+    # A mask of 0 is a process in several processor groups, held to nothing.
+    return own.value.bit_count() if known and own.value else os.cpu_count() or 1
+
+
+def run_seats(state):
+    """The seats an executor shares the machine with: its conductor's run's, where one started the night, since the
+    night's own `pairs` are then a part of them; the night's own otherwise. None where neither is a number."""
+    try:
+        named = json.loads(_read(os.environ[SEATS_ENV]))["pairs"]
+    except (KeyError, OSError, ValueError, TypeError):
+        named = None
+    seats = named if _number(named) else state.get("pairs")
+    return seats if _number(seats) else None
+
+
+def processor_share(seats, processors, held):
+    """One seat's part of the machine's `processors`, no less than SHARE_LEAST, and no more than the `held` ones its
+    processes may run on: .NET takes DOTNET_PROCESSOR_COUNT over the affinity it would count by itself."""
+    return min(held, max(SHARE_LEAST, processors // seats))
+
+
+def share_environment(state):
+    """What bounds an executor's tools, by the seats now; empty where the seats are not known."""
+    seats = run_seats(state)
+    if seats is None:
+        return {}
+    share = processor_share(seats, os.cpu_count() or 1, held_processors())
+    return dict.fromkeys((SHARE_ENV, *SHARE_TOOLS), str(share))
+
+
 @fast_cores()
 def run_session(root, run, gid, open_source=None):
     """The dispatcher's background task for one executor, ending with its session; a relaunch reads `open_source`.
 
-    It writes only its own <group>.pid and <group>.session.json, a <group>.hang-notice.<id> for a hung command it ends,
-    or <group>.refused.json when it launches nothing, never state.json, which only the dispatcher writes, so parallel executors never race one record.
+    It writes only its own <group>.pid, <group>.load.json and <group>.session.json, a <group>.hang-notice.<id> for a
+    hung command it ends, or <group>.refused.json when it launches nothing, never state.json, the dispatcher's alone.
     """
     directory = run_dir(root, run)
     state = load_state(directory)
@@ -3174,8 +3625,14 @@ def run_session(root, run, gid, open_source=None):
     except OSError as error:
         raise Refusal(f"could not remove the stale {marker}: {error}") from None
     try:
-        child, text, started, scratch = _launch(root, directory, run, gid, entry, berserk(state)[0],
-                                                open_source or (lambda: open_issues(root)))
+        child, text, started, scratch = _launch(
+            root,
+            directory,
+            run,
+            gid,
+            entry,
+            berserk(state)[0],
+            open_source or (lambda: open_issues(root)))
     except Refusal as refusal:
         # The group holds a slot until `result` reads why nothing launched; state.json stays the dispatcher's.
         try:
@@ -3186,19 +3643,29 @@ def run_session(root, run, gid, open_source=None):
     worktree = Path(root) / entry["worktree"]
     # The result `_start` cleared before the launch: once it is written, an executor alive past its final turn is ended.
     result = _result_path(worktree, run, gid)
-    watch = hang_watch.Watch(child.pid, lambda: transcript_path(str(worktree), None, started.timestamp()),
-                             _notice(directory, gid), done=result.is_file,
-                             over=lambda pr, by: _runs_over(root, pr, by))
+    watch = hang_watch.Watch(
+        child.pid,
+        lambda: transcript_path(str(worktree), None, started.timestamp()),
+        _notice(directory, gid),
+        done=result.is_file,
+        over=lambda pr, by: _runs_over(root, pr, by))
+    load = task_load.Load(child.pid, directory / f"{gid}{task_load.SUFFIX}", watch.account)
     try:
-        out, err = _wait_watching(child, text.encode("utf-8"), watch)
+        with awake.Awake() as held:
+            out, err = _wait_watching(child, text.encode("utf-8"), watch, held, _landing_follower(root, entry), load)
     finally:
+        load.close()
         _end_heavy(lambda work: work.ended(result.resolve().as_posix()))
         _remove_temp(scratch)
         _prune_worktrees(root)
     ended = now()
-    record = {"exit": child.returncode, "started": started.isoformat(), "ended": ended.isoformat(),
-              "seconds": round((ended - started).total_seconds()),
-              "stdout": out.decode("utf-8", errors="replace"), "stderr": err.decode("utf-8", errors="replace")}
+    record = {
+        "exit": child.returncode,
+        "started": started.isoformat(),
+        "ended": ended.isoformat(),
+        "seconds": round((ended - started).total_seconds()),
+        "stdout": out.decode("utf-8", errors="replace"),
+        "stderr": err.decode("utf-8", errors="replace")}
     # Only a session something was ended in carries the keys, so a record without them reads as it always did.
     if watch.hangs:
         record["hangs"] = watch.report()
@@ -3262,7 +3729,7 @@ def _notice(directory, gid):
     return (Path(directory) / f"{gid}.hang-notice").resolve()
 
 
-def _wait_watching(child, given, watch):
+def _wait_watching(child, given, watch, held, landing=None, load=None):
     """The executor's output once it exits, its commands watched for a hang meanwhile (*A hung command*). The pipes
     are read on a thread of their own, as `communicate` reads them; a watch step that fails judges nothing."""
     done = []
@@ -3273,10 +3740,16 @@ def _wait_watching(child, given, watch):
         if not reader.is_alive():
             break
         try:
+            slept = held.look()
+            if slept:
+                watch.woke = slept[-1][1]
             watch.step(time.time())
         except Exception as error:
             # The watch is best effort; the session record it would hold up is not.
             print(f"hang watch: {type(error).__name__}: {error}", file=sys.stderr)
+        if load is not None:
+            load.look(time.time())
+        _follow_landing(landing)
     if not done:
         raise Refusal("the executor's output could not be read")
     return done[0]
@@ -3291,8 +3764,12 @@ def _launch(root, directory, run, gid, entry, flag=False, open_source=None):
     # read as absent beside a marker or a refusal line. Its pid goes too: `result --refused` reads a pid file as an
     # executor started, and one this removal missed as the cautious side.
     notice = _notice(directory, gid)
-    _remove_stale(directory / f"{gid}.json", directory / f"{gid}.session.json", directory / f"{gid}.pid",
-                  *notice.parent.glob(f"{notice.name}*"))
+    _remove_stale(
+        directory / f"{gid}.json",
+        directory / f"{gid}.session.json",
+        directory / f"{gid}.pid",
+        directory / f"{gid}{task_load.SUFFIX}",
+        *notice.parent.glob(f"{notice.name}*"))
     # Until the executor's pid replaces it, the file names this process, which is alive while it launches: with no
     # file a `resume` in that window would read no executor and relaunch beside this one. A refusal removes it, so
     # `result` reads no pid file as nothing launched, as before.
@@ -3340,6 +3817,7 @@ def _start(root, directory, run, gid, entry, flag, pid_file, earlier=False, open
     _remove_stale(result)
     # A sync holds none; a description that passes over an issue of its group is refused before it is published.
     issues = _field(entry, gid, "issues", _numbers_list, [])
+    share = share_environment(load_state(directory))
     scratch = executor_temp(root, run, gid)
     # Parallel executors sharing the system temp directory ran each other's scratch scripts. The marker makes the
     # task-list helper refuse the executor's writes: the dispatcher is the list's one writer while it runs.
@@ -3347,21 +3825,32 @@ def _start(root, directory, run, gid, entry, flag, pid_file, earlier=False, open
     # The npm `claude.cmd` shim runs a bare `node`, which Windows looks for in the worktree before PATH, and any
     # merged branch can put one there: NO_CWD_SEARCH turns that search off, set once whatever case it came in.
     env = {name: value for name, value in os.environ.items()
-           if name not in ("ANTHROPIC_API_KEY", DISPATCH_ISSUES) and name.upper() != NO_CWD_SEARCH.upper()}
+           if name not in ("ANTHROPIC_API_KEY", DISPATCH_ISSUES, SEATS_ENV) and name.upper() != NO_CWD_SEARCH.upper()}
     # Its command limits are its own, whatever the dispatcher inherited, and two hooks read their files here.
     session = str(uuid.uuid4())
-    env.update({"TMP": str(scratch), "TEMP": str(scratch), "TMPDIR": str(scratch), DISPATCHED: "1",
-                NO_CWD_SEARCH: "1", **hang_watch.LIMITS, hang_watch.NOTICE_ENV: str(_notice(directory, gid)),
-                RESULT_ENV: result.resolve().as_posix(), SESSION_ENV: session})
+    env.update({
+        "TMP": str(scratch),
+        "TEMP": str(scratch),
+        "TMPDIR": str(scratch),
+        DISPATCHED: "1",
+        NO_CWD_SEARCH: "1",
+        **hang_watch.LIMITS,
+        hang_watch.NOTICE_ENV: str(_notice(directory, gid)),
+        RESULT_ENV: result.resolve().as_posix(),
+        SESSION_ENV: session,
+        **share})
     if issues:
         env[DISPATCH_ISSUES] = " ".join(str(number) for number in sorted(set(issues)))
     started = now()
     # The permission mode is the settings' own, never a flag here (spec section 6.2); the prompt goes on stdin.
     try:
-        child = subprocess.Popen([*command, "-p", "--output-format", "json", "--model", flag, "--session-id", session,
-                                  *headless_settings()],
-                                 cwd=worktree, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE)
+        child = subprocess.Popen(
+            [*command, "-p", "--output-format", "json", "--model", flag, "--session-id", session, *headless_settings()],
+            cwd=worktree,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE)
     except OSError as error:
         _remove_temp(scratch)
         raise Refusal(f"could not start claude: {error}") from None
@@ -3432,8 +3921,9 @@ def stop_group(root, run, gid, reason):
         raise Refusal(f"{gid} is {status or 'not launched'}, so no executor of it is left to stop")
     if not reason.strip():
         raise Refusal("stop-group takes a --reason the report names")
-    _write(directory / f"{gid}{STOPPED_MARK}",
-           json.dumps({"reason": one_line(reason), "at": now().isoformat()}, ensure_ascii=False) + "\n")
+    _write(
+        directory / f"{gid}{STOPPED_MARK}",
+        json.dumps({"reason": one_line(reason), "at": now().isoformat()}, ensure_ascii=False) + "\n")
     return f"stopped {gid}: its executor's end reads as stopped, and no relaunch takes it"
 
 
@@ -3448,11 +3938,118 @@ def executor_temp(root, run, gid):
         raise Refusal(f"could not create the executor's temp directory under {base}: {error}") from None
 
 
-def _remove_temp(scratch):
-    """The executor's temp directory removed once it has exited. Best effort: a process the executor left holding
-    a file in it is the system's to clear later, and must not stop `run` writing the session record or the refusal
-    that follows."""
-    shutil.rmtree(scratch, ignore_errors=True)
+def _remove_temp(scratch, tries=TEMP_TRIES):
+    """Remove a temp directory once its process has exited, and say whether it is gone. Never raises: what stays must
+    not stop `run` writing the session record or the refusal that follows.
+
+    It is renamed first, which Windows refuses while anything in it is open, so one in use is left whole; a browser's or
+    a compiler's children hold it for a moment past their parent, hence the tries. POSIX refuses no such rename."""
+    doomed = Path(f"{scratch}{REMOVING}")
+    for left in reversed(range(tries)):
+        try:
+            os.rename(scratch, doomed)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            if left:
+                time.sleep(TEMP_PAUSE)
+            continue
+        shutil.rmtree(_whole_path(doomed), onexc=_writable_first)
+        if not os.path.lexists(doomed):
+            return True
+        if left:
+            time.sleep(TEMP_PAUSE)
+    return False
+
+
+def _whole_path(path):
+    """`path` without Windows' 260-character limit, which a checkout in a folder nested in a night's passes."""
+    return f"\\\\?\\{Path(path).absolute()}" if os.name == "nt" else str(path)
+
+
+def _writable_first(remove, path, _error):
+    """What `rmtree` could not remove, tried once more with the read-only bit off, which git sets on every object and
+    Windows refuses to delete over; never through a link, whose target is another's."""
+    with contextlib.suppress(OSError):
+        if not (os.path.islink(path) or os.path.isjunction(path)):
+            os.chmod(path, stat.S_IRWXU)
+        if remove in (os.unlink, os.rmdir):
+            remove(path)
+
+
+# What runs of the harness left in the temp directory
+
+def _machine_temp():
+    """The temp directory the harness's own are made in: above the outermost of them, where this process has one."""
+    if TEMP_ROOT:
+        return Path(TEMP_ROOT)
+    root = Path(tempfile.gettempdir()).resolve()
+    return next((folder.parent for folder in reversed((root, *root.parents)) if LEFT_NAME.fullmatch(folder.name)), root)
+
+
+def _tree(folder):
+    """(bytes, newest change) of a tree, following no link. What cannot be read counts as changed now, so it stays."""
+    size, newest, todo = 0, os.lstat(folder).st_mtime, [_whole_path(folder)]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for entry in entries:
+                    found = entry.stat(follow_symlinks=False)
+                    newest = max(newest, found.st_mtime)
+                    if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                        todo.append(entry.path)
+                    else:
+                        size += found.st_size
+        except OSError:
+            newest = max(newest, time.time())
+    return size, newest
+
+
+def left_temp(days=LEFT_DAYS):
+    """[(path, bytes)] of the directories the harness made in the temp directory in which nothing changed for `days`: by
+    its own names in the shape `mkdtemp` gives them, the user's own, and never a link."""
+    before, out = time.time() - days * 86400, []
+    try:
+        with os.scandir(_machine_temp()) as entries:
+            found = [entry for entry in entries if LEFT_NAME.fullmatch(entry.name)]
+    except OSError:
+        return []
+    for entry in sorted(found, key=lambda entry: entry.name):
+        try:
+            about = os.lstat(entry.path)
+            if (not stat.S_ISDIR(about.st_mode) or entry.is_junction() or about.st_mtime > before
+                    or hasattr(os, "getuid") and about.st_uid != os.getuid()):
+                continue
+            size, newest = _tree(entry.path)
+        except OSError:
+            continue
+        if newest <= before:
+            out.append((Path(entry.path), size))
+    return out
+
+
+def _left_text(left):
+    return f"{len(left)} temporary folder{'' if len(left) == 1 else 's'}, {sum(size for _, size in left) / 1e6:.0f} MB"
+
+
+def left_temp_line(days=LEFT_DAYS):
+    """What older runs left, for a person: its count, its size and the command that removes it; None for nothing."""
+    left = left_temp(days)
+    return left and (f"Older runs left {_left_text(left)}, unchanged for {days} days, in {_machine_temp()}; the owner "
+                     f"removes them with `py -3.12 .claude/scripts/dispatch_board.py left-temp --remove"
+                     f"{'' if days == LEFT_DAYS else f' --days {days}'}`") or None
+
+
+def remove_left_temp(days=LEFT_DAYS):
+    """Remove what `left_temp` finds, for the owner alone; one line of what went, and one a folder that stayed."""
+    if DISPATCHED in os.environ:
+        raise Refusal("a /dispatch executor removes no folder an older run left: the owner starts that")
+    left = left_temp(days)
+    # One try each: a folder in use after days is not one that is about to come free.
+    kept = [path for path, _ in left if not _remove_temp(path, tries=1)]
+    return [
+        f"removed {_left_text([item for item in left if item[0] not in kept])}",
+        *(f"kept {path}: something in it is open or could not be removed" for path in kept)]
 
 
 def _prune_worktrees(root):
@@ -3562,10 +4159,19 @@ def validate_result(data, group, issues):
     why = _result_problem(data, group, issues)
     if why:
         return Invalid(why)
-    return Result(data["group"], tuple(data["issues"]), data["outcome"], data["pr"], data["title"],
-                  data["merge_oid"],
-                  tuple(data["rounds"]), data["review_end"], tuple(data["filed"]), data["reason"],
-                  data["workspace"], tuple(data["decisions"]))
+    return Result(
+        data["group"],
+        tuple(data["issues"]),
+        data["outcome"],
+        data["pr"],
+        data["title"],
+        data["merge_oid"],
+        tuple(data["rounds"]),
+        data["review_end"],
+        tuple(data["filed"]),
+        data["reason"],
+        data["workspace"],
+        tuple(data["decisions"]))
 
 
 def load_result(path, group, issues):
@@ -3765,9 +4371,22 @@ def session_end(raw):
                      if isinstance(d, dict) and d.get("tool_name") == "Bash" and isinstance(d.get("tool_input"), dict)
                      and isinstance(d["tool_input"].get("command"), str) and d["tool_input"]["command"].strip())
     said = [text.strip() for text in last.splitlines() if text.strip()]
-    return SessionEnd(code, bool(is_error), limited, resets, usage, denials, session, source, models, cost,
-                      _account_refused(envelope) if is_error else None, ids, verdict(last), commands,
-                      one_line(said[-1], 200) if said else None)
+    return SessionEnd(
+        code,
+        bool(is_error),
+        limited,
+        resets,
+        usage,
+        denials,
+        session,
+        source,
+        models,
+        cost,
+        _account_refused(envelope) if is_error else None,
+        ids,
+        verdict(last),
+        commands,
+        one_line(said[-1], 200) if said else None)
 
 
 # The owner's standing rules close every reply on one verdict line, each command it owes on a line of its own under
@@ -4135,8 +4754,10 @@ def _merged_unreported(root, gid, entry, worktree, issues, rests=()):
         if entry.get("kind") == "sync" and tip != entry.get("oid"):
             return None
         rows = json.loads(helper(root, "pr-for-branch.sh", branch))
-        row = next((r for r in rows if isinstance(r, dict) and r.get("state") == "MERGED"
-                    and r.get("baseRefName") == "main" and r.get("headRefOid") == tip), None)
+        row = next(
+            (r for r in rows if isinstance(r, dict) and r.get("state") == "MERGED"
+             and r.get("baseRefName") == "main" and r.get("headRefOid") == tip),
+            None)
         if row is None or not _number(row.get("number")):
             return None
         view = json.loads(helper(root, "pr-state.sh", str(row["number"])))
@@ -4145,8 +4766,19 @@ def _merged_unreported(root, gid, entry, worktree, issues, rests=()):
         return None
     if not _oid(merged):
         return None
-    return Result(gid, tuple(issues), "merged", row["number"], None, merged, (), None, (), None,
-                  {"worktree": worktree, "removed": False}, (NO_RESULT_MERGED, *rests))
+    return Result(
+        gid,
+        tuple(issues),
+        "merged",
+        row["number"],
+        None,
+        merged,
+        (),
+        None,
+        (),
+        None,
+        {"worktree": worktree, "removed": False},
+        (NO_RESULT_MERGED, *rests))
 
 
 @_holding_state
@@ -4198,8 +4830,10 @@ def absorb(root, run, gid, run_refused=None):
             # The run directory is one an executor has written to, so a link left at the copy's name is removed, not
             # written through.
             copy.unlink(missing_ok=True)
-            with os.fdopen(os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)),
-                           "wb") as handle:
+            with os.fdopen(
+                os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)),
+                "wb"
+            ) as handle:
                 handle.write(content)
     except Refusal as why:
         unread = Invalid(str(why))
@@ -4263,11 +4897,22 @@ def absorb(root, run, gid, run_refused=None):
     # Whether a session ran before the refused one, which `resume` reads when it lifts the hold.
     if decision == "account":
         entry["account_from"] = entry.get("status")
-    entry.update(status=decision, absorbed=raw.get("started"), exit=end.exit_code, session_id=end.session_id,
-                 usage=_add_counts(spent, end.usage), usage_sources=sources, usage_models=models,
-                 cost_usd=sum(costs) if costs else None, usage_uncounted=uncounted, denials=end.denials,
-                 reason=reason, unreviewed=unreviewed, review_seen="transcript" if seen else None,
-                 verdict_relaunch=decision == "relaunch" and bool(end.verdict), verdict_sha256=written)
+    entry.update(
+        status=decision,
+        absorbed=raw.get("started"),
+        exit=end.exit_code,
+        session_id=end.session_id,
+        usage=_add_counts(spent, end.usage),
+        usage_sources=sources,
+        usage_models=models,
+        cost_usd=sum(costs) if costs else None,
+        usage_uncounted=uncounted,
+        denials=end.denials,
+        reason=reason,
+        unreviewed=unreviewed,
+        review_seen="transcript" if seen else None,
+        verdict_relaunch=decision == "relaunch" and bool(end.verdict),
+        verdict_sha256=written)
     if decision in ("relaunch", "crash-hand-back"):
         entry["crashes"] = crashes + 1
     begun = _rebases(Path(root) / worktree)
@@ -4277,11 +4922,15 @@ def absorb(root, run, gid, run_refused=None):
         entry["resets_at"] = end.resets_at.isoformat()
     if isinstance(result, Result):
         # A sync's pull request is its group's: a result may name none, and `verify` reads no other.
-        entry.update(pr=entry.get("pr") if entry.get("kind") == "sync" else result.pr, title=result.title,
-                     merge_oid=result.merge_oid,
-                     filed=list(dict.fromkeys([*(entry.get("filed") or []), *result.filed])),
-                     review_end=result.review_end, rounds=list(result.rounds), decisions=list(result.decisions),
-                     checks_stop=_checks_stop(entry, result) if _stop_mark(directory, gid) is None else None)
+        entry.update(
+            pr=entry.get("pr") if entry.get("kind") == "sync" else result.pr,
+            title=result.title,
+            merge_oid=result.merge_oid,
+            filed=list(dict.fromkeys([*(entry.get("filed") or []), *result.filed])),
+            review_end=result.review_end,
+            rounds=list(result.rounds),
+            decisions=list(result.decisions),
+            checks_stop=_checks_stop(entry, result) if _stop_mark(directory, gid) is None else None)
         hold = sync_hold(result.decisions) if entry.get("kind") == "sync" and decision == "handed-back" else None
         if entry.get("kind") == "sync" and decision == "handed-back" and not hold and (
                 _on_network(result) or _on_runner(result, now())):
@@ -4555,12 +5204,19 @@ def window_wait(resets_at, now):
 
 
 def wait(root, run, gid):
+    # A machine asleep at the reset would relaunch nothing.
+    with awake.Awake():
+        return _wait(root, run, gid)
+
+
+def _wait(root, run, gid):
     directory = run_dir(root, run)
     entry = _entry(load_state(directory), gid)
     resets = _parse_stamp(entry.get("resets_at"))
     if entry.get("status") != "window" or resets is None:
         raise Refusal(f"{gid} is {entry.get('status') or 'not launched'}, not waiting on a window")
     total = left = window_wait(resets, now())
+    landing = _landing_follower(root, entry)
     # In steps, so the owner's stop file ends a five-hour wait within a minute; a reset already past still reads it.
     # A stop-group mark ends it too, and the `run` that follows refuses on it, so the group goes back at once.
     while True:
@@ -4571,6 +5227,7 @@ def wait(root, run, gid):
             return f"{gid} was stopped mid-run: {stopped}"
         if left <= 0:
             break
+        _follow_landing(landing)
         step = min(60.0, left)
         SLEEP(step)
         left -= step
@@ -4695,9 +5352,10 @@ def _freed(rows, listed, today):
     repository's issue once, and only for a row nothing else holds. One it could not read counts as open: the last wake
     may have been refused the same read, and its close would then be no news."""
     why = {r.number: _blocker(r, listed, today) for r in rows}
-    return ({n for n, text in why.items() if text and (text.startswith("depends on open ")
-                                                       or "which could not be read" in text)},
-            {n for n, text in why.items() if text is None})
+    return (
+        {n for n, text in why.items() if text and (text.startswith("depends on open ")
+                                                   or "which could not be read" in text)},
+        {n for n, text in why.items() if text is None})
 
 
 def _awaited(root, state, tasks):
@@ -4709,14 +5367,16 @@ def _awaited(root, state, tasks):
                                 for e in entries.values()):
         return [], set()
     returned = {issues for issues, _ in _returns(root)}
-    return ([row for row in tasks.remaining if row.number is not None and _asks(row)]
-            if state.get("conducted") is True else [],
-            {n for g in groups(tasks) if _own_issues(g) in returned for n in _own_issues(g)})
+    return (
+        [row for row in tasks.remaining if row.number is not None and _asks(row)]
+        if state.get("conducted") is True else [],
+        {n for g in groups(tasks) if _own_issues(g) in returned for n in _own_issues(g)})
 
 
 def _answered_now(root, directory, state, tasks, listed, rows, body_source):
-    """The issues of `rows` the owner has settled since the last wake, which freed every one it found settled. A row's
-    text is read again only once the list says its issue changed."""
+    """The issues of `rows` the owner has settled since the last wake, which freed every one it found settled but a row
+    another session changed during its reads: a watch ends on that one too, so the next wake judges it. A row's text is
+    read again only once the list says its issue changed."""
     rows = [row for row in rows if row.number in listed]
     bodies = _bodies(replace(tasks, remaining=rows, in_progress=[]), directory, body_source, listed.updated)
     return set(_settled(root, state, tasks, bodies, listed))
@@ -4736,10 +5396,13 @@ def watch(root, run, tasks_path, open_source=None, today=None, body_source=None)
     try:
         # From the number the last wake shared by, so a raise made while the night launched what it named counts.
         lowest = load_state(directory).get("woke_pairs")
-        seen, waited, lowest = _unplaced_numbers(tasks_path), 0.0, lowest if _number(lowest) else None
+        seen, waited, lowest = _unplaced_numbers(tasks_path), 0.0, lowest if _number(lowest) or lowest == 0 else None
         # A refused wake recorded what woke it and acted on none of it, so the watch wakes the night again.
         refused_at = None
         parked = _parked(parse_tasks(_read(tasks_path)))
+        # Whether the night runs nothing and waits for heavy work, seen here or left so by its last wake: the watch goes
+        # on then until the release, or until that wait is over.
+        waits = None
         # The rows an open issue held at a step with a pair free; None until such a step has read the list.
         waiting = None
         while True:
@@ -4751,13 +5414,19 @@ def watch(root, run, tasks_path, open_source=None, today=None, body_source=None)
             # With none at work no exit follows, so the stop file is for the next wake to read.
             if refused_at is not None and (waited - refused_at >= UNREAD_WAIT or stop and not running):
                 return f"watched {waited:.0f} s: the last wake was refused"
-            if stop:
-                return "stop file: yes"
-            if not running and refused_at is None:
-                return "running: none"
             # Heavy work that ends gives its seats back, which reads as the raise it is.
             pairs = shared_pairs(state)
-            if _number(pairs):
+            heavy = heavy_wait(state) is not None and state.get("woke_end") is not True
+            waits = not running and state.get("woke_end") is not True and (
+                heavy or (lowest == 0 if waits is None else waits))
+            if stop:
+                return f"watched {waited:.0f} s: the stop file is there" if waits else "stop file: yes"
+            if not running and refused_at is None and not heavy:
+                if not waits:
+                    return "running: none"
+                if pairs == 0:
+                    return f"watched {waited:.0f} s: this night waits no longer for heavy work"
+            if _number(pairs) or pairs == 0:
                 if lowest is not None and pairs > lowest and pairs > running:
                     return f"pairs: {lowest} to {pairs}"
                 lowest = pairs if lowest is None else min(lowest, pairs)
@@ -4828,14 +5497,40 @@ def _still_standing(directory, state, why):
     return _note_standing(directory, {int(n): why for n in kept if n.isdecimal()} if isinstance(kept, dict) else {})
 
 
-def wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source, owned_source,
-         red_source):
-    """What the night does next. One refused is marked `woke_refused`, so the next watch wakes the night again."""
+def wake(
+    root,
+    run,
+    tasks_path,
+    today,
+    body_source,
+    open_source,
+    branch_source,
+    weekly_source,
+    owned_source,
+    red_source
+):
+    """What the night does next. One refused is marked `woke_refused`, so the next watch wakes the night again, and one
+    that ends the night `woke_end`, so that no watch waits for heavy work after it."""
     # An executor whose `run` died with it has nobody else to take its stack down.
     _end_heavy(lambda work: work.sweep())
     try:
-        return _wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source,
-                     owned_source, red_source)
+        out = _wake(
+            root,
+            run,
+            tasks_path,
+            today,
+            body_source,
+            open_source,
+            branch_source,
+            weekly_source,
+            owned_source,
+            red_source)
+        directory, ends = run_dir(root, run), out[-1].startswith("end: ")
+        with state_lock(directory):
+            state = load_state(directory)
+            if (state.get("woke_end") is True) != ends:
+                save_state(directory, {**state, "woke_end": ends})
+        return out
     except Refusal:
         directory = run_dir(root, run)
         # The wake's own refusal is the one to print, a state nobody can read included.
@@ -4844,8 +5539,18 @@ def wake(root, run, tasks_path, today, body_source, open_source, branch_source, 
         raise
 
 
-def _wake(root, run, tasks_path, today, body_source, open_source, branch_source, weekly_source, owned_source,
-          red_source):
+def _wake(
+    root,
+    run,
+    tasks_path,
+    today,
+    body_source,
+    open_source,
+    branch_source,
+    weekly_source,
+    owned_source,
+    red_source
+):
     directory = run_dir(root, run)
     state = load_state(directory)
     entries = state.get("groups", {})
@@ -4862,14 +5567,30 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
         live = transcript_path(str(worktree), None, _launch_time(directory, gid, entry))
         out.append(f"transcript {gid}: {live or 'none yet'}")
     pairs = shared_pairs(state)
-    if not _number(pairs):
+    if not (_number(pairs) or pairs == 0):
         raise Refusal(f"{directory / 'state.json'} has no whole number of pairs")
     slots = max(0, pairs - len(active))
     out.append(f"free slots: {slots}")
+    until = heavy_wait(state)
+    if until:
+        out.append("pool: the conductor lent this night's last executor to heavy work on the machine, so nothing launches "
+                   f"before its release, waited for until {until.astimezone().isoformat(timespec='minutes')}")
+    elif pairs == 0 and state.get("lent_for_heavy"):
+        out.append(f"pool: heavy work on the machine has had this night's last executor since {state['lent_for_heavy']}, "
+                   "longer than a night waits for it, so nothing launches")
+    elif pairs == 0:
+        out.append("pool: the conductor gave this night's last executor to another repository, so nothing launches")
     with state_lock(directory):
         # A wake that ends before its pick holds nothing back by choice, so the last wake's reasons go with it.
-        save_state(directory, {**load_state(directory), "woke_pairs": pairs, "held_back": {}, "woke_refused": False,
-                               "woke_mode": mode_of(state), "woke_parts": _parts_started(root, entries)})
+        save_state(
+            directory,
+            {
+                **load_state(directory),
+                "woke_pairs": pairs,
+                "held_back": {},
+                "woke_refused": False,
+                "woke_mode": mode_of(state),
+                "woke_parts": _parts_started(root, entries)})
     if _watching(directory):
         out.append("watch: running")
     if stop:
@@ -4894,7 +5615,8 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
     if claimed:
         standing = _still_standing(directory, state, "nothing launches before the sync's merge is verified")
         return out + _unplaced_line(tasks) + standing + [
-            f"held: {', '.join(claimed)} merge claimed, not yet verified", "launch: none"]
+            f"held: {', '.join(claimed)} merge claimed, not yet verified",
+            "launch: none"]
     # The list first: its `updatedAt` says which bodies were edited since the run read them.
     open_set = OpenIssues.of(open_source())
     out += _unplaced_line(tasks, open_set)
@@ -4919,16 +5641,29 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
     with state_lock(directory):
         # What this wake judged, so a watch ends on a later approval and never again on one held here. One whose read
         # GitHub dropped was not judged, so the watch ends on it again, once UNREAD_WAIT has passed.
-        save_state(directory, {**load_state(directory), "woke_unread": sorted(unread),
-                               "woke_approved": [n for n in _labelled(open_set, open_set) if n not in unread]})
+        save_state(
+            directory,
+            {
+                **load_state(directory),
+                "woke_unread": sorted(unread),
+                "woke_approved": [n for n in _labelled(open_set, open_set) if n not in unread]})
     # A group that yielded its seat goes on where it stopped, once nothing its branch or its wait names is held.
     resumed = {**yields(root, candidates, branch_source, open_set)[0], **resumed}
     kept_claims = yielded_claims(resumed)
     before = restored(resumed)
     mode = mode_of(state)
     stuck = {**loop_holds(root, candidates, resumed, bodies.__getitem__), **stuck}
-    ready_map = ready_groups(candidates, owned, open_set, today, flag, kept, before, resumed, mode,
-                             {**stuck, **runner_waits(resumed)})
+    ready_map = ready_groups(
+        candidates,
+        owned,
+        open_set,
+        today,
+        flag,
+        kept,
+        before,
+        resumed,
+        mode,
+        {**stuck, **runner_waits(resumed)})
     # Only what goes round for no other reason: a row that waits on somebody is not the conductor's to mend.
     stuck = {gid: why for gid, why in stuck.items() if ready_map[gid] == (False, why)}
     _note_loops(directory, {n: stuck[g.id] for g in candidates if g.id in stuck for n in _own_issues(g)})
@@ -4963,15 +5698,37 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
     waited = state.get("waiting") if isinstance(state.get("waiting"), dict) else {}
     # One that yielded is due at once: a group launched round it meanwhile would take the files it waits for.
     due = {**rests, **dict.fromkeys(kept_claims, YIELD_DUE)}
-    chosen = pick(candidates + running, ready_map, claims, [g.id for g in running], taken, slots, lifted, resumed,
-                  weights, urgent, due, waited, mode)
+    chosen = pick(
+        candidates + running,
+        ready_map,
+        claims,
+        [g.id for g in running],
+        taken,
+        slots,
+        lifted,
+        resumed,
+        weights,
+        urgent,
+        due,
+        waited,
+        mode)
     # An executor launched now would spend its session and stop at `/ship` step 6 on that issue, but for a group
     # whose only issue it is, which is then the one thing this wake may launch.
     red = red_source() if chosen else []
     fixes = {g.id for g in candidates if answers_red(g, red)} if red else set()
     if red:
-        chosen = pick([g for g in candidates if g.id in fixes] + running, ready_map, claims, [g.id for g in running],
-                      taken, slots, lifted, resumed, weights, urgent, mode=mode) if fixes else []
+        chosen = pick(
+            [g for g in candidates if g.id in fixes] + running,
+            ready_map,
+            claims,
+            [g.id for g in running],
+            taken,
+            slots,
+            lifted,
+            resumed,
+            weights,
+            urgent,
+            mode=mode) if fixes else []
     # Why each ready group this wake leaves waiting did not start, so `status` can say it while a pair stands free.
     held = held_back(candidates + running, ready_map, claims, [g.id for g in running], taken, chosen, due, mode)
     stamp = current.astimezone(timezone.utc).isoformat(timespec="seconds")
@@ -5001,15 +5758,21 @@ def _wake(root, run, tasks_path, today, body_source, open_source, branch_source,
         # The report names what the flag released, so it is recorded from the one read that launched it.
         _note_released(directory, named)
         if mode == "speed" and not red:
-            out += long_lines([g for g in candidates if g.id in chosen and g.id not in resumed], bodies, open_set, splits)
+            out += long_lines(
+                [g for g in candidates if g.id in chosen and g.id not in resumed],
+                bodies,
+                open_set,
+                splits)
         return (out + [resumed_line(gid, resumed[gid]) for gid in chosen if gid in resumed]
                 + [f"released {gid}: {why}" for gid, why in named.items()] + [f"launch: {' '.join(chosen)}"])
     if red:
         return out + red + ["launch: none"]
-    if active:
+    ready = any(ok for ok, _ in ready_map.values())
+    if active or until and ready:
         return out + ["launch: none"]
-    # With nothing running every slot is free, so a ready group left unchosen is held by an In progress row.
-    return out + ["end: held" if any(ok for ok, _ in ready_map.values()) else "end: drained"]
+    # With nothing running every slot is free, so a ready group left unchosen is held by an In progress row, or by a
+    # conductor that gave the night's last seat away.
+    return out + ["end: held" if ready else "end: drained"]
 
 
 def _note_held_back(directory, held, waited, passed):
@@ -5026,18 +5789,17 @@ def _note_loops(directory, loops):
 
 
 def _lift_answered(root, tasks_path, tasks, bodies, listed, state):
-    """(the list, a `freed` line per row) after `tasks lift`'s release of each Remaining row the issue's answers settle,
-    written to `tasks_path` read again at the write, so another write since this wake read it is kept. A row the night
-    placed stays held until `_unread` lets it go."""
+    """(the list, a `freed` or `held` line per row) after `tasks lift`'s release of each Remaining row the issue's
+    answers settle, written to `tasks_path` read again at the write, so another write since this wake read it is kept,
+    and a row it changed is held. A row the night placed stays held until `_unread` lets it go."""
     freed = _settled(root, state, tasks, bodies, listed)
     if not freed:
         return tasks, []
     text = _read(tasks_path)
-    lifted = _checked(lift(text, set(freed)), text)
-    _write(tasks_path, lifted)
-    tasks = parse_tasks(lifted)
-    shown = {row.number: row.cells[DEPENDS] for row in tasks.remaining}
-    return tasks, [f"freed #{n}: depends on {shown[n]}" for n in freed if n in shown]
+    lifted, said = lift_settled(text, settled_lines(tasks, freed), "wake")
+    if lifted != text:
+        _write(tasks_path, lifted)
+    return parse_tasks(lifted), said
 
 
 @_holding_state
@@ -5113,12 +5875,13 @@ def resume(root, run, only=None):
 
 # The morning report's facts (spec section 10), in English; the dispatcher writes report.md from them in --lang.
 
-REPORT_SECTIONS = ("Merged", "Needs a human", "Interrupted", "Filed overnight", "Left in the backlog", "Usage",
-                   "Syncs")
+REPORT_SECTIONS = ("Merged", "Needs a human", "Interrupted", "Filed overnight", "Left in the backlog", "Usage", "Syncs")
 TOKEN_NAMES = ("input", "cache write", "cache read", "output")
 USAGE_SOURCES = {"modelUsage": "from modelUsage", "usage": "from usage, the last turn alone"}
-UNFINISHED = {None: "moved, never launched", "merged-claimed": "merge claimed, not yet verified",
-              "pending": f"{WAITING_ON_GITHUB}: its launch met a GitHub outage, and its rows are back in Remaining"}
+UNFINISHED = {
+    None: "moved, never launched",
+    "merged-claimed": "merge claimed, not yet verified",
+    "pending": f"{WAITING_ON_GITHUB}: its launch met a GitHub outage, and its rows are back in Remaining"}
 DECIDED = "Decided without the owner"
 HUNG = "Hung commands"
 # How /ship opens a decision the issue left to the owner, so a group the flag did not release is listed for it too.
@@ -5267,8 +6030,11 @@ def _usage_lines(gid, entry):
         parts = [*([f"${cost:.2f}"] if cost is not None else []), *missing]
         return [f"{gid}: " + ", ".join(parts)] if parts else []
     sources = _usage_sources(entry)
-    parts = [_tokens_text(spent), *([f"${cost:.2f}"] if cost is not None else []),
-             ", and ".join(text for source, text in USAGE_SOURCES.items() if source in sources), *missing]
+    parts = [
+        _tokens_text(spent),
+        *([f"${cost:.2f}"] if cost is not None else []),
+        ", and ".join(text for source, text in USAGE_SOURCES.items() if source in sources),
+        *missing]
     models = entry.get("usage_models") if isinstance(entry.get("usage_models"), dict) else {}
     apart = [f"{gid} {name}: {_tokens_text(counts)}" for name, counts in models.items() if isinstance(counts, dict)]
     return [f"{gid}: " + ", ".join(parts), *(apart if len(apart) > 1 else [])]
@@ -5416,6 +6182,7 @@ def report(root, run, tasks_path, today, open_source, owned_source):
                   and _blocker(row, open_set, today) == "waits on a human"]
     left.append(f"Tracking: {len(tasks.tracking)} rows and Paused: {len(tasks.paused)} rows, which no night runs")
     left += _security_lines(directory)
+    left += filter(None, [left_temp_line()])
     spent = (usage or ["executors: no usage read"]) + _weekly_lines(state.get("usage"))
     sections = list(zip(REPORT_SECTIONS, (merged, needs, interrupted, [_issues_text(filed)], left, spent, syncs)))
     hung = [_hang_line(gid, hang) for gid, entry in entries.items() for hang in _hangs(entry)]
@@ -5468,8 +6235,12 @@ def _handed_back(root, run, gid, entry, store, waits=None):
     if isinstance(record, dict) and (record.get("run"), record.get("group")) == (run, gid):
         _resume_fields(record, HANDBACK_KEYS, f"{HANDBACKS}'s {worktree}")
         script, digest = (Path(root).resolve() / worktree / record["script"]).as_posix(), record["sha256"]
-    return {"group": gid, "issues": _entry_issues(entry), "script": script, "sha256": digest,
-            "why": (f"{waits}: " if waits else "") + reason_text(entry)}
+    return {
+        "group": gid,
+        "issues": _entry_issues(entry),
+        "script": script,
+        "sha256": digest,
+        "why": (f"{waits}: " if waits else "") + reason_text(entry)}
 
 
 def _by_mode(entries):
@@ -5479,8 +6250,9 @@ def _by_mode(entries):
     for entry in entries.values():
         if entry.get("kind") == "sync" or not entry.get("launched"):
             continue
-        each = found.setdefault(mode_of(entry), {"groups": 0, "rebases": 0, "unmerged": 0, "input": 0, "output": 0,
-                                                 "cost_usd": 0.0})
+        each = found.setdefault(
+            mode_of(entry),
+            {"groups": 0, "rebases": 0, "unmerged": 0, "input": 0, "output": 0, "cost_usd": 0.0})
         spent = dict(entry["usage"]) if isinstance(entry.get("usage"), dict) else {}
         ended = entry.get("closed_from") if entry.get("status") in CLOSED else entry.get("status")
         each["groups"] += 1
@@ -5520,28 +6292,45 @@ def night_result(root, run, tasks_path, today, open_source, owned_source, limit=
         for row in group.rows:
             if row.key in away or _blocker(row, open_set, today) == "waits on a human":
                 spent_parts = parts_spent(left_open(entries, row.number), row.number)
-                questions.append((row, reasons.get(row.number)
-                                  or (f"{spent_parts}: " if spent_parts else "") + row.cells[TASK]))
+                questions.append((
+                    row,
+                    reasons.get(row.number)
+                    or (f"{spent_parts}: " if spent_parts else "") + row.cells[TASK]))
                 continue
             own = _blocker(row, open_set, today, flag and row.key not in unlifted)
-            left.append((row, own or ("ready, not launched before the night ended" if ok
-                                      else f"group {group.id} is held: {held}")))
+            left.append((
+                row,
+                own or ("ready, not launched before the night ended" if ok
+                        else f"group {group.id} is held: {held}")))
     left += [(row, "tracking") for row in tasks.tracking] + [(row, f"paused: {row.cells[3]}") for row in tasks.paused]
     ended, reset = _night_end(directory, state, entries, limit)
-    spent = functools.reduce(_add_counts, (entry["usage"] for entry in entries.values()
-                                           if isinstance(entry.get("usage"), dict)), {})
+    spent = functools.reduce(
+        _add_counts,
+        (entry["usage"] for entry in entries.values()
+         if isinstance(entry.get("usage"), dict)),
+        {})
     output = spent.pop("output_tokens", 0)
-    return {"run": run, "ended": ended, "limit_reset": reset, "merged": merged, "handbacks": handbacks,
-            "filed": _filed_overnight(state, entries),
-            "hangs": [{"group": gid, "command": one_line(str(hang.get("command")), 200), "seconds": hang.get("seconds"),
-                       "followed": one_line(str(hang.get("followed") or ""), 200)}
-                      for gid, entry in entries.items() for hang in _hangs(entry)],
-            "questions": [{"issue": row.number, "text": one_line(text)} for row, text in questions
-                          if row.number in open_set],
-            "left": [{"issue": row.number, "why": one_line(why)} for row, why in left if row.number in open_set],
-            "modes": _by_mode(entries),
-            "tokens": {"input": sum(spent.values()), "output": output,
-                       "cost_usd": round(sum(_cost(entry.get("cost_usd")) or 0.0 for entry in entries.values()), 4)}}
+    return {
+        "run": run,
+        "ended": ended,
+        "limit_reset": reset,
+        "merged": merged,
+        "handbacks": handbacks,
+        "filed": _filed_overnight(state, entries),
+        "hangs": [{
+            "group": gid,
+            "command": one_line(str(hang.get("command")), 200),
+            "seconds": hang.get("seconds"),
+            "followed": one_line(str(hang.get("followed") or ""), 200)}
+                  for gid, entry in entries.items() for hang in _hangs(entry)],
+        "questions": [{"issue": row.number, "text": one_line(text)} for row, text in questions
+                      if row.number in open_set],
+        "left": [{"issue": row.number, "why": one_line(why)} for row, why in left if row.number in open_set],
+        "modes": _by_mode(entries),
+        "tokens": {
+            "input": sum(spent.values()),
+            "output": output,
+            "cost_usd": round(sum(_cost(entry.get("cost_usd")) or 0.0 for entry in entries.values()), 4)}}
 
 
 # Command line, reached through dispatch_board.py's main
@@ -5606,6 +6395,9 @@ def add_commands(sub):
     f.add_argument("run")
     f.add_argument("issue")
     sub.add_parser("usage").add_argument("run")
+    t = sub.add_parser("left-temp")
+    t.add_argument("--days", type=int, default=LEFT_DAYS)
+    t.add_argument("--remove", action="store_true")
     r = sub.add_parser("report")
     r.add_argument("run")
     r.add_argument("--tasks", required=True)
@@ -5636,15 +6428,30 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
             for flag in RUN_FLAGS:
                 held = state.get(flag) is True
                 if held != getattr(args, flag):
-                    print(f"kept {'with' if held else 'without'} --{flag}: {existing} holds what it started with",
-                          file=sys.stderr)
+                    print(
+                        f"kept {'with' if held else 'without'} --{flag}: {existing} holds what it started with",
+                        file=sys.stderr)
             return 3
         print(new_run(root, args.pairs, args.lang, now(), args.berserk, conducted=args.conducted))
     elif args.command == "launch":
-        launch(root, args.run, args.group, args.tasks, args.branch, args.worktree, owned_from, red_from,
-               args.resumed, args.approved, open_from)
+        launch(
+            root,
+            args.run,
+            args.group,
+            args.tasks,
+            args.branch,
+            args.worktree,
+            owned_from,
+            red_from,
+            args.resumed,
+            args.approved,
+            open_from)
     elif args.command == "sync-launch":
         sync_launch(root, args.run, args.pr, args.branch, args.worktree, args.oid, red_from)
+        # Outside the state lock, which no other writer should wait on GitHub for.
+        failed = start_landing(root, args.pr, args.oid)
+        if failed:
+            print(failed, file=sys.stderr)
     elif args.command == "sync-ready":
         sync_ready(root, args.run, args.pr, red_from)
     elif args.command == "sync-drop":
@@ -5652,6 +6459,8 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
             print(line, flush=True)
     elif args.command == "sync-close":
         sync_close(root, args.run, args.group)
+        for line in end_landing(root, _entry(load_state(run_dir(root, args.run)), args.group)):
+            print(line)
     elif args.command == "run":
         run_session(root, args.run, args.group, open_from)
     elif args.command == "stop-group":
@@ -5661,8 +6470,7 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
     elif args.command == "result" and args.night is not None:
         if args.run is not None or args.refused is not None:
             raise Refusal("result --run writes the whole night's result, so it takes no group and no --refused")
-        data = night_result(root, args.night, args.tasks or task_list(root), today, open_from, owned_from,
-                            args.limit)
+        data = night_result(root, args.night, args.tasks or task_list(root), today, open_from, owned_from, args.limit)
         path = run_dir(root, args.night) / NIGHT_RESULT
         _write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
         print(f"{path.as_posix()} written: {data['ended']}, " + ", ".join(
@@ -5682,8 +6490,17 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
     elif args.command == "watch":
         print(watch(root, args.run, args.tasks, open_from, today, bodies_from))
     elif args.command == "wake":
-        print("\n".join(wake(root, args.run, args.tasks, today, bodies_from, open_from, branch_from, weekly_from,
-                              owned_from, red_from)))
+        print("\n".join(wake(
+            root,
+            args.run,
+            args.tasks,
+            today,
+            bodies_from,
+            open_from,
+            branch_from,
+            weekly_from,
+            owned_from,
+            red_from)))
     elif args.command == "handoff":
         data = write_resume_record(root, args.group, args.script, args.issues, args.paths)
         print(f"{RESUME_RECORD} written: {data['script']}, its receipt {data['receipt']}, at {data['head']}")
@@ -5697,6 +6514,11 @@ def command(args: argparse.Namespace, today, bodies_from, open_from, branch_from
         _note_placed(run_dir(root, args.run), issue)
     elif args.command == "usage":
         print(usage_line(*take_reading(run_dir(root, args.run), weekly_from)))
+    elif args.command == "left-temp":
+        if args.days < 1:
+            raise Refusal("--days takes at least one day: a younger folder may be a running night's")
+        print("\n".join(remove_left_temp(args.days) if args.remove
+                        else [left_temp_line(args.days) or "older runs left no temporary folder"]))
     elif args.command == "report":
         print("\n".join(report(root, args.run, args.tasks, today, open_from, owned_from)))
     else:
