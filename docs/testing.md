@@ -241,8 +241,7 @@ the projects would share one `demo` user's session state. Run one with
 installed above, and on Linux the system libraries `--with-deps` brings.
 
 **The accessibility walk is `e2e/a11y.spec.ts`**, and it fails on any `serious`
-or `critical` axe violation. It signs in as `demo`, which holds `catalog:write`,
-and walks every route in the state a person sees it — a published product,
+or `critical` axe violation. It walks every route in the state a person sees it — a published product,
 reached from its row and opened cold from its address, and one that is not
 available, the cart filled, the checkout form empty and quoted, the placed
 order once its status has settled — in both palettes, because the dark one is
@@ -250,9 +249,15 @@ the `.ion-palette-dark` class, which the app sets only when the device is dark
 (`colorScheme` in the test makes it so). It asserts the address before each
 scan, so a guard's bounce fails the walk instead of being scanned as the page
 it was bounced to.
-`e2e/a11y-routes.ts` is the list of routes the walk claims;
-`src/app/app.routes.spec.ts` fails the unit suite when that list and the
-router disagree, which is what stops the gate silently missing the next route
+It is three tests a palette, a visitor's, the publisher's and packer's, and an
+order's, the last two signed in as `demo`, which holds `catalog:write`. As one
+test it scanned 17 pages, and on a slow runner WebKit spent the whole 60 s
+budget with every scan done in seconds, so the scan it ended in was reported as
+one that never finished. A new page goes to the walk whose state it needs, and
+one that would fill a budget is a walk of its own, not a longer limit.
+`e2e/a11y-routes.ts` lists the routes each walk claims, and a walk that scans
+any other set fails; `src/app/app.routes.spec.ts` fails the unit suite when
+those lists together and the router disagree, which is what stops the gate silently missing the next route
 added. Axe cannot see focus management, so the walk asserts it itself (#240):
 after each navigation the focused element is the page's `ion-title` (the shell
 moves it, `src/app/tabs/focus-page-heading.ts`).

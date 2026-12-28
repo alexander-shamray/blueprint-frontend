@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { A11Y_ROUTES, type A11yRoute } from './a11y-routes';
+import { A11Y_WALKS, type A11yRoute } from './a11y-routes';
 import { publishProduct, quoteCheckout, requireGateway, signIn, stubPackingOrder } from './helpers';
 
 test.beforeAll(async ({ request }) => {
@@ -43,126 +43,157 @@ function addressOf(route: A11yRoute): RegExp {
   return new RegExp(`/tabs/${route.replace(':id', '[^/]+')}(\\?iss=[^#]*)?$`);
 }
 
+/** How long one page may take to come to rest with no violation. */
+const SCAN_WINDOW = 15_000;
+
+/** One test's scans, held at its end to the routes `A11Y_WALKS` gives it. */
+class Walk {
+  private readonly scanned = new Set<A11yRoute>();
+
+  constructor(
+    private readonly page: Page,
+    private readonly colorScheme: 'light' | 'dark',
+  ) {}
+
+  /**
+   * Scans the page the browser is on and names it as `route`. It asserts
+   * the address first, so a guard that bounced the walk to another page
+   * fails here instead of scanning that page and calling it this one.
+   */
+  async scan(route: A11yRoute, state: string) {
+    const { page } = this;
+    const name = `${route} (${state}), ${this.colorScheme}`;
+    await expect(page).toHaveURL(addressOf(route));
+
+    // Polled, not scanned once: Ionic drives some of a page's fade itself, where `settle` cannot
+    // wait for it, and WebKit under Linux then measured text at 1.01:1. A violation present at
+    // rest is present on every poll and fails when the window ends; one of the fade clears.
+    const started = Date.now();
+    let last = 'nothing, since none finished';
+    try {
+      await expect
+        .poll(
+          async () => {
+            await settle(page);
+            const { violations } = await new AxeBuilder({ page }).analyze();
+            const serious = violations
+              .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+              .map((violation) => ({
+                rule: violation.id,
+                impact: violation.impact,
+                help: violation.help,
+                targets: violation.nodes.map((node) => node.target.join(' ')),
+                why: violation.nodes.map((node) => node.failureSummary),
+              }));
+            last = JSON.stringify(serious);
+            return serious;
+          },
+          { message: name, timeout: SCAN_WINDOW },
+        )
+        .toEqual([]);
+    } catch (error) {
+      // The test's own timeout ends a scan too, and then this page was not slow: the walk was long.
+      const held = `${((Date.now() - started) / 1000).toFixed(1)} s of its ${SCAN_WINDOW / 1000} s`;
+      throw new Error(`${name}: stopped after ${held}; the last scan to finish held ${last}`, { cause: error });
+    }
+    this.scanned.add(route);
+  }
+
+  /** The other half of the gate: every route the walk claims was reached, and no other. */
+  expectScanned(routes: readonly A11yRoute[]) {
+    expect([...this.scanned].sort()).toEqual([...routes].sort());
+  }
+}
+
+/** Signs in as the user who holds `catalog:write`, so the guard lets the walk reach Publish. */
+async function signInAsPublisher(page: Page) {
+  await signIn(page, 'demo', 'demo');
+  await expect(page.getByText('catalog:write')).toBeVisible();
+}
+
 /**
- * Both palettes, because the dark one is the `.ion-palette-dark` class, which
- * the app puts on the root when the device is dark (`AppearanceStore`, and the
- * script in `src/index.html` before first paint; the palette is
- * `src/theme/variables.css`) — so a scan in the default scheme says nothing
- * about it. The emulated `colorScheme` is what makes the app set that class.
- * The whole journey runs once per scheme, each placing its own order against
- * the real stack.
+ * Both palettes, because the dark one is the `.ion-palette-dark` class, which the app puts on the
+ * root when the device is dark (`AppearanceStore`), so a scan in the default scheme says nothing
+ * about it. Three walks in each, because every test has one budget: one walk of every route spent
+ * all of it on WebKit with no page slow, and the scan it ended in took the blame.
  */
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} palette`, () => {
     test.use({ colorScheme });
 
-    test('every route, in the state a user sees it, has no serious or critical violation', async ({ page }) => {
-      const scanned = new Set<A11yRoute>();
+    test('every route a visitor reaches has no serious or critical violation', async ({ page }) => {
+      const walk = new Walk(page, colorScheme);
 
-      /**
-       * Scans the page the browser is on and names it as `route`. It asserts
-       * the address first, so a guard that bounced the walk to another page
-       * fails here instead of scanning that page and calling it this one.
-       */
-      async function scan(route: A11yRoute, state: string) {
-        await expect(page).toHaveURL(addressOf(route));
-        // Polled, not scanned once: Ionic fades a page in, and on WebKit under
-        // Linux a scan taken as the page arrives measured text at 1.01:1
-        // (#fdfdfd on #fff) — a colour no one sees at rest, and one that
-        // `settle` cannot wait out because Ionic drives some of the fade
-        // itself. A violation present at rest is present on every poll and
-        // fails when the window ends; one that was only the fade clears.
-        //
-        // The ceiling is 15 s because one WebKit scan of the quoted cart, late
-        // in a full run against a stack holding every earlier test's orders,
-        // outlasted 5 s (#268). Playwright's own message for that, "Timeout
-        // 5000ms exceeded while waiting on the predicate", means no poll
-        // returned a value at all, so `last` records how far the poll got: a
-        // red run says whether a scan finished and what it held, or never
-        // finished. The ceiling holds only while the walk is inside the test's
-        // 60 s budget (playwright.config.ts); past that Playwright reports the
-        // test timeout instead, and `last` is not shown.
-        let last = 'no scan finished';
-        try {
-          await expect
-            .poll(
-              async () => {
-                await settle(page);
-                const { violations } = await new AxeBuilder({ page }).analyze();
-                const serious = violations
-                  .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-                  .map((violation) => ({
-                    rule: violation.id,
-                    impact: violation.impact,
-                    help: violation.help,
-                    targets: violation.nodes.map((node) => node.target.join(' ')),
-                    why: violation.nodes.map((node) => node.failureSummary),
-                  }));
-                last = JSON.stringify(serious);
-                return serious;
-              },
-              { message: `${route} (${state}), ${colorScheme}`, timeout: 15_000 },
-            )
-            .toEqual([]);
-        } catch (error) {
-          throw new Error(`${route} (${state}), ${colorScheme}: the last scan to finish held ${last}`, {
-            cause: error,
-          });
-        }
-        scanned.add(route);
-      }
-
-      // Signed out. The cart is empty and Account offers sign-in.
       await page.goto('/tabs/products');
       await expect(page.getByRole('tab', { name: 'Products' })).toBeVisible();
-      await scan('products', 'signed out');
+      await walk.scan('products', 'signed out');
       await page.getByRole('tab', { name: 'Cart' }).click();
       await expectTitleFocused(page, 'Cart');
-      await scan('cart', 'empty');
+      await walk.scan('cart', 'empty');
       await page.getByRole('tab', { name: 'Account' }).click();
       await expectTitleFocused(page, 'Account');
-      await scan('account', 'signed out');
+      await walk.scan('account', 'signed out');
 
-      // Signed in as the user who holds `catalog:write`, which is what puts the
-      // Publish route in front of the guard in the state a person sees it.
-      await signIn(page, 'demo', 'demo');
-      await expect(page.getByText('catalog:write')).toBeVisible();
-      await scan('account', 'signed in');
+      // An address that names nothing the platform has: a stated page, not a banner.
+      await page.goto('/tabs/products/00000000-0000-7000-8000-000000000000');
+      await expect(page.getByText('This product is not available')).toBeVisible();
+      await walk.scan('products/:id', 'not available');
+
+      walk.expectScanned(A11Y_WALKS.signedOut);
+    });
+
+    test('every route of the catalogue and the packers has no serious or critical violation', async ({ page }) => {
+      const walk = new Walk(page, colorScheme);
+
+      await signInAsPublisher(page);
+      await walk.scan('account', 'signed in');
 
       const name = await publishProduct(page, '12.50');
-      await scan('publish', 'after publishing');
+      await walk.scan('publish', 'after publishing');
 
       await stubPackingOrder(page);
       await page.getByRole('tab', { name: 'Packing' }).click();
       await expect(page.getByTestId('packing-row')).toBeVisible();
       await expectTitleFocused(page, 'Packing');
-      await scan('packing', 'with an order in it');
+      await walk.scan('packing', 'with an order in it');
       await page.getByTestId('packing-row').click();
       await expect(page.getByTestId('packing-line')).toHaveCount(2);
       await expectTitleFocused(page, 'Order to pack');
-      await scan('packing/:id', 'held by the reader');
+      await walk.scan('packing/:id', 'held by the reader');
 
       await page.getByRole('tab', { name: 'Products' }).click();
       await expectTitleFocused(page, 'Products');
-      await scan('products', 'with a product published');
+      await walk.scan('products', 'with a product published');
       await page.getByRole('link', { name }).click();
       await expect(page.getByTestId('product-name')).toHaveText(name);
       await expectTitleFocused(page, 'Product');
-      await scan('products/:id', 'a published product');
-      // Kept for the end of the walk, where a full load cannot cost the
-      // session the cart and checkout below depend on.
-      const productAddress = page.url();
+      await walk.scan('products/:id', 'a published product');
+
+      // The product's address opened cold, as a shared link is. Last, since a full load ends the session.
+      await page.goto(page.url());
+      await expect(page.getByTestId('product-name')).toHaveText(name);
+
+      walk.expectScanned(A11Y_WALKS.signedIn);
+    });
+
+    test('every route of an order has no serious or critical violation', async ({ page }) => {
+      const walk = new Walk(page, colorScheme);
+
+      await signInAsPublisher(page);
+      const name = await publishProduct(page, '12.50');
+      await page.getByRole('tab', { name: 'Products' }).click();
+      await page.getByRole('link', { name }).click();
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await expect(page.getByTestId('product-added')).toHaveText('Added 1 to the cart.');
 
       await page.getByRole('tab', { name: 'Cart' }).click();
-      await scan('cart', 'filled');
+      await walk.scan('cart', 'filled');
 
       await page.getByRole('button', { name: 'Checkout' }).click();
       await expectTitleFocused(page, 'Checkout');
-      await scan('cart/checkout', 'empty form');
+      await walk.scan('cart/checkout', 'empty form');
       await quoteCheckout(page);
-      await scan('cart/checkout', 'quoted');
+      await walk.scan('cart/checkout', 'quoted');
       await page.getByRole('button', { name: 'Place order' }).click();
 
       await expect(page.locator('app-order-placed code')).toHaveText(
@@ -174,30 +205,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
         timeout: 30_000,
       });
       await expectTitleFocused(page, 'Order placed');
-      await scan('cart/placed/:id', 'order placed');
+      await walk.scan('cart/placed/:id', 'order placed');
 
       await page.getByRole('link', { name: 'Track this order' }).click();
       await expect(page.locator('app-order-detail').getByTestId('timeline')).toBeVisible();
       await expectTitleFocused(page, 'Order');
-      await scan('orders/:id', 'a finished timeline');
+      await walk.scan('orders/:id', 'a finished timeline');
 
       await page.getByRole('tab', { name: 'History' }).click();
       await expect(page.locator('app-orders')).toBeVisible();
       await expectTitleFocused(page, 'History');
-      await scan('orders', 'with an order in it');
+      await walk.scan('orders', 'with an order in it');
 
-      // The product's address opened cold, as a shared link is (#105), and
-      // one that names nothing the platform has: a stated page, not a banner.
-      await page.goto(productAddress);
-      await expect(page.getByTestId('product-name')).toHaveText(name);
-      await page.goto('/tabs/products/00000000-0000-7000-8000-000000000000');
-      await expect(page.getByText('This product is not available')).toBeVisible();
-      await scan('products/:id', 'not available');
-
-      // The other half of the gate: every route above was reached, and every
-      // route the list names was reached. `app.routes.spec.ts` holds the list
-      // to the router.
-      expect([...scanned].sort()).toEqual([...A11Y_ROUTES].sort());
+      walk.expectScanned(A11Y_WALKS.ordering);
     });
   });
 }
