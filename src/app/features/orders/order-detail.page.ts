@@ -256,6 +256,7 @@ export class OrderDetailPage {
   protected readonly reply = new ProposalReply({
     ordering: this.ordering,
     replay: this.replay,
+    orderId: this.orderId,
     order: this.orderState,
     error: this.commandErrorState,
     reread: () => this.load(),
@@ -320,10 +321,14 @@ export class OrderDetailPage {
     effect(() => {
       const subject = this.user()?.subject ?? null;
       if (subject === lastSeen) return;
+      // The sign-in resolves before this runs, and may already have said that an answer
+      // was not sent.
+      const unsent = lastSeen === null ? this.reply.unsent : null;
       lastSeen = subject;
       untracked(() => {
         this.readGeneration++;
         this.forget();
+        this.commandErrorState.set(unsent);
         this.loadingState.set(false);
         this.replay.rearmAll();
         // A read the previous subject left held is theirs, not the next one's.

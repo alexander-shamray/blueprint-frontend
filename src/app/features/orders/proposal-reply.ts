@@ -10,6 +10,8 @@ import { notSentError } from '@shared/not-sent-error';
 export interface ReplyPage {
   readonly ordering: OrderingApi;
   readonly replay: ReplayOnce;
+  /** The order the page is on, which is known while the order itself is not loaded. */
+  readonly orderId: Signal<string>;
   readonly order: Signal<OrderDetail | null>;
   /** Where a refusal stands, outliving the proposal it was about. */
   readonly error: WritableSignal<DisplayError | null>;
@@ -33,6 +35,7 @@ export class ProposalReply {
   } | null>(null);
   /** Moved by `forget()`: a reply from before it is another order's or another buyer's. */
   private epoch = 0;
+  private unsentState: DisplayError | null = null;
 
   readonly sending = this.sendingState.asReadonly();
   /** By the proposal's id, so that the next one starts unanswered. */
@@ -43,10 +46,16 @@ export class ProposalReply {
 
   constructor(private readonly page: ReplyPage) {}
 
+  /** What a sign-in left to say of an answer it could not send, until `forget()`. */
+  get unsent(): DisplayError | null {
+    return this.unsentState;
+  }
+
   forget(): void {
     this.epoch++;
     this.sendingState.set(false);
     this.takenState.set(null);
+    this.unsentState = null;
   }
 
   /** Whether an answer was sent; a sign-in's one replay is spent only on true. */
@@ -88,14 +97,21 @@ export class ProposalReply {
 
   /**
    * Only to the proposal the buyer was looking at: what they agreed to is that one's
-   * lines. `sendTo` refuses any other, so that the page then says nothing was sent.
+   * lines. `sendTo` refuses any other, so that the page then says nothing was sent. A
+   * sign-in that passed through a signed-out page finds the refusal gone with the order,
+   * so there it is said here.
    */
   private signInAndReplay(orderId: string, proposalId: string, answer: ProposalAnswer): void {
     this.page.replay.signInAndReplay({
       key: ProposalReply.REPLAY,
       error: this.page.error,
-      still: () => this.page.order()?.orderId === orderId,
-      send: () => this.sendTo(proposalId, answer),
+      still: () => this.page.orderId() === orderId,
+      send: () => {
+        if (this.page.order() !== null) return this.sendTo(proposalId, answer);
+        this.unsentState = notSentError();
+        this.page.error.set(this.unsentState);
+        return false;
+      },
       unsent: () => (this.sendingState() ? null : notSentError()),
     });
   }
