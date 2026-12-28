@@ -11,6 +11,8 @@ import { OnlineStatus } from '@core/network/online-status';
   selector: 'app-offline-banner',
   standalone: true,
   imports: [IonIcon],
+  // `src/theme/variables.css` reads the class: the page below pads no inset that this has.
+  host: { '[class.showing]': '!status.online()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!status.online()) {
@@ -27,7 +29,9 @@ import { OnlineStatus } from '@core/network/online-status';
       display: flex;
       gap: 0.5rem;
       align-items: center;
-      padding: 0.5rem 1rem;
+      /* The app draws under the status bar and beside a notch. */
+      padding: calc(0.5rem + var(--ion-safe-area-top, 0px)) calc(1rem + var(--ion-safe-area-right, 0px)) 0.5rem
+        calc(1rem + var(--ion-safe-area-left, 0px));
       font-size: 0.875rem;
       background: var(--ion-color-warning);
       color: var(--ion-color-warning-contrast);

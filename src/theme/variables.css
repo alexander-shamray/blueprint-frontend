@@ -223,6 +223,14 @@ ion-chip {
   --color: var(--ion-color-medium);
 }
 
+/*
+ * The banner sits under the status bar in the page's place, so the page below it
+ * leaves no room of its own there. Ionic draws the slotted banner before the tabs.
+ */
+app-offline-banner.showing ~ .tabs-inner {
+  --ion-safe-area-top: 0px;
+}
+
 ion-thumbnail {
   --border-radius: var(--bp-radius-lg);
 }
