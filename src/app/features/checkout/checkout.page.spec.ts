@@ -386,6 +386,34 @@ describe('CheckoutPage', () => {
       },
     );
 
+    it.each([
+      ['another command.id_reused', conflict('command.id_reused')],
+      ['command.already_committed', conflict('command.already_committed')],
+    ])('are not taken again when a second press is answered %s', (_, second) => {
+      place().flush(...serverError);
+      TestBed.inject(CartStore).setQuantity('p1', 3);
+      getQuote();
+      fixture.componentInstance.placeOrder();
+      fixture.componentInstance.placeOrder();
+      const [one, two] = controller.match(ORDERS);
+
+      one.flush(...conflict('command.id_reused'));
+      two.flush(...second);
+
+      expect(left()).toEqual([['p1', 2]]);
+    });
+
+    it("are not taken again when the placed order's own answer lands after command.id_reused", () => {
+      const order = place();
+      TestBed.inject(CartStore).setQuantity('p1', 3);
+      getQuote();
+      place().flush(...conflict('command.id_reused'));
+
+      order.flush('44444444-4444-4444-4444-444444444444');
+
+      expect(left()).toEqual([['p1', 2]]);
+    });
+
     it('are taken when the order that held them is the one placed, an earlier one having been refused', () => {
       place().flush({ status: 422, code: 'order.rule' }, { status: 422, statusText: 'Unprocessable Content' });
       add('p2');
