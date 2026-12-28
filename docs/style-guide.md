@@ -12,8 +12,9 @@ change.
 
 ## What enforces what
 
-Three configuration files and two gates, and they do not overlap. The question is
-never "which one" but "which of these, and why not the others".
+Three configuration files and two gates, and they overlap in one place: a list in TypeScript, which Prettier lays out
+and the list-shape gate judges ([`list-shape.md`](harness/list-shape.md), *The width and the brackets*). The question
+is never "which one" but "which of these, and why not the others".
 
 | | |
 |---|---|
@@ -24,11 +25,9 @@ never "which one" but "which of these, and why not the others".
 | [`.github/list-shape-gate/`](../.github/list-shape-gate/README.md) | The shape of a list in TypeScript and Python, which [`docs/harness/list-shape.md`](harness/list-shape.md) rules on; its `config.json` declares the whole tree clean, so every file it reads is judged whole, a new one included |
 | this file | Everything none of the five can express — and it is most of what follows |
 
-**Prettier is not in `npm run lint`, and nothing in CI checks formatting.**
-`ng lint` runs ESLint only and `package.json` has no `format` script, so every
-Prettier-owned rule below is enforced by editors and by review. That is a gap,
-stated rather than assumed; wiring `npx prettier --check .` into the `web` job
-would close it.
+**Prettier is not in `npm run lint`, and CI checks no code layout but the shape of a list.** `ng lint` runs ESLint only
+and `package.json` has no `format` script, so every other Prettier-owned rule below is enforced by editors and by
+review. That is a gap, stated rather than assumed; wiring `npx prettier --check .` into the `web` job would close it.
 
 **A commit that is Prettier's output alone goes into `.git-blame-ignore-revs`**, by the hash it has on `main`. A pull
 request lands by rebase, which gives its commits new hashes, so the line is added by a later pull request. GitHub's
