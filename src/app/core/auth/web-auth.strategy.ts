@@ -41,6 +41,9 @@ export class HybridOAuthStorage implements OAuthStorage {
   }
 }
 
+/** Between this origin's tabs. Its one message carries nothing: that it came is what it says. */
+export const SIGN_OUT_CHANNEL = 'blueprint.sign-out';
+
 function dropForeignMessage(event: MessageEvent): void {
   if (event.origin !== location.origin) event.stopImmediatePropagation();
 }
@@ -74,6 +77,8 @@ export class WebAuthStrategy extends AuthService {
   /** The silent renewal in flight, which every caller joins: a second would replace its nonce and verifier. */
   private renewing: Promise<void> | null = null;
 
+  private readonly signOuts = new BroadcastChannel(SIGN_OUT_CHANNEL);
+
   /** Startup found no authorization endpoint, so `signIn()` has to load discovery first. */
   private discoveryFailed = false;
 
@@ -91,7 +96,10 @@ export class WebAuthStrategy extends AuthService {
     };
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('online', onReturn);
+    // Another tab ended the realm's session, which this one's token would outlive.
+    this.signOuts.onmessage = () => this.dropSession();
     inject(DestroyRef).onDestroy(() => {
+      this.signOuts.close();
       window.removeEventListener('message', dropForeignMessage, { capture: true });
       document.removeEventListener('visibilitychange', onReturn);
       window.removeEventListener('online', onReturn);
@@ -170,6 +178,7 @@ export class WebAuthStrategy extends AuthService {
 
   async signOut(): Promise<void> {
     this.endInMemory();
+    this.signOuts.postMessage(null);
     // Ends the Keycloak session too. With only the local one ended, the next
     // sign-in succeeds without a prompt, as if the sign-out had not worked.
     this.oauth.logOut();
@@ -248,7 +257,7 @@ export class WebAuthStrategy extends AuthService {
       // The realm's session may be somebody else's by now, signed in from another
       // tab, and a request waiting on this renewal would go out as theirs.
       if (token && decodeUser(token)?.subject === this.currentUser()?.subject) this.adopt(token);
-      else this.endInMemory();
+      else this.dropSession();
     } catch (failure: unknown) {
       if (WebAuthStrategy.refusedByRealm(failure)) {
         // A retry would be refused as well. With the token dropped, the next
@@ -284,6 +293,12 @@ export class WebAuthStrategy extends AuthService {
     const answer = failure.reason instanceof OAuthErrorEvent ? failure.reason : failure;
     const error = (answer.params as { error?: unknown } | null)?.error;
     return typeof error === 'string' && WebAuthStrategy.REFUSALS.has(error);
+  }
+
+  /** Ends the session here alone: the library's own copy of the tokens goes too, with no navigation. */
+  private dropSession(): void {
+    this.endInMemory();
+    this.oauth.logOut(true);
   }
 
   private endInMemory(): void {
