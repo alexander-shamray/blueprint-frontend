@@ -58,7 +58,10 @@ export class ImageUpload {
   readonly key = this.keyState.asReadonly();
   /** The BFF's refusal of the upload request, other than a 400's field messages. */
   readonly error = this.errorState.asReadonly();
-  /** A 400's messages for the image, or the client's own for one it could not draw, under the control as a field's are. */
+  /**
+   * A 400's messages for the image, or the client's own for one it could not draw, under
+   * the control as a field's are.
+   */
   readonly fieldErrors = this.fieldErrorsState.asReadonly();
   /** The device's refusal of the last pick, shown under the image; null after a dismissal. */
   readonly pickRefusal = this.pickRefusalState.asReadonly();
