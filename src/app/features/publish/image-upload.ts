@@ -7,12 +7,14 @@ import { AuthService } from '@core/auth/auth.service';
 import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitView } from '@core/errors/rate-limit';
 import { ReplayOnce } from '@core/flows/replay-once';
-import { ImagePickError, ImageSource } from './image-source';
+import { ReencodeImage } from './image-reencoder';
+import { ImagePickError, ImageSource, unreadable } from './image-source';
 
 /**
  * Where the chosen image is. `uploading` covers both hops, the BFF's issue and
- * the store's PUT; `failed` is one that may succeed if tried again, and
- * `refused` one the BFF answered with a 400, which the same file never will.
+ * the store's PUT, and the re-encoding before them; `failed` is one that may succeed
+ * if tried again, and `refused` one the BFF answered with a 400, or the browser could
+ * not draw, which the same file never will.
  */
 export type ImageStatus = 'uploading' | 'uploaded' | 'failed' | 'refused';
 
@@ -25,6 +27,7 @@ export interface ChosenImage {
 export interface ImagePage {
   readonly images: ProductImagesApi;
   readonly imageSource: ImageSource;
+  readonly reencode: ReencodeImage;
   readonly auth: AuthService;
   readonly rateLimit: RateLimitView;
   /** The key is part of the command, so each change of it is an edit of the draft. */
@@ -41,7 +44,7 @@ export class ImageUpload {
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly fieldErrorsState = signal<readonly string[]>([]);
   private readonly pickRefusalState = signal<string | null>(null);
-  /** The file behind `chosen`, kept so Try again sends the same bytes. */
+  /** The file behind `chosen`, re-encoded, kept so Try again sends the same bytes. */
   private file: File | null = null;
   /** Bumped by every new upload and every removal, so a superseded reply lands on nothing. */
   private uploads = 0;
@@ -92,7 +95,35 @@ export class ImageUpload {
     // A file the seller chose is a new entry, with its own one replay after a
     // sign-in; the replay itself goes through `upload()`, so it cannot loop.
     this.replay.rearm();
-    this.upload(file);
+    await this.prepare(file);
+  }
+
+  /**
+   * Uploads the image re-encoded, and never the file as it was picked. It counts as
+   * uploading from here on, so that Publish waits for it.
+   */
+  private async prepare(picked: File): Promise<void> {
+    const upload = this.begin(picked.name);
+    this.file = null;
+    let clean: File;
+    try {
+      clean = await this.page.reencode(picked);
+    } catch {
+      if (upload !== this.uploads) return;
+      this.chosenState.set({ name: picked.name, status: 'refused' });
+      this.fieldErrorsState.set([unreadable()]);
+      return;
+    }
+    if (upload === this.uploads) this.upload(clean);
+  }
+
+  /** A new entry under the image, which supersedes whatever was out. Answers its number. */
+  private begin(name: string): number {
+    this.chosenState.set({ name, status: 'uploading' });
+    this.errorState.set(null);
+    this.fieldErrorsState.set([]);
+    this.setKey(null);
+    return ++this.uploads;
   }
 
   /** The image's own Try again: the same file, under a new key, since a key is single use. */
@@ -124,14 +155,9 @@ export class ImageUpload {
    * Publish held and no Try again. A different seller's sign-in bumps `uploads`.
    */
   private upload(file: File): void {
-    const upload = ++this.uploads;
+    const upload = this.begin(file.name);
     const current = () => upload === this.uploads;
-
     this.file = file;
-    this.chosenState.set({ name: file.name, status: 'uploading' });
-    this.errorState.set(null);
-    this.fieldErrorsState.set([]);
-    this.setKey(null);
 
     let issued = false;
     this.page.images
