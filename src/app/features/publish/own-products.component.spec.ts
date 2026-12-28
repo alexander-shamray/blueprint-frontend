@@ -1150,6 +1150,32 @@ describe('OwnProductsComponent', () => {
         expect(page().priceControl.value).toBe(100);
       });
 
+      it('closes the editor on already_committed when the other amount went out under an id since released', async () => {
+        await listed(product('a'));
+        const press = (amount: number) => {
+          type(amount);
+          page().reprice(page().products()[0]);
+          return controller.expectOne(priceOf('a'));
+        };
+        page().askToReprice(page().products()[0]);
+        const refused = press(-1);
+        refused.flush(
+          { status: 400, errors: { Amount: ['Must be at least 0.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+        await settle();
+        const failed = press(100);
+        expect(failed.request.body.commandId).not.toBe(refused.request.body.commandId);
+        failed.flush({ title: 'Bad Gateway', status: 502 }, { status: 502, statusText: '' });
+        await settle();
+        press(100).flush(conflict('command.already_committed'), CONFLICT);
+        await settle();
+        await rereadAt(100);
+
+        expect(page().actionError()).toBeNull();
+        expect(page().pricing()).toBeNull();
+      });
+
       it('does not replay a refused second press once the first success has kept the editor', async () => {
         let finishSignIn: () => void = () => undefined;
         signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
