@@ -47,4 +47,13 @@ describe('OfflineBannerComponent', () => {
     await fixture.whenStable();
     expect(banner(fixture)).toBeNull();
   });
+
+  it('is marked as showing only while it is, so that the page below keeps its inset otherwise', async () => {
+    const { fixture, state } = await render(false);
+    expect(fixture.nativeElement.classList).toContain('showing');
+
+    state.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList).not.toContain('showing');
+  });
 });
