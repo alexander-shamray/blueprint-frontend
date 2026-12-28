@@ -349,7 +349,7 @@ export class OwnProductsComponent {
    */
   private readonly priceIdentities = new Map<string, CommandIdentity>();
   /** Each product's reprice presses since the last one landed, with the id each went under, the latest last. */
-  private readonly presses = new Map<string, readonly { readonly commandId: string; readonly amount: number }[]>();
+  private readonly presses = new Map<string, readonly { readonly id: string; readonly amount: number }[]>();
   /** The open editor's amount has been typed, and is not only the seed it opened with. */
   private amountTyped = false;
   /** Retired ids whose later amount the seller has been told was not applied. */
@@ -581,8 +581,8 @@ export class OwnProductsComponent {
     const amount = this.priceControl.value;
     if (this.priceControl.invalid || amount === null) return;
     if (!this.sendReprice(product, amount)) return;
-    const commandId = this.priceIdentityFor(product.productId).current();
-    this.presses.set(product.productId, [...(this.presses.get(product.productId) ?? []), { commandId, amount }]);
+    const id = this.priceIdentityFor(product.productId).current();
+    this.presses.set(product.productId, [...(this.presses.get(product.productId) ?? []), { id, amount }]);
   }
 
   /**
@@ -638,7 +638,7 @@ export class OwnProductsComponent {
           if (displayed.kind === 'alreadyCommitted') {
             const wanted = this.wantedAmount(product.productId, amount);
             const unsure = (this.presses.get(product.productId) ?? []).some(
-              (press) => press.commandId === identity.current() && press.amount !== wanted,
+              (press) => press.id === identity.current() && press.amount !== wanted,
             );
             this.repriced(product.productId, unsure || amount !== wanted ? displayed : null);
             return;
