@@ -108,6 +108,68 @@ describe('CartPage', () => {
     expect(note()?.textContent).toContain('could not be saved on this device');
   });
 
+  describe('the currency across buyers', () => {
+    const become = async (subject: string | null) => {
+      session.set(subject === null ? null : { username: subject, subject });
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('is not the next buyer’s, and neither is the checkout it opened', async () => {
+      const first = fixture.componentInstance.currency();
+      fixture.componentInstance.setCurrency('GBP');
+      fixture.componentInstance.checkout();
+
+      await become(null);
+      await become('b');
+
+      expect(fixture.componentInstance.currency()).toBe(first);
+      expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
+    });
+
+    it('stays the same buyer’s over a lapsed session', async () => {
+      fixture.componentInstance.setCurrency('GBP');
+      fixture.componentInstance.checkout();
+
+      await become(null);
+      await become('a');
+
+      expect(fixture.componentInstance.currency()).toBe('GBP');
+      expect(TestBed.inject(CheckoutHandoff).currency()).toBe('GBP');
+    });
+
+    it('goes with whoever signs in to check out after choosing it signed out', async () => {
+      await become(null);
+      fixture.componentInstance.setCurrency('GBP');
+      signIn.mockImplementationOnce(async () => {
+        session.set({ username: 'b', subject: 'b' });
+        return undefined;
+      });
+      fixture.componentInstance.checkout();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(CheckoutHandoff).currency()).toBe('GBP');
+    });
+
+    it('opens the next buyer’s checkout in the default, when their sign-in was for it', async () => {
+      const first = fixture.componentInstance.currency();
+      fixture.componentInstance.setCurrency('GBP');
+      await become(null);
+      signIn.mockImplementationOnce(async () => {
+        session.set({ username: 'b', subject: 'b' });
+        return undefined;
+      });
+      fixture.componentInstance.checkout();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(CheckoutHandoff).currency()).toBe(first);
+    });
+  });
+
   describe('while nobody is signed in', () => {
     beforeEach(async () => {
       session.set(null);

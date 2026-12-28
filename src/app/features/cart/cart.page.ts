@@ -188,13 +188,20 @@ export class CartPage {
     // for the next; `OrdersPage` does the same on a change of subject.
     const user = this.auth.user();
     let lastSeen = untracked(() => user()?.subject ?? null);
+    this.chosenBy = lastSeen;
     effect(() => {
       const subject = user()?.subject ?? null;
       if (subject === lastSeen) return;
       lastSeen = subject;
-      untracked(() => this.errorState.set(null));
+      untracked(() => {
+        this.errorState.set(null);
+        this.dropAnothersCurrency();
+      });
     });
   }
+
+  /** Whose choice the currency is: the last buyer's until somebody chooses, null for nobody signed in. */
+  private chosenBy: string | null = null;
 
   private readonly currencyState = signal<string>(this.currencies[0]);
   private readonly errorState = signal<DisplayError | null>(null);
@@ -234,7 +241,22 @@ export class CartPage {
       : $localize`:@@cart.warnFew:Only ${formatQuantity(available, line.unit, this.locale)}:available: listed as available. The order may be refused for the rest.`;
   }
 
+  /**
+   * A tab root outlives a sign-in, and the currency one buyer chose is not the next
+   * one's. A session that only lapsed keeps it, and checkout with it, for its owner.
+   */
+  private dropAnothersCurrency(): void {
+    const subject = this.auth.user()()?.subject ?? null;
+    if (subject === null || subject === this.chosenBy) return;
+    if (this.chosenBy !== null) {
+      this.currencyState.set(this.currencies[0]);
+      this.handoff.clear();
+    }
+    this.chosenBy = subject;
+  }
+
   setCurrency(currency: string): void {
+    this.chosenBy = this.auth.user()()?.subject ?? null;
     this.currencyState.set(currency);
   }
 
@@ -250,6 +272,9 @@ export class CartPage {
       return;
     }
 
+    // A sign-in this waited on resolves before the effect on the subject runs, which would
+    // then clear what is handed over here.
+    this.dropAnothersCurrency();
     // Through core rather than a route parameter: `checkoutGuard` reads it too, and a
     // feature never imports another feature (spec §3).
     this.handoff.set(this.currency());
