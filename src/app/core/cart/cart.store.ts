@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { PIECE_UNIT, ProductSummary } from '@core/api/types';
+import { PIECE_UNIT, PlaceOrderItem, ProductSummary } from '@core/api/types';
 import { CartPersistence } from './cart.persistence';
 import { stepQuantity } from './quantity-step';
 
@@ -206,10 +206,32 @@ export class CartStore {
     this.setQuantity(productId, 0);
   }
 
+  /**
+   * Takes out what a placed order held and leaves the rest, since the other
+   * screens stay usable while an order is out (`client-architecture.md` §12).
+   * Through `mutate`, so that an order landing after a hold takes nothing from
+   * the other customer's basket.
+   */
+  take(ordered: readonly PlaceOrderItem[]): void {
+    const quantities = new Map(ordered.map(({ productId, quantity }) => [productId, quantity]));
+
+    this.mutate((lines) => {
+      if (!lines.some((line) => quantities.has(line.productId))) return lines;
+
+      return lines
+        .map((line) => {
+          const taken = quantities.get(line.productId);
+          return taken === undefined
+            ? line
+            : { ...line, quantity: stepQuantity(line.quantity - taken, line.quantityStep, 0) };
+        })
+        .filter((line) => line.quantity > 0);
+    });
+  }
+
   clear(): void {
-    // Through `mutate`, so that a quote for the basket just spent is dropped,
-    // and so that an order placed here and landing after a hold does not empty
-    // the other customer's basket.
+    // Through `mutate`, so that a standing quote is dropped and a held basket
+    // is left alone.
     this.mutate(() => []);
   }
 

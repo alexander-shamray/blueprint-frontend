@@ -348,6 +348,9 @@ export class CheckoutPage {
   /** Orders out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
 
+  /** The orders sent and not refused, oldest first: any of them may have been placed. */
+  private maybePlaced: readonly PlaceOrderCommand[] = [];
+
   constructor() {
     merge(this.form.valueChanges, this.code.valueChanges).subscribe(() => {
       this.identity.onEdit();
@@ -421,6 +424,7 @@ export class CheckoutPage {
     // buyer's order. One dropped spends nothing, so the owner's next Place order
     // is a replay of the same order.
     const landed = this.sends.sent(command.commandId);
+    this.maybePlaced = [...this.maybePlaced, command];
     this.ordering.place(command).subscribe({
       next: (orderId) => {
         this.inFlightState.update((count) => count - 1);
@@ -428,12 +432,16 @@ export class CheckoutPage {
         this.replay.rearm();
         this.refusal.show(null);
         this.identity.onSuccess();
-        this.spendQuote();
+        this.spendQuote(command);
         this.savedAddress.keepIfAsked(command.shippingAddress);
         void this.router.navigate(['/tabs/cart/placed', orderId]);
       },
       error: (failure: HttpErrorResponse) => {
         this.inFlightState.update((count) => count - 1);
+        // A 4xx is an answer that this request placed nothing. A 5xx or none is not.
+        if (failure.status >= 400 && failure.status < 500) {
+          this.maybePlaced = this.maybePlaced.filter((sent) => sent !== command);
+        }
         if (!landed()) return;
         const displayed = mapError(failure, { permission: PERMISSIONS.ordersWrite });
         this.refusal.show(displayed);
@@ -443,16 +451,16 @@ export class CheckoutPage {
         // no id to show and the placed page is given a sentinel
         // (`client-architecture.md` §7).
         if (displayed.kind === 'alreadyCommitted') {
-          this.spendQuote();
+          this.spendQuote(this.placedInsteadOf(command));
           void this.router.navigate(['/tabs/cart/placed', ALREADY_COMMITTED]);
         }
 
         // An earlier order under this id was placed, and this changed one was
-        // not (backend ADR-057). The basket is spent, but the page stays: the
+        // not (backend ADR-057). The earlier one's goods go, but the page stays: the
         // placed page would say that this one was placed. Nor does it mint a new
         // id, under which the changed order would be a second one
         // (`client-architecture.md` §5).
-        if (displayed.kind === 'idReused') this.spendQuote();
+        if (displayed.kind === 'idReused') this.spendQuote(this.placedInsteadOf(command));
 
         // Spec §6's 401 row. Sending an order again unasked is safe here: a 401
         // is the edge's refusal, before the handler, and the replay goes under the
@@ -497,13 +505,23 @@ export class CheckoutPage {
   }
 
   /**
-   * For each answer that says an order exists: a 200, `command.already_committed`
-   * and `command.id_reused`. The currency goes with the basket it was chosen for,
-   * so that `checkoutGuard` lets nobody back in on it.
+   * The order that exists when `refused` meets an id that has committed: the
+   * earliest sent under that id which may have been placed, or `refused` itself
+   * when there was no other (`client-architecture.md` §12).
    */
-  private spendQuote(): void {
+  private placedInsteadOf(refused: PlaceOrderCommand): PlaceOrderCommand {
+    return this.maybePlaced.find(({ commandId }) => commandId === refused.commandId) ?? refused;
+  }
+
+  /**
+   * For each answer that says an order exists: a 200, `command.already_committed`
+   * and `command.id_reused`. Only what it held leaves the cart, since the buyer may
+   * have added more while it was out. The currency goes too, so that
+   * `checkoutGuard` lets nobody back in on it.
+   */
+  private spendQuote(placed: PlaceOrderCommand): void {
     this.quote.drop();
-    this.cart.clear();
+    this.cart.take(placed.items);
     this.handoff.clear();
   }
 }
