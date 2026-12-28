@@ -32,6 +32,15 @@ Keycloak are addressed as `localhost` in the bundle and in the realm. The
 server therefore listens on loopback alone, since it asks nobody for a
 credential, and on a port the backend's stack does not publish.
 
+**The first page WebKit draws in a fresh container stalls for several seconds**,
+in two frames of about three seconds each, and a click made then waits for
+them. Mesa draws in software there and compiles the page's shaders into
+`~/.cache/mesa_shader_cache`, which a new container has empty: clearing that
+directory in a warm one brings the stall back, and clearing the font or the
+GStreamer cache does not. It is the image's and not the application's, so
+nothing in `src/` answers it (#1003). A test that opens a project under WebKit
+needs the room for it.
+
 **The server is the checkout's own `playwright-core`**, mounted read-only, so
 nothing is downloaded to start it and its protocol is the client's by
 construction. What can still differ is the browser builds, which the image
