@@ -34,7 +34,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const floor = 'import sys; sys.exit(sys.version_info < (3, 12))';
-const candidates = [['py', '-3.12'], ['python3'], ['python']];
+// The order of `.claude/scripts/pick-python.sh`, which test_mcp_launch.py holds this to.
+const candidates = [['py', '-3.14'], ['py', '-3'], ['python3'], ['python']];
 
 function refuse(code, message) {
   process.stderr.write(`mcp-launch: ${message}\n`);

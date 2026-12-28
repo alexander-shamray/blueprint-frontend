@@ -6,6 +6,8 @@
 
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,6 +19,7 @@ SCRIPTS = Path(__file__).resolve().parent
 CLAUDE = SCRIPTS.parent
 LAUNCHER = CLAUDE / "skills" / "codebase-index" / "scripts" / "mcp-launch.mjs"
 MCP_JSON = CLAUDE.parent / ".mcp.json"
+PICK_PYTHON = SCRIPTS / "pick-python.sh"
 NODE = shutil.which("node")
 GIT = shutil.which("git")
 FLOOR = "import sys; sys.exit(sys.version_info < (3, 12))"
@@ -26,9 +29,9 @@ def interpreter():
     """What the launcher would pick on this host, in its order: the first
     candidate that meets the 3.12 floor, as a path.
 
-    `py` takes `-3.12`; the others are probed bare, because a `python3` older
-    than 3.12 beside a `python` that meets it is a host the launcher serves."""
-    for name, flags in (("py", ["-3.12"]), ("python3", []), ("python", [])):
+    All but `py` are probed bare, because a `python3` older than 3.12 beside a
+    `python` that meets it is a host the launcher serves."""
+    for name, flags in (("py", ["-3.14"]), ("py", ["-3"]), ("python3", []), ("python", [])):
         found = shutil.which(name)
         if found and subprocess.run([found, *flags, "-c", FLOOR], capture_output=True).returncode == 0:
             return found
@@ -216,6 +219,17 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         self.assertIn("rollback journal", done.stderr)
         # stdout is the protocol: nothing of the launcher's, and no server.
         self.assertEqual("", done.stdout)
+
+    def test_it_tries_the_interpreters_every_other_launcher_tries_in_their_order(self):
+        # A list of its own once left it on `py -3.12` alone, and a host whose `py` held only a
+        # newer Python had its guards and no index server.
+        orders = re.findall(r"^  for python in (.+); do$", PICK_PYTHON.read_text(encoding="utf-8"), re.M)
+        self.assertTrue(orders, "pick-python.sh no longer spells its order as this reads it")
+        listed = re.search(r"^const candidates = (\[.+\]);$", LAUNCHER.read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(listed, "mcp-launch.mjs no longer spells its candidates as this reads them")
+        candidates = [" ".join(words) for words in json.loads(listed[1].replace("'", '"'))]
+        for order in orders:
+            self.assertEqual(shlex.split(order), candidates)
 
     def test_a_host_with_no_python_312_does_not_start_it_unjudged(self):
         done = self.launch(self.node_only)
