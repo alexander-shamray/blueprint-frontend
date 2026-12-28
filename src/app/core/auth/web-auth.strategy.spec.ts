@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { OAuthErrorEvent, OAuthService } from 'angular-oauth2-oidc';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HybridOAuthStorage, TRANSIENT_STORAGE_KEYS, WebAuthStrategy } from './web-auth.strategy';
+import { HybridOAuthStorage, SIGN_OUT_CHANNEL, TRANSIENT_STORAGE_KEYS, WebAuthStrategy } from './web-auth.strategy';
 
 function jwt(payload: Record<string, unknown>): string {
   const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -319,6 +319,54 @@ describe('WebAuthStrategy', () => {
   it('ends the Keycloak session on sign-out, not just the local one', async () => {
     await strategy.signOut();
     expect(oauth.logOut).toHaveBeenCalledOnce();
+  });
+
+  describe('in another tab', () => {
+    const heard = async () => {
+      vi.useRealTimers();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    };
+
+    it('ends this one’s session too, with no redirect of its own', async () => {
+      oauth.token = tokenFor('a');
+      await strategy.initialize();
+      const otherTab = new BroadcastChannel(SIGN_OUT_CHANNEL);
+      otherTab.postMessage(null);
+      await heard();
+      otherTab.close();
+
+      expect(strategy.user()()).toBeNull();
+      expect(strategy.accessToken()).toBeNull();
+      expect(oauth.logOut).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('is told of a sign-out here, without the token', async () => {
+      const told = vi.fn();
+      const otherTab = new BroadcastChannel(SIGN_OUT_CHANNEL);
+      otherTab.onmessage = (event) => told(event.data);
+      await strategy.signOut();
+      await heard();
+      otherTab.close();
+
+      expect(told).toHaveBeenCalledExactlyOnceWith(null);
+    });
+  });
+
+  it('adopts nothing from a renewal that was out when the user signed out', async () => {
+    oauth.token = tokenFor('a');
+    await strategy.initialize();
+    let renewed = (): void => undefined;
+    oauth.silentRefresh.mockReturnValueOnce(new Promise((resolve) => (renewed = () => resolve(undefined))));
+    await vi.advanceTimersByTimeAsync(225_000);
+
+    await strategy.signOut();
+    oauth.token = tokenFor('a');
+    renewed();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(strategy.user()()).toBeNull();
+    expect(strategy.accessToken()).toBeNull();
+    expect(oauth.token).toBeNull();
   });
 
   it('says the session ends on reload, because the realm issues no refresh token', () => {
