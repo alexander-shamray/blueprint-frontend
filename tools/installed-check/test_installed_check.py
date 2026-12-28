@@ -115,8 +115,13 @@ class Settings(Tree):
         code, printed = self.settings("# why\n; and\n\r\n  ignore-scripts=true\r\n")
         self.assertEqual(0, code, printed)
 
-    def test_no_file_sets_nothing(self):
-        self.assertEqual(0, self.run_main("settings", str(self.root))[0])
+    def test_a_file_without_the_line_that_stops_install_scripts_is_refused(self):
+        for text in ("", "# ignore-scripts=true\n"):
+            with self.subTest(text=text):
+                self.refused(self.settings(text), "ignore-scripts=true", "not set")
+
+    def test_no_file_exits_2(self):
+        self.assertEqual(2, self.run_main("settings", str(self.root))[0])
 
     def test_any_other_line_is_refused(self):
         for line in ("registry=https://registry.example.invalid/", "@angular:registry=https://registry.example.invalid/",
@@ -126,7 +131,7 @@ class Settings(Tree):
                 self.refused(self.settings(f"ignore-scripts=true\n{line}\n"))
 
     def test_a_carriage_return_alone_ends_a_comment_as_it_does_for_npm(self):
-        self.refused(self.settings("# a comment\romit=dev\n"), "omit=dev")
+        self.refused(self.settings("ignore-scripts=true\n# a comment\romit=dev\n"), "omit=dev")
 
     def test_a_file_that_is_not_utf_8_exits_2(self):
         (self.root / ".npmrc").write_bytes(b"\xff")
