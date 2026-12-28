@@ -367,6 +367,35 @@ describe('AssistantConversation', () => {
     });
   });
 
+  it('sends a kept outcome again when a read says the call still waits, without running the tool twice', async () => {
+    const { host, conversation, opened } = setup();
+    const waiting: ConversationView = {
+      id: 'c1',
+      items: [],
+      running: true,
+      lastEventId: 1,
+      pendingCalls: [{ callId: 'k1', name: 'open_page', input: { page: 'cart' } }],
+    };
+    host.on('GET', /\/conversations\/c1$/, () => json(waiting));
+    host.on('POST', /\/tool-results$/, () => json({}, 502));
+    await conversation.send('open my cart', null, 'en-US');
+    host.stream.emit('client_tool_call', { callId: 'k1', name: 'open_page', input: { page: 'cart' } }, 1);
+    await settle();
+    expect(answeredCalls(host)).toEqual(['k1']);
+
+    host.on('POST', /\/tool-results$/, () => new Response(null, { status: 204 }));
+    await conversation.resume();
+    await settle();
+
+    expect(opened).toEqual(['cart']);
+    expect(answeredCalls(host)).toEqual(['k1', 'k1']);
+
+    // Taken this time, so a third listing is only a read that overlapped the answer.
+    await conversation.resume();
+    await settle();
+    expect(answeredCalls(host)).toEqual(['k1', 'k1']);
+  });
+
   it('a read begun before a new message never undoes it', async () => {
     const { host, conversation } = setup();
     // The read a turn's end starts answers as the host stood then.
@@ -590,6 +619,56 @@ describe('AssistantConversation', () => {
     });
   });
 
+  it('sends a message after an unread reload to the stored conversation, not to a new one', async () => {
+    const ids = memoryIds('c1');
+    const { host, conversation } = setup(ids);
+    host.on('GET', /\/conversations\/c1$/, () => json({}, 502));
+    await conversation.resume();
+
+    host.on('GET', /\/conversations\/c1$/, () =>
+      json({
+        id: 'c1',
+        items: [{ kind: 'reply', text: 'It shipped.' }],
+        running: false,
+        lastEventId: 4,
+        pendingCalls: [],
+      } satisfies ConversationView),
+    );
+    expect(await conversation.send('when?', null, 'en-US')).toBe(true);
+
+    expect(host.requests.some((r) => r.url.endsWith('/conversations'))).toBe(false);
+    expect(host.requests.some((r) => r.url.endsWith('/c1/turns'))).toBe(true);
+    expect(conversation.current.items).toEqual([
+      { kind: 'reply', text: 'It shipped.' },
+      { kind: 'operator', text: 'when?' },
+    ]);
+    expect(host.stream.url).toBe(`${BASE}/conversations/c1/events?after=4`);
+  });
+
+  it('opens a new conversation for a message once the host says the stored one is gone', async () => {
+    const ids = memoryIds('c0');
+    const { host, conversation } = setup(ids);
+    host.on('GET', /\/conversations\/c0$/, () => new Response(null, { status: 404 }));
+
+    await conversation.send('hello', null, 'en-US');
+
+    expect(ids.id).toBe('c1');
+    expect(conversation.current.items).toEqual([{ kind: 'operator', text: 'hello' }]);
+  });
+
+  it('keeps the stored id when a message finds the conversation still unreadable', async () => {
+    const ids = memoryIds('c1');
+    const { host, conversation } = setup(ids);
+    host.on('GET', /\/conversations\/c1$/, () => json({}, 502));
+
+    expect(await conversation.send('hello', null, 'en-US')).toBe(true);
+
+    expect(ids.id).toBe('c1');
+    expect(conversation.current.problem?.code).toBe('failed');
+    expect(conversation.current.running).toBe(false);
+    expect(conversation.current.items).toEqual([{ kind: 'operator', text: 'hello' }]);
+  });
+
   it('redraws the conversation a reload could not read once it is shown and the host answers', async () => {
     const ids = memoryIds('c1');
     const { host, conversation } = setup(ids);
@@ -699,10 +778,27 @@ describe('AssistantConversation', () => {
     const { host, conversation } = setup();
     host.on('POST', /\/turns$/, () => json({ title: 'A turn is running' }, 409));
 
-    await conversation.send('again', null, 'en-US');
+    expect(await conversation.send('again', null, 'en-US')).toBe(false);
 
     expect(conversation.current.problem).toEqual({ code: 'turn-running', detail: null });
     expect(conversation.current.items).toEqual([]);
+  });
+
+  it('gives back a refused message, and leaves what the running turn wrote behind it', async () => {
+    const { host, conversation } = setup();
+    await conversation.send('one', null, 'en-US');
+    host.stream.emit('turn_ended', ENDED, 1);
+    await settle();
+    // Another tab's turn: its words arrive on this stream before the refusal does.
+    host.on('POST', /\/turns$/, () => {
+      host.stream.emit('text', { delta: 'Working on it.' }, 2);
+      return json({ title: 'A turn is running' }, 409);
+    });
+
+    expect(await conversation.send('two', null, 'en-US')).toBe(false);
+
+    const words = conversation.current.items.flatMap((i) => ('text' in i ? [i.text] : []));
+    expect(words).toEqual(['one', 'Working on it.']);
   });
 
   it('sends the same words to a new conversation when the host forgot the old', async () => {
