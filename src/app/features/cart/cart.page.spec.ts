@@ -95,6 +95,19 @@ describe('CartPage', () => {
     expect(checkoutButton()?.disabled).toBeFalsy();
   });
 
+  it('says so when the device would not keep the cart', async () => {
+    const note = () => fixture.nativeElement.querySelector('[data-testid="unsaved"]');
+    expect(note()).toBeNull();
+
+    vi.spyOn(TestBed.inject(CartPersistence), 'write').mockRejectedValueOnce(new Error('quota'));
+    store.add(product('p1'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(note()?.textContent).toContain('could not be saved on this device');
+  });
+
   describe('while nobody is signed in', () => {
     beforeEach(async () => {
       session.set(null);

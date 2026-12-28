@@ -501,4 +501,19 @@ describe('CartStore', () => {
       expect(store.lines()[0]).toMatchObject({ quantity: 1.1, unit: 'KGM', quantityStep: 0.1 });
     });
   });
+
+  it('takes the price and name a product has now onto the line already there', () => {
+    store.add(product('p1', 'Widget', 10));
+    store.add({ ...product('p1', 'Widget, new', 12), currency: 'GBP' });
+
+    expect(store.lines()).toMatchObject([{ name: 'Widget, new', amount: 12, currency: 'GBP', quantity: 2 }]);
+  });
+
+  it('answers whether anything was added, which a held basket refuses', () => {
+    expect(store.add(product('p1'))).toBe(true);
+    expect(store.add(product('p1'), 0)).toBe(false);
+
+    store.hold();
+    expect(store.add(product('p1'))).toBe(false);
+  });
 });

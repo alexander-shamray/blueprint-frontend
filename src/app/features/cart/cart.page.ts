@@ -62,6 +62,14 @@ import { PerUnitPipe, QuantityPipe, formatQuantity } from '@shared/quantity.pipe
     <ion-content>
       <app-error-banner [error]="error()" />
 
+      @if (store.unsaved()) {
+        <ion-item>
+          <ion-note color="warning" role="status" data-testid="unsaved" i18n="@@cart.unsaved"
+            >Your cart could not be saved on this device, so your latest changes may be lost when you leave.</ion-note
+          >
+        </ion-item>
+      }
+
       @if (store.isEmpty()) {
         <app-empty-state
           heading="Your cart is empty"

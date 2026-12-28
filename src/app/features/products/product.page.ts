@@ -296,7 +296,8 @@ export class ProductPage {
     if (product === null || stockOf(product.quantityAvailable).kind === 'out') return;
 
     const quantity = this.quantity();
-    this.cart.add(product, quantity);
+    // Refused while the basket on this device is held for another customer.
+    if (!this.cart.add(product, quantity)) return;
     this.addedState.set(quantity);
     this.chosenState.set(null);
   }
