@@ -46,7 +46,9 @@ for (const { height, name, pages } of [
     await page.goto('/tabs/products');
 
     const rows = page.locator('app-products ion-list ion-item');
-    await expect(rows).toHaveCount(pages * PAGE_SIZE);
+    // Each page waits for the one before to be drawn, and CI's WebKit draws a screen this
+    // tall in over a second a frame, so four pages can outlast the default five.
+    await expect(rows).toHaveCount(pages * PAGE_SIZE, { timeout: 30_000 });
     // Long enough for a page asked for in error to have been asked for.
     await page.waitForTimeout(1_000);
     expect(asked).toEqual(Array.from({ length: pages }, (_, i) => (i === 0 ? null : String(i))));
