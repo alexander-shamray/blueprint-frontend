@@ -192,4 +192,17 @@ describe('ShellUpdates', () => {
     TestBed.tick();
     expect(updates.checkForUpdate).toHaveBeenCalledTimes(1);
   });
+
+  it('tries a shell that failed to activate again at the next visit', async () => {
+    const { versions, routerEvents, updates, assign } = setup({ enabled: true });
+    updates.activateUpdate.mockRejectedValueOnce(new Error('the worker is gone'));
+    versions.next({ type: 'VERSION_READY' });
+    routerEvents.next(navigateTo('/tabs/products'));
+    await vi.waitFor(() => expect(updates.activateUpdate).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(assign).not.toHaveBeenCalled();
+
+    routerEvents.next(navigateTo('/tabs/products'));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/tabs/products'));
+  });
 });

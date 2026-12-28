@@ -45,7 +45,8 @@ export class ShellUpdates {
         void this.updates
           .activateUpdate()
           .then(() => this.location.assign(event.url))
-          .catch(() => undefined);
+          // Still waiting, so the next visit tries it again.
+          .catch(() => (this.newerShellWaiting = true));
       });
 
     // Asks at start and each time the connection returns, since a browser that
