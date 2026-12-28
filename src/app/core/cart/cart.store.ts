@@ -207,10 +207,9 @@ export class CartStore {
   }
 
   /**
-   * Takes out what a placed order held and leaves the rest, since the other
-   * screens stay usable while an order is out (`client-architecture.md` §12).
-   * Through `mutate`, so that an order landing after a hold takes nothing from
-   * the other customer's basket.
+   * Takes out what a placed order held and leaves the rest (`client-architecture.md`
+   * §12). Through `mutate`, so that an order landing after a hold takes nothing
+   * from the other customer's basket.
    */
   take(ordered: readonly PlaceOrderItem[]): void {
     const quantities = new Map(ordered.map(({ productId, quantity }) => [productId, quantity]));

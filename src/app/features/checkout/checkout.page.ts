@@ -514,10 +514,9 @@ export class CheckoutPage {
   }
 
   /**
-   * For each answer that says an order exists: a 200, `command.already_committed`
-   * and `command.id_reused`. Only what it held leaves the cart, since the buyer may
-   * have added more while it was out. The currency goes too, so that
-   * `checkoutGuard` lets nobody back in on it.
+   * For each answer that says an order exists. Only what it held leaves the cart,
+   * since the buyer may have added more while it was out. The currency goes too, so
+   * that `checkoutGuard` lets nobody back in on it.
    */
   private spendQuote(placed: PlaceOrderCommand): void {
     this.quote.drop();
