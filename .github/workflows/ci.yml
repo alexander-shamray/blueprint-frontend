@@ -1023,6 +1023,13 @@ jobs:
             echo "$f still trusts an artifact by its name." >&2
             exit 1
           fi
+      # The jar is what checks the distribution's checksum, so nothing it runs can vouch for it. The
+      # hash is the one Gradle publishes for the version gradle-wrapper.properties names, at
+      # services.gradle.org/distributions/gradle-<version>-wrapper.jar.sha256, and moves with it.
+      - name: The wrapper's jar is the one Gradle publishes
+        run: |
+          echo 'ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  android/gradle/wrapper/gradle-wrapper.jar' \
+            | sha256sum -c -
       # The wrapper downloads its distribution on first use. Fetching it alone, retried,
       # means a failed download is not a failed build and a failed build is not run again.
       - name: Fetch the Gradle distribution
