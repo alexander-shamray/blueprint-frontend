@@ -88,6 +88,10 @@ class StubGh(unittest.TestCase):
         sync = mock.patch.object(ID, "sync_row", lambda number: self.synced.append(number) or self.sync_fails)
         sync.start()
         self.addCleanup(sync.stop)
+        # Its own `gh` runs under bash, which finds no gh.cmd; test_private_names.py judges over one bash does find.
+        names = mock.patch("issue_sibling._refuse_private_names")
+        names.start()
+        self.addCleanup(names.stop)
         self.run_path = self.dir / "artifacts" / "dispatch" / RUN
         self.run_path.mkdir(parents=True)
         (self.run_path / "state.json").write_text('{"run": "%s", "groups": {}}\n' % RUN, encoding="utf-8")
@@ -112,8 +116,16 @@ class StubGh(unittest.TestCase):
         return str(path)
 
     def record(self, number, question, answer, *extra):
-        return self.run_main(["record", number, "--question-file", question, "--answer-file", answer, "--run", RUN,
-                              *extra])
+        return self.run_main([
+            "record",
+            number,
+            "--question-file",
+            question,
+            "--answer-file",
+            answer,
+            "--run",
+            RUN,
+            *extra])
 
 
 class Shapes(unittest.TestCase):
@@ -168,9 +180,7 @@ class Shapes(unittest.TestCase):
 
     def test_the_section_is_appended_when_absent(self):
         line = "- 2026-11-01: Q: q A: a"
-        self.assertEqual(
-            ID.append_decision("Body text.\n", line), "Body text.\n\n## Owner decisions\n\n" + line + "\n"
-        )
+        self.assertEqual(ID.append_decision("Body text.\n", line), "Body text.\n\n## Owner decisions\n\n" + line + "\n")
 
     def test_an_entry_extends_the_section_before_the_next_heading(self):
         first, second = "- 2026-11-01: Q: q A: a", "- 2026-11-02: Q: r A: b"
@@ -203,19 +213,23 @@ class Shapes(unittest.TestCase):
         # A fenced example of the heading is code: the entry goes under the real one, or a new one after the body.
         line = "- 2026-11-02: Q: r A: b"
         example = "```md\n## Owner decisions\n```\n"
-        self.assertEqual(ID.append_decision(f"Intro\n{example}", line),
-                         f"Intro\n{example}\n## Owner decisions\n\n{line}\n")
-        self.assertEqual(ID.append_decision(f"{example}\n## Owner decisions\n\n- a\n", line),
-                         f"{example}\n## Owner decisions\n\n- a\n{line}\n")
+        self.assertEqual(
+            ID.append_decision(f"Intro\n{example}", line),
+            f"Intro\n{example}\n## Owner decisions\n\n{line}\n")
+        self.assertEqual(
+            ID.append_decision(f"{example}\n## Owner decisions\n\n- a\n", line),
+            f"{example}\n## Owner decisions\n\n- a\n{line}\n")
         for body in ("Intro\n```\n## Owner decisions\n", "## Owner decisions\n\n- a\n```\nx\n"):
             with self.subTest(body=body), self.assertRaisesRegex(ID.Refusal, "ends inside a fence"):
                 ID.append_decision(body, line)
         # An unclosed fence after the section's end leaves the section alone.
-        self.assertEqual(ID.append_decision("## Owner decisions\n\n- a\n\n## Notes\n```\n", line),
-                         f"## Owner decisions\n\n- a\n{line}\n\n## Notes\n```\n")
+        self.assertEqual(
+            ID.append_decision("## Owner decisions\n\n- a\n\n## Notes\n```\n", line),
+            f"## Owner decisions\n\n- a\n{line}\n\n## Notes\n```\n")
         # A backtick run whose info string holds a backtick is inline code, so the heading below it counts.
-        self.assertEqual(ID.append_decision("```js```\n\n## Owner decisions\n\n- a\n", line),
-                         f"```js```\n\n## Owner decisions\n\n- a\n{line}\n")
+        self.assertEqual(
+            ID.append_decision("```js```\n\n## Owner decisions\n\n- a\n", line),
+            f"```js```\n\n## Owner decisions\n\n- a\n{line}\n")
         # A tilde fence may hold a backtick in its info string, and still opens, so its heading is an example.
         tilde = "~~~ a`b\n## Owner decisions\n~~~\n"
         self.assertEqual(ID.append_decision(tilde, line), f"{tilde}\n## Owner decisions\n\n{line}\n")
@@ -236,8 +250,11 @@ class Shapes(unittest.TestCase):
                 f"\n## Next\n\n{other}\n")
         self.assertEqual([entry], ID.entries(body))
         self.assertEqual([entry], ID.entries(body.replace("\n", "\r\n")))
-        for held in (f"text\n{other}\n", f"## Owner decisions\n\n{entry}\n\n## Owner decisions\n\n{other}\n",
-                     f"```\n## Owner decisions\n\n{entry}\n```\n"):
+        for held in (
+            f"text\n{other}\n",
+            f"## Owner decisions\n\n{entry}\n\n## Owner decisions\n\n{other}\n",
+            f"```\n## Owner decisions\n\n{entry}\n```\n"
+        ):
             with self.subTest(held=held):
                 self.assertEqual([], ID.entries(held))
 
@@ -269,11 +286,19 @@ class Cli(StubGh):
 
     def test_record_marks_an_answer_that_holds(self):
         (self.stub / "body.txt").write_bytes(b"## Owner decisions\n\n- 2026-10-31: Q: a A: b\n")
-        self.assertEqual((0, ""), self.record("1677", self.write("q.txt", "Rewrite history?"),
-                                              self.write("a.txt", "Not at night"), "--date", "2026-11-01", "--holds"))
-        self.assertEqual("## Owner decisions\n\n- 2026-10-31: Q: a A: b\n"
-                         "- 2026-11-01 (holds): Q: Rewrite history? A: Not at night\n",
-                         (self.stub / "written.bin").read_text(encoding="utf-8"))
+        self.assertEqual(
+            (0, ""),
+            self.record(
+                "1677",
+                self.write("q.txt", "Rewrite history?"),
+                self.write("a.txt", "Not at night"),
+                "--date",
+                "2026-11-01",
+                "--holds"))
+        self.assertEqual(
+            "## Owner decisions\n\n- 2026-10-31: Q: a A: b\n"
+            "- 2026-11-01 (holds): Q: Rewrite history? A: Not at night\n",
+            (self.stub / "written.bin").read_text(encoding="utf-8"))
 
     def test_a_russian_answer_with_an_em_dash_reaches_the_body_byte_for_byte(self):
         (self.stub / "body.txt").write_bytes("Текст.\n".encode("utf-8"))
@@ -304,7 +329,8 @@ class Cli(StubGh):
     def test_unblock_removes_the_label_with_repo_pinned(self):
         self.assertEqual(self.run_main(["unblock", "1677", "paused"]), (0, ""))
         self.assertEqual(
-            self.calls()[1], ["issue", "edit", "1677", "--repo", "acme/widgets", "--remove-label", "paused"]
+            self.calls()[1],
+            ["issue", "edit", "1677", "--repo", "acme/widgets", "--remove-label", "paused"]
         )
         self.assertEqual(self.run_main(["unblock", "1677", "bug"])[0], 2)
 
@@ -314,9 +340,7 @@ class Cli(StubGh):
         calls = self.calls()
         self.assertEqual(calls[1], ["issue", "comment", "9", "--repo", "acme/widgets", "--body-file", "-"])
         self.assertEqual((self.stub / "comment.bin").read_bytes(), "Нет работы — закрываю.\n".encode("utf-8"))
-        self.assertEqual(
-            calls[2], ["issue", "close", "9", "--repo", "acme/widgets", "--reason", "not planned"]
-        )
+        self.assertEqual(calls[2], ["issue", "close", "9", "--repo", "acme/widgets", "--reason", "not planned"])
 
     def test_an_issue_whose_work_landed_closes_as_completed(self):
         comment = self.write("interview/9-close.txt", "Every part landed.\n")
@@ -364,8 +388,9 @@ class Cli(StubGh):
         cases = {
             "no --run": ([], self.write("interview/a.txt", "No work.")),
             "outside the run": (["--run", RUN], self.write("elsewhere.txt", "No work.", under=self.dir)),
-            "a sibling with the run's name as a prefix": (["--run", RUN], self.write(
-                f"{RUN}-other.txt", "No work.", under=self.run_path.parent)),
+            "a sibling with the run's name as a prefix": (
+                ["--run", RUN],
+                self.write(f"{RUN}-other.txt", "No work.", under=self.run_path.parent)),
             "over the cap": (["--run", RUN], self.write("interview/b.txt", "x" * (ID.COMMENT_LIMIT + 1))),
             "empty": (["--run", RUN], self.write("interview/c.txt", " \n")),
         }
@@ -395,13 +420,27 @@ class Cli(StubGh):
             with self.subTest(case=name):
                 if given is None:
                     code, err = self.run_main(["close", "9", "--comment-file", comment, "--run-dir", str(elsewhere)])
-                    record = self.run_main(["record", "9", "--question-file", question, "--answer-file", answer,
-                                            "--run-dir", str(elsewhere)])
+                    record = self.run_main([
+                        "record",
+                        "9",
+                        "--question-file",
+                        question,
+                        "--answer-file",
+                        answer,
+                        "--run-dir",
+                        str(elsewhere)])
                 else:
                     run, path = given
                     code, err = self.run_main(["close", "9", "--comment-file", path, "--run", run])
-                    record = self.run_main(["record", "9", "--question-file", question, "--answer-file", answer,
-                                            "--run", run])
+                    record = self.run_main([
+                        "record",
+                        "9",
+                        "--question-file",
+                        question,
+                        "--answer-file",
+                        answer,
+                        "--run",
+                        run])
                 self.assertEqual((2, 2), (code, record[0]))
                 self.assertEqual(self.calls(), [])
 
@@ -471,8 +510,15 @@ class Cli(StubGh):
 
     def test_a_missing_run_is_refused_before_gh_runs(self):
         code, err = self.run_main(
-            ["record", "5", "--question-file", self.write("q", "q"), "--answer-file", self.write("a", "a"),
-             "--run", "20261101-230000"]
+            [
+                "record",
+                "5",
+                "--question-file",
+                self.write("q", "q"),
+                "--answer-file",
+                self.write("a", "a"),
+                "--run",
+                "20261101-230000"]
         )
         self.assertEqual(code, 2)
         self.assertIn("state.json is missing", err)
@@ -489,9 +535,10 @@ class Cli(StubGh):
 
     def test_the_default_date_is_today(self):
         (self.stub / "body.txt").write_text("x\n", encoding="utf-8")
-        self.record("5", self.write("q", "q"), self.write("a", "a"))
+        with mock.patch.object(ID, "date", mock.Mock(wraps=date, today=lambda: date(2026, 11, 3))):
+            self.record("5", self.write("q", "q"), self.write("a", "a"))
         written = (self.stub / "written.bin").read_text(encoding="utf-8")
-        self.assertIn(f"- {date.today().isoformat()}: Q: q A: a", written)
+        self.assertIn("- 2026-11-03: Q: q A: a", written)
 
     def test_a_crlf_body_keeps_crlf(self):
         question, answer = self.write("q", "q"), self.write("a", "a")
@@ -552,8 +599,9 @@ class SyncRowChild(unittest.TestCase):
         with mock.patch.object(ID.subprocess, "run", return_value=done) as run:
             self.assertIsNone(ID.sync_row("1677"))
         argv, kwargs = run.call_args.args[0], run.call_args.kwargs
-        self.assertEqual([Path(ID.__file__).with_name("dispatch_board.py"), "tasks", "sync", "1677"],
-                         [Path(argv[1]), *argv[2:]])
+        self.assertEqual(
+            [Path(ID.__file__).with_name("dispatch_board.py"), "tasks", "sync", "1677"],
+            [Path(argv[1]), *argv[2:]])
         self.assertEqual(ID.ROOT, kwargs["cwd"])
         refused = mock.Mock(returncode=2, stderr=b"refused: no list\n")
         with mock.patch.object(ID.subprocess, "run", return_value=refused):
@@ -565,7 +613,7 @@ class SyncRowChild(unittest.TestCase):
 
 
 class PathWhichParity(unittest.TestCase):
-    # issue_decisions keeps its own copy so it imports nothing of the dispatcher's; the two must answer alike.
+    # issue_decisions keeps its own copy, since it loads the dispatcher only to judge a text's names.
     def test_both_copies_bound_a_child_alike(self):
         import dispatch_board
         self.assertEqual(dispatch_board.CHILD_TIMEOUT, ID.CHILD_TIMEOUT)
