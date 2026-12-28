@@ -183,6 +183,10 @@ application asks which platform it is on.
 > **Superseded in part on 2026-12-25.** The renewal bullet's "read from the token's `exp` claim" is overtaken by
 > `docs/client-architecture.md` §2: the life is `exp` less `iat`, counted from receipt. The bullet is kept as written.
 
+> **Superseded in part on 2026-12-28.** `docs/client-architecture.md` §2 also overtakes what the renewal bullet says of
+> the schedule and of the next protected action: the renewal point is kept by the clock, a 401 tries a silent renewal
+> before any sign-in page, and an interactive sign-in sends `prompt=login`. The bullet is kept as written.
+
 ### 4.2 Native strategy
 
 - Client: a new `mobile-app` public client, added by the backend PR in §9.
