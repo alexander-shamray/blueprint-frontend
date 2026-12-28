@@ -58,6 +58,7 @@ capacitor.config.ts    the one file that decides what `cap sync` writes into bot
 .harness/              the harness's config, manifest and shared rules
 tools/                 token-usage/ — the report on where a session's tokens go;
                        lockfile-check/ — CI's hold of package-lock.json to the registry;
+                       installed-check/ — CI's hold of what `npm ci` installed to that lockfile;
                        packages/ — the packages' version, peers and consumer check;
                        e2e-reach/ — whether a pull request's `e2e` run tests anything;
                        e2e-shards/ — which specs each `e2e` shard runs, by their measured time;

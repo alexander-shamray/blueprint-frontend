@@ -163,6 +163,11 @@ jobs:
           # copy is the pull request's own to relax.
           check="$RUNNER_TEMP/lockfile_check.py"
           git show "$BASE_SHA:tools/lockfile-check/lockfile_check.py" > "$check"
+          # The installed check's too, or the head's while the base has none, as in the audit job.
+          tree=tools/installed-check/installed_check.py
+          from="$BASE_SHA"
+          git cat-file -e "$BASE_SHA:$tree" || from="$HEAD_SHA"
+          git show "$from:$tree" > "$RUNNER_TEMP/installed_check.py"
           installed=""
           for sha in "${shas[@]}"; do
             echo "::group::$sha"
@@ -170,7 +175,9 @@ jobs:
             lock=$(git rev-parse "$sha:package-lock.json")
             if [ "$lock" != "$installed" ]; then
               python "$check" package-lock.json
+              python "$RUNNER_TEMP/installed_check.py" settings
               npm ci
+              python "$RUNNER_TEMP/installed_check.py" installed
               installed="$lock"
             fi
             npm run lint
@@ -219,11 +226,21 @@ jobs:
             check="$RUNNER_TEMP/lockfile_check.py"
           fi
           python "$check" package-lock.json
-      # After the verdict above, which no change to the suite can move.
-      - name: Test the lockfile check
-        working-directory: tools/lockfile-check
-        run: python -m unittest
-      # After the lockfile check, so nothing is installed before it.
+      # tools/installed-check/README.md owns what both of its runs refuse. The base commit's copy
+      # judges, as above; a base with none is the one the pull request adding the check has.
+      - name: The root .npmrc sets nothing that narrows the install or the audit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          check=tools/installed-check/installed_check.py
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:$check"; then
+            git show "$BASE_SHA:$check" > "$RUNNER_TEMP/installed_check.py"
+            echo "judging with the check as of $BASE_SHA"
+          else
+            cp "$check" "$RUNNER_TEMP/installed_check.py"
+          fi
+          python "$RUNNER_TEMP/installed_check.py" settings
+      # After the two checks, so nothing is installed before them.
       - name: The npm package.json declares
         run: |
           v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
@@ -236,6 +253,8 @@ jobs:
             echo "::error::npm ci installed a deprecated package - override it in package.json"
             exit 1
           fi
+      - name: What npm ci installed is what package-lock.json names
+        run: python "$RUNNER_TEMP/installed_check.py" installed
       - name: Audit production dependencies at high, and the whole tree at any severity
         run: |
           npm audit --omit=dev --json > audit.json || true
@@ -298,6 +317,13 @@ jobs:
             printf '%s\n' "$found" | grep -q "^$id"$'\t' || echo "::warning::$id is allowed but no longer reported - delete its row"
           done <<< "$ALLOWED"
           exit "$failed"
+      # Last, so no code of the head's runs before a verdict it could move.
+      - name: Test the lockfile check
+        working-directory: tools/lockfile-check
+        run: python -m unittest
+      - name: Test the installed check
+        working-directory: tools/installed-check
+        run: python -m unittest
 
   # Whether `e2e-shard` runs: tools/e2e-reach/README.md owns the rule, and a pull request is judged
   # by its base's copy, as `audit` judges the lockfile, so it cannot edit its own run away. Depth 2
