@@ -509,9 +509,11 @@ export class AssistantConversation {
       // A call that waited behind a slow one runs only if its turn is still the
       // conversation's running turn: after a cancel, a start over, or a new message
       // since, it would navigate for a turn nobody is waiting on. Forgotten and not
-      // marked, because a turn lost sight of may still be waiting for it.
+      // marked, because a turn lost sight of may still be waiting for it; what it already
+      // came to is kept, so that a later read sends it and does not run it again.
       if (this.state.id !== id || !this.state.running || this.sends !== sent) {
-        this.calls.delete(call.callId);
+        if (known === undefined) this.calls.delete(call.callId);
+        else this.calls.set(call.callId, known);
         return;
       }
       const outcome = known ?? (await this.tools.run(call.name, call.input));
