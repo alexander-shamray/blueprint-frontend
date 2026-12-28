@@ -12,7 +12,7 @@ change.
 
 ## What enforces what
 
-Three configuration files and a gate, and they do not overlap. The question is
+Three configuration files and two gates, and they do not overlap. The question is
 never "which one" but "which of these, and why not the others".
 
 | | |
@@ -21,7 +21,8 @@ never "which one" but "which of these, and why not the others".
 | `eslint.config.js` | Rules about the *program* rather than its layout: the import boundaries, the `app` selector prefixes, the Angular template accessibility set, that every template string is marked for translation, and how long a file may grow |
 | `.editorconfig` | What an editor applies before either runs: UTF-8, two-space indent, final newline, trimmed trailing whitespace, and `quote_type = single` for `.ts` |
 | [`.github/comment-gate/`](../.github/comment-gate/README.md) | The lines a pull request adds: how long a comment block runs, what a comment may not name, how much TypeScript comment is added against code, and the width of Markdown prose |
-| this file | Everything none of the four can express — and it is most of what follows |
+| [`.github/list-shape-gate/`](../.github/list-shape-gate/README.md) | The shape of a list in TypeScript and Python, which [`docs/harness/list-shape.md`](harness/list-shape.md) rules on; its `config.json` declares the whole tree clean, so every file it reads is judged whole, a new one included |
+| this file | Everything none of the five can express — and it is most of what follows |
 
 **Prettier is not in `npm run lint`, and nothing in CI checks formatting.**
 `ng lint` runs ESLint only and `package.json` has no `format` script, so every
