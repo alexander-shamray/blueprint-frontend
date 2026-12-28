@@ -1,7 +1,7 @@
 """`/review-branch`'s editing boundary, held against this checkout's own tree.
 
 `docs/harness-local.md` *Residuals* argues it. Needs git on PATH.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_review_branch_frontend.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_review_branch_frontend.py'
 """
 
 import re

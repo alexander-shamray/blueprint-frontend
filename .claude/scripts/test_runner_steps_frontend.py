@@ -1,7 +1,7 @@
 """That `.harness/config.json`'s `runner_steps` still name steps the workflows have, and which they leave out.
 
 `docs/commands/ship.md`, *Step 6: the runner*, owns what may be named; `gh-checks-rerun.sh` matches an entry.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_runner_steps_frontend.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_runner_steps_frontend.py'
 """
 
 import json

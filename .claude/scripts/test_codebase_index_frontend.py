@@ -1,7 +1,7 @@
 """How this repository starts the code-index server, and the CLI's pin.
 
 `docs/harness-local.md` *Residuals* says why these cases are local.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_codebase_index_frontend.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_codebase_index_frontend.py'
 """
 
 import json

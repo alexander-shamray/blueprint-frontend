@@ -1,7 +1,7 @@
 """That `.harness/config.json` adds no `Edit` deny, and what the rendered settings leave editable.
 
 `docs/harness-local.md` *Residuals* argues it.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_settings_frontend.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_settings_frontend.py'
 """
 
 import fnmatch

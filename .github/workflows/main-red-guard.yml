@@ -97,7 +97,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       # A merge ref GitHub has not rebuilt since the last push merges an older head, whose green
       # says nothing of this one.
@@ -145,7 +145,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       # The e2e verdict asked as ci.yml asked it on this merge, by the base's copy; the guard
       # decides by `main`'s, so no pull request edits its own guard away and none runs one too old
@@ -213,7 +213,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: The cause's own check
         env:

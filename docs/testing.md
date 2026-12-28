@@ -69,15 +69,15 @@ fails in CI.
 
 **The harness suite needs bash, grep, git, jq, **Node** (`test_mcp_launch.py`
 runs the MCP launcher; the runners ship it, and `.nvmrc` pins the project's)
-and **Python 3.12**.** How you
-reach that interpreter is a local choice: `py -3.12` works on Windows and
+and **Python 3.14**.** How you
+reach that interpreter is a local choice: `py -3.14` works on Windows and
 exists nowhere else, `python` or `python3` elsewhere. **CI does not make that
-choice** — `actions/setup-python` puts 3.12 on PATH on every runner, and the
+choice** — `actions/setup-python` puts 3.14 on PATH on every runner, and the
 `harness` job invokes the suite as `python` wherever it runs it, so a
 developer reproducing CI runs `python` whatever their platform. **That
 Python's SQLite must be 3.37 or later, built with FTS5** (#140): the
 index-refresh cases build full-text tables and read `PRAGMA table_list`, and
-a 3.12 on Linux can be linked against an older system SQLite. Those cases
+a 3.14 on Linux can be linked against an older system SQLite. Those cases
 assert the version in their set-up, so on such a host every one of them fails
 there, naming the cause rather than failing on a missing table;
 `python -c "import sqlite3;
@@ -95,9 +95,9 @@ and `${var,,}`; it reads the scripts' text rather than running them, and the
 macOS runner executes them as well (below).
 
 **On a Windows host the whole harness suite is slow, so run the module a
-change touches**: `py -3.12 -m unittest discover -s .claude/scripts -p
+change touches**: `py -3.14 -m unittest discover -s .claude/scripts -p
 '<module>.py'`, or the whole of it in parallel shards, as CI does:
-`py -3.12 .claude/scripts/shard-harness-suite.py`. Most of a local run is
+`py -3.14 .claude/scripts/shard-harness-suite.py`. Most of a local run is
 `git` and Git Bash processes starting
 (alexander-shamray/blueprint-frontend#259), and the suite the harness sync
 delivers is larger than the one that issue measured (2,089 s on one Windows
@@ -118,7 +118,7 @@ every host that installed it unpinned. The version is
 
 ```bash
 # python -m pip elsewhere
-py -3.12 -m pip install --require-hashes \
+py -3.14 -m pip install --require-hashes \
     -r docs/codebase-index-requirements.txt
 ```
 
@@ -157,7 +157,7 @@ rather than `gh`, so a branch can run it once its pull request exists
 
 ```bash
 git fetch origin main
-py -3.12 .github/commit-gate/commit_gate.py --pr <n> origin/main HEAD
+py -3.14 .github/commit-gate/commit_gate.py --pr <n> origin/main HEAD
 ```
 
 Its own suite runs in the workflow that enforces it (`python -m unittest` in
@@ -173,9 +173,9 @@ working tree holds them, which is how a sweep checks a directory:
 
 ```bash
 git fetch origin main
-py -3.12 .github/comment-gate/comment_gate.py --base origin/main
-py -3.12 .github/comment-gate/comment_gate.py --tree <path>
-py -3.12 -m unittest discover -s .github/comment-gate
+py -3.14 .github/comment-gate/comment_gate.py --base origin/main
+py -3.14 .github/comment-gate/comment_gate.py --tree <path>
+py -3.14 -m unittest discover -s .github/comment-gate
 ```
 
 A local run is handed no title and no labels, so it can refuse a `docs` or a
@@ -186,8 +186,8 @@ gate reads and refuses is [its README](../.github/comment-gate/README.md)'s.
 reads and pipes in:
 
 ```bash
-py -3.12 -m unittest discover -s .github/issue-form-gate
-gh label list --limit 1000 --json name | py -3.12 .github/issue-form-gate/issue_form_gate.py
+py -3.14 -m unittest discover -s .github/issue-form-gate
+gh label list --limit 1000 --json name | py -3.14 .github/issue-form-gate/issue_form_gate.py
 ```
 
 What it reads and claims is [its README](../.github/issue-form-gate/README.md)'s.

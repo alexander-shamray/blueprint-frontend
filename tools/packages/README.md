@@ -7,7 +7,7 @@ consumers read.
 
 ```bash
 npm run build:packages
-py -3.12 tools/packages/packages.py stamp 1.2.3
+py -3.14 tools/packages/packages.py stamp 1.2.3
 bash tools/packages/consume.sh
 ```
 

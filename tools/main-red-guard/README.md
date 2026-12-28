@@ -9,7 +9,7 @@ runs that difference once at merge time instead, on the pull request's merge
 ref, and `/ship` step 6 lands only on its green.
 
 ```bash
-cd tools/main-red-guard && py -3.12 -m unittest      # its suite
+cd tools/main-red-guard && py -3.14 -m unittest      # its suite
 ```
 
 **Who starts it.** `.github/workflows/main-red-guard.yml` is started by

@@ -34,7 +34,7 @@ Selected by what the diff touched:
   file the toolchain reads (`package.json`, `angular.json`, `tsconfig*.json`,
   `eslint.config.js`, `.prettierrc`). Each run of a mode past the
   install check appends its wall time to the harness timings record, which
-  `py -3.12 .claude/scripts/harness_timings.py report` reads; a failed record
+  `py -3.14 .claude/scripts/harness_timings.py report` reads; a failed record
   never changes the exit. A docs-only change runs `fast` or nothing and says
   which. **A new worktree has no `node_modules`**: run
   `npm ci` there once first, since the helper refuses a checkout without its

@@ -8,8 +8,8 @@ poison, and `main-red-guard.yml` is such a workflow by design
 (`tools/main-red-guard/README.md`, *The base decides*).
 
 ```bash
-cd tools/cache-scope && py -3.12 -m unittest      # its suite
-py -3.12 tools/cache-scope/cache_scope.py         # the gate
+cd tools/cache-scope && py -3.14 -m unittest      # its suite
+py -3.14 tools/cache-scope/cache_scope.py         # the gate
 ```
 
 **The claim: a workflow that can check out a commit its event does not name,

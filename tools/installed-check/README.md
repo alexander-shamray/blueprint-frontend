@@ -7,9 +7,9 @@ a tarball's URL, and the root `.npmrc`. This check judges the settings before
 the install, and what was installed after it (#1033, #1005).
 
 ```bash
-py -3.12 tools/installed-check/installed_check.py settings    # before `npm ci`
-py -3.12 tools/installed-check/installed_check.py installed   # after it, before a package is loaded
-cd tools/installed-check && py -3.12 -m unittest              # its suite
+py -3.14 tools/installed-check/installed_check.py settings    # before `npm ci`
+py -3.14 tools/installed-check/installed_check.py installed   # after it, before a package is loaded
+cd tools/installed-check && py -3.14 -m unittest              # its suite
 ```
 
 Each takes the directory to judge as a second argument, the current one by

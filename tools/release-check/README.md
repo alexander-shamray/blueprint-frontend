@@ -11,11 +11,11 @@ release's hosts. `docs/client-architecture.md` §12, *A release build's hosts
 are generated, not committed*, owns why the hosts arrive that way.
 
 ```bash
-py -3.12 tools/release-check/release_check.py environment         # write the release environment
+py -3.14 tools/release-check/release_check.py environment         # write the release environment
 npm run build:release                                             # then build with it
-py -3.12 tools/release-check/release_check.py hosts dist/blueprint-frontend/browser
-py -3.12 tools/release-check/release_check.py csp dist/blueprint-frontend/browser/index.html
-cd tools/release-check && py -3.12 -m unittest                    # its suite
+py -3.14 tools/release-check/release_check.py hosts dist/blueprint-frontend/browser
+py -3.14 tools/release-check/release_check.py csp dist/blueprint-frontend/browser/index.html
+cd tools/release-check && py -3.14 -m unittest                    # its suite
 ```
 
 A native release then runs `npx cap sync`, which copies that build into

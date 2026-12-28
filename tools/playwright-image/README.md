@@ -7,8 +7,8 @@ came from the Ubuntu mirror on every run, and one slow mirror held a shard for
 together, so both workflows start it instead and ask no mirror for anything.
 
 ```bash
-py -3.12 tools/playwright-image/playwright_image.py   # prints the image, or refuses the pin
-cd tools/playwright-image && py -3.12 -m unittest     # its suite
+py -3.14 tools/playwright-image/playwright_image.py   # prints the image, or refuses the pin
+cd tools/playwright-image && py -3.14 -m unittest     # its suite
 bash tools/playwright-image/start.sh                  # a workflow job's step, after `npm ci`
 ```
 

@@ -1,7 +1,7 @@
 """The class map admits every tracked path, so no tree sits outside the contract.
 
 `docs/change-locality.md` section 3 cites the map. Needs git on PATH.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_class_map_frontend.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_class_map_frontend.py'
 """
 
 import re

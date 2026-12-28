@@ -11,7 +11,7 @@ cannot see a leg that is missing from the workflow. This suite reads the
 workflow and holds the legs to what the runner cannot.
 
 ```bash
-cd tools/harness-slices && py -3.12 -m unittest      # its suite
+cd tools/harness-slices && py -3.14 -m unittest      # its suite
 ```
 
 **The claim: the Windows legs are slices 1 to N of one N, with N above 1,
