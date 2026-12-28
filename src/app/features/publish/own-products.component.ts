@@ -694,7 +694,7 @@ export class OwnProductsComponent {
     const identity = this.priceIdentities.get(productId);
     if (unapplied === null) this.finishPricing(productId);
     else this.retirePriceId(productId);
-    if (unapplied !== null && identity) this.toldNotApplied.add(identity);
+    if (unapplied?.kind === 'idReused' && identity) this.toldNotApplied.add(identity);
     this.actionErrorSignal.set(unapplied);
     this.catalogRefresh.request();
   }

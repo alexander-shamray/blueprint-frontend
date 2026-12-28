@@ -1150,6 +1150,21 @@ describe('OwnProductsComponent', () => {
         expect(page().priceControl.value).toBe(100);
       });
 
+      it('still says an amount was not applied when already_committed landed first and could not say so', async () => {
+        const [first, second] = await pressTwice();
+
+        first.flush(conflict('command.already_committed'), CONFLICT);
+        await settle();
+        await rereadAt(1);
+        expect(page().actionError()?.kind).toBe('alreadyCommitted');
+        second.flush(conflict('command.id_reused'), CONFLICT);
+        await settle();
+
+        expect(page().actionError()?.kind).toBe('idReused');
+        expect(page().pricing()).toBe('a');
+        await rereadAt(1);
+      });
+
       it('closes the editor on already_committed when the other amount went out under an id since released', async () => {
         await listed(product('a'));
         const press = (amount: number) => {
