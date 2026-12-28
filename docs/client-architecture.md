@@ -138,11 +138,12 @@ as the native strategy does for an unreachable realm (#661).
 > called while somebody is signed in tries the silent renewal first, and `ReplayOnce` (§22) sends the refused command
 > again without a redirect.
 
-*What a renewal may not do.* It is not begun offline, where it could only time out over an expired token and sign the
-customer out; it stays due until the network returns. A network that is reported up and does not yet answer still ends
-an expired session at the library's time-out. A renewal answered for another subject, signed in from another tab, ends
-the session here rather than send a waiting command as somebody else. How late a browser's timer runs after a sleep
-was read about and not measured.
+*What a renewal may not do.* One that falls due offline is not begun, since it could only time out over an expired
+token and sign the customer out; it stays due until the network returns. The one `signIn()` makes is not held back so,
+since a browser that wrongly reports itself offline would then never let anybody sign in again. A network that is
+reported up and does not yet answer still ends an expired session at the library's time-out. A renewal answered for
+another subject, signed in from another tab, ends the session here rather than send a waiting command as somebody
+else. How late a browser's timer runs after a sleep was read about and not measured.
 
 *The answer is taken from this origin only.* The library's listener for the iframe's message does not refuse another
 origin, so a page that opened the shop could post `login_required` and end the session. `WebAuthStrategy` stops such a
