@@ -40,12 +40,13 @@ describe('OrdersApi', () => {
     request.flush({ items: [], nextCursor: null });
   });
 
-  it('asks the browser to store neither read, since what a customer bought is theirs alone', () => {
+  it('asks the browser to store no read, since what a customer bought is theirs alone', () => {
     api.list(null).subscribe();
     api.get('o1').subscribe();
+    api.stream('o1').subscribe();
     const reads = controller.match(() => true);
 
-    expect(reads.map((r) => r.request.cache)).toEqual(['no-store', 'no-store']);
+    expect(reads.map((r) => r.request.cache)).toEqual(['no-store', 'no-store', 'no-store']);
     reads.forEach((r) => r.flush(null));
   });
 

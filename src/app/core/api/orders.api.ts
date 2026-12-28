@@ -61,6 +61,7 @@ export class OrdersApi {
       return this.http
         .get(`${this.base}/${segment}/events`, {
           headers,
+          ...UNSTORED,
           observe: 'events',
           reportProgress: true,
           responseType: 'text',
