@@ -58,7 +58,7 @@ through the library, as `e2e/native-stream.mts` drives a WebView. Node prints a
 | `scenarios.ts` | The scenarios, and `NOT_CAUSED`: each failure #628 asks after that none causes, with why |
 | `runner.ts` | The order, the quiet start, `--matrix` and the verdict line |
 | `game-day.mts` | The command line, and the browser |
-| `harness-suite.mts` | The suite, run by `.github/workflows/game-day.yml` on a pull request that touches a path its `paths` filter names |
+| `harness-suite.mts` | The suite, run by `ci.yml`'s `web` job |
 
 ## A scenario
 
