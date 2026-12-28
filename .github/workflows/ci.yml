@@ -170,11 +170,8 @@ jobs:
           # copy is the pull request's own to relax.
           check="$RUNNER_TEMP/lockfile_check.py"
           git show "$BASE_SHA:tools/lockfile-check/lockfile_check.py" > "$check"
-          # The installed check's too, or the head's while the base has none, as in the audit job.
-          tree=tools/installed-check/installed_check.py
-          from="$BASE_SHA"
-          git cat-file -e "$BASE_SHA:$tree" || from="$HEAD_SHA"
-          git show "$from:$tree" > "$RUNNER_TEMP/installed_check.py"
+          # The installed check's too, as in the audit job.
+          git show "$BASE_SHA:tools/installed-check/installed_check.py" > "$RUNNER_TEMP/installed_check.py"
           installed=""
           for sha in "${shas[@]}"; do
             echo "::group::$sha"
@@ -234,14 +231,15 @@ jobs:
           fi
           python "$check" package-lock.json
       # tools/installed-check/README.md owns what both of its runs refuse. The base commit's copy
-      # judges, as above; a base with none is the one the pull request adding the check has.
+      # judges, as above.
       - name: The root .npmrc sets nothing that narrows the install or the audit
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           check=tools/installed-check/installed_check.py
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:$check"; then
-            git show "$BASE_SHA:$check" > "$RUNNER_TEMP/installed_check.py"
+          if [ -n "$BASE_SHA" ]; then
+            git show "$BASE_SHA:$check" > "$RUNNER_TEMP/installed_check.py" \
+              || { echo "::error::$BASE_SHA carries no $check"; exit 1; }
             echo "judging with the check as of $BASE_SHA"
           else
             cp "$check" "$RUNNER_TEMP/installed_check.py"
