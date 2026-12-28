@@ -42,6 +42,12 @@ export abstract class AuthService {
   abstract signOut(): Promise<void>;
   /** Null when signed out. Callers attach it; nobody stores it. */
   abstract accessToken(): string | null;
+  /**
+   * What a gateway request waits for before it reads `accessToken()`: the renewal of a
+   * token already expired, or null to go at once. Never rejects. Web only; native answers
+   * the 401 from its stored credential instead (client-architecture.md §2, §12).
+   */
+  renewal?(): Promise<void> | null;
   abstract user(): Signal<CurrentUser | null>;
   /**
    * Whether this device holds a credential it would restore without a sign-in.

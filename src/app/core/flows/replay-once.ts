@@ -19,8 +19,8 @@ export interface Refused {
 
 /**
  * Spec §6's 401 row: sign in, then send what was refused again, once
- * (`docs/client-architecture.md` §22). Only native reaches the replay: on the web
- * `signIn()` is a redirect the page does not survive (spec §4.1, §4.2).
+ * (`docs/client-architecture.md` §22). On the web only a silent renewal reaches the
+ * replay: past it, `signIn()` is a redirect the page does not survive (spec §4.1).
  */
 export class ReplayOnce {
   /**
