@@ -8,7 +8,7 @@ import { DisplayError, mapError } from '@core/errors/error-mapper';
 import { RateLimitView } from '@core/errors/rate-limit';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ReencodeImage } from './image-reencoder';
-import { ImagePickError, ImageSource, unreadable } from './image-source';
+import { ImagePickError, ImageSource } from './image-source';
 
 /**
  * Where the chosen image is. `uploading` covers the re-encoding and both hops, the BFF's issue and the store's PUT;
@@ -58,7 +58,7 @@ export class ImageUpload {
   readonly key = this.keyState.asReadonly();
   /** The BFF's refusal of the upload request, other than a 400's field messages. */
   readonly error = this.errorState.asReadonly();
-  /** A 400's messages for the image, under the control as a field's are. */
+  /** A 400's messages for the image, or the client's own for one it could not draw, under the control as a field's are. */
   readonly fieldErrors = this.fieldErrorsState.asReadonly();
   /** The device's refusal of the last pick, shown under the image; null after a dismissal. */
   readonly pickRefusal = this.pickRefusalState.asReadonly();
@@ -110,7 +110,7 @@ export class ImageUpload {
     } catch {
       if (upload !== this.uploads) return;
       this.chosenState.set({ name: picked.name, status: 'refused' });
-      this.fieldErrorsState.set([unreadable()]);
+      this.fieldErrorsState.set([$localize`:@@image.undrawable:This file could not be read as an image.`]);
       return;
     }
     if (upload === this.uploads) this.upload(clean);
