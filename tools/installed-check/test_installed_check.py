@@ -174,11 +174,25 @@ class Checkout(Tree):
         for name, job in judged:
             with self.subTest(workflow=name, job=job):
                 text = self.jobs(WORKFLOWS / name)[job]
-                self.assertRegex(text, r"(?s)installed_check\.py\"? settings\n.*\bnpm ci\b")
-                after = re.split(r"\bnpm ci\b", text)[-1]
-                before_any_package = re.split(r"installed_check\.py\"? installed\n", after)
-                self.assertEqual(2, len(before_any_package))
-                self.assertNotRegex(before_any_package[0], r"\b(npm (run|test|audit)|npx|node)\b")
+                self.assertTrue(self.judged(text))
+
+    def judged(self, text):
+        """Whether the job judges its settings, installs once, and judges the tree before any other command of npm's."""
+        # The command, not the words: a step's name says them too.
+        parts = re.split(r"^ *(?:- run: )?npm ci\b", text, flags=re.MULTILINE)
+        if len(parts) != 2 or not re.search(r"installed_check\.py\"? settings$", parts[0], re.MULTILINE):
+            return False
+        between, *rest = re.split(r"installed_check\.py\"? installed$", parts[1], flags=re.MULTILINE)
+        return len(rest) == 1 and not re.search(r"\b(npm (run|test|audit)|npx|node)\b", between)
+
+    def test_a_step_moved_out_of_that_order_is_seen(self):
+        settings, install, tree = ("      - run: python3 installed_check.py settings\n", "      - run: npm ci\n",
+                                   "      - name: What npm ci installed\n        run: python installed_check.py installed\n")
+        self.assertTrue(self.judged(settings + install + tree))
+        for steps in (install + settings + tree, install + tree + settings, settings + tree + install,
+                      settings + install, settings + install + "      - run: npx cap sync\n" + tree):
+            with self.subTest(steps=steps):
+                self.assertFalse(self.judged(steps))
 
 
 if __name__ == "__main__":
