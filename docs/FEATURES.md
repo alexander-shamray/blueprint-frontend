@@ -67,8 +67,9 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
   permission (§3,
   [`publish.page.ts`](../src/app/features/publish/publish.page.ts)).
 - A product's image comes from a file on the web, or the camera or photo
-  library in the native app, and goes straight to the object store (§11,
-  [`image-source.ts`](../src/app/features/publish/image-source.ts)).
+  library in the native app, is re-encoded so that it carries no location, and
+  goes straight to the object store (§11, §12,
+  [`image-reencoder.ts`](../src/app/features/publish/image-reencoder.ts)).
 - The seller's own list, drafts and withdrawn products included, to reprice or
   withdraw; a withdrawal asks once more, since nothing undoes it (§12,
   [`own-products.component.ts`](../src/app/features/publish/own-products.component.ts)).
