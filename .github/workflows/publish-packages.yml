@@ -41,7 +41,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # As in ci.yml's `audit` job, with the checkout's own copies, since this runs on main alone.
+      - name: The lockfile and the npm settings are ones that may be installed from
+        run: |
+          python tools/lockfile-check/lockfile_check.py package-lock.json
+          python tools/installed-check/installed_check.py settings
       - run: npm ci
+      - name: What npm ci installed is what package-lock.json names
+        run: python tools/installed-check/installed_check.py installed
       - run: npm test
       - run: npm run build:packages
       - name: Stamp the version

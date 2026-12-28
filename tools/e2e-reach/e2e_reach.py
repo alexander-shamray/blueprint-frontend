@@ -19,6 +19,7 @@ TREES = (
     "android/",
     "docs/",
     "ios/",
+    "tools/installed-check/",
     "tools/lockfile-check/",
     "tools/token-usage/",
 )
