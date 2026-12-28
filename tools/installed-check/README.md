@@ -47,8 +47,9 @@ It is refused when:
 | an entry is not in the lockfile | npm resolved it for itself, or read another file |
 | the lockfile's entry was not installed, and is neither `optional` nor `devOptional` | the install was narrowed |
 
-**npm's record leaves out an optional package built for another platform**, so
-such an entry passes unjudged. On this tree every other entry of the lockfile
+**npm's record leaves out an optional package built for another platform, and
+one whose fetch or hash failed**, so such an entry passes unjudged: nothing of
+it is in the tree. On this tree every other entry of the lockfile
 is in the record, with those four fields equal. What an install on macOS or
 Windows adds is therefore not read on CI's Linux; the lockfile check, which
 reads every entry whatever its platform, is what judges it.

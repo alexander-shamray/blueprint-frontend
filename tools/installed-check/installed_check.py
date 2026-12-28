@@ -64,7 +64,7 @@ def install_refusals(locked, installed):
         integrity = entry.get("integrity")
         if not isinstance(integrity, str) or not integrity.strip():
             found.append(f"{where}: installed with no `integrity`")
-    # npm leaves out an optional package built for another platform, and nothing else.
+    # npm leaves out an optional package built for another platform, or one that failed to install.
     found += [f"{where}: in the lockfile and not installed, and it is not optional"
               for where, entry in locked.items()
               if where not in installed and True not in (entry.get("optional"), entry.get("devOptional"))]
