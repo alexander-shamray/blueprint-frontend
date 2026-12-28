@@ -17,6 +17,22 @@ export interface ProblemDetails {
   readonly errors?: Readonly<Record<string, readonly string[]>>;
 }
 
+/**
+ * The problem in an error's body, or an empty one. A `responseType: 'text'` request
+ * keeps the body as the string it arrived in, so a string is parsed first.
+ */
+export function readProblemDetails(body: unknown): ProblemDetails {
+  let read = body;
+  if (typeof body === 'string') {
+    try {
+      read = JSON.parse(body);
+    } catch {
+      return {};
+    }
+  }
+  return isProblemDetails(read) ? read : {};
+}
+
 export function isProblemDetails(body: unknown): body is ProblemDetails {
   return typeof body === 'object' && body !== null && !Array.isArray(body);
 }

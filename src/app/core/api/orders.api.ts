@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse, HttpEventType, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEventType, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, catchError, concatMap, defer, from, throwError } from 'rxjs';
+import { EMPTY, Observable, concatMap, defer, from } from 'rxjs';
 import { ENVIRONMENT } from '../config/environment.token';
 import { OrderStreamEvent, readOrderEvents } from './order-events';
 import { noSuchOrder, orderPathSegment } from './order-path';
@@ -78,30 +78,7 @@ export class OrdersApi {
             consumed = read.consumed;
             return from(read.events);
           }),
-          catchError((failure: unknown) => throwError(() => asProblem(failure))),
         );
     });
-  }
-}
-
-/**
- * A text response keeps an error's body as the string it arrived in, so the
- * problem details `mapError` reads would be lost; they are parsed back to the
- * object any other call's error carries.
- */
-function asProblem(failure: unknown): unknown {
-  if (!(failure instanceof HttpErrorResponse) || typeof failure.error !== 'string') return failure;
-
-  try {
-    const body: unknown = JSON.parse(failure.error);
-    return new HttpErrorResponse({
-      error: body,
-      headers: failure.headers,
-      status: failure.status,
-      statusText: failure.statusText,
-      url: failure.url ?? undefined,
-    });
-  } catch {
-    return failure;
   }
 }
