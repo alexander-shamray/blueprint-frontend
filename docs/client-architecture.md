@@ -130,6 +130,20 @@ as the native strategy does for an unreachable realm (#661).
 > never renewed. Both strategies now count the token's own life, `exp` less `iat`, from its receipt (`tokenEndsAt`),
 > and fall back to `exp` alone for a token without `iat`. The realm still moves the schedule, as the paragraph says.
 
+> **Superseded on 2026-12-28 as to what fires the renewal** (#1002). A timer alone may stand still while the machine
+> sleeps, so the first request on waking could carry an expired token, and its 401 left for the sign-in page with the
+> address, the discount code and the quote. The renewal point is now also a time by the clock
+> (`WebAuthStrategy.renewalDueAt`), looked at when the page becomes visible, when the network returns and before a
+> gateway request. A request waits for the renewal only once its token has expired (`AuthService.renewal`). `signIn()`
+> called while somebody is signed in tries the silent renewal first, and `ReplayOnce` (§22) sends the refused command
+> again without a redirect.
+
+*What a renewal may not do.* It is not begun offline, where it could only time out over an expired token and sign the
+customer out; it stays due until the network returns. A network that is reported up and does not yet answer still ends
+an expired session at the library's time-out. A renewal answered for another subject, signed in from another tab, ends
+the session here rather than send a waiting command as somebody else. How late a browser's timer runs after a sleep
+was read about and not measured.
+
 *The answer is taken from this origin only.* The library's listener for the iframe's message does not refuse another
 origin, so a page that opened the shop could post `login_required` and end the session. `WebAuthStrategy` stops such a
 message before the library reads it (#981); §16 says what the host can add.
@@ -144,6 +158,11 @@ on another registrable domain its session cookie is a third-party one. A browser
 from `AuthService.sessionEndsOnReload`. It is one sentence about a realm
 decision rather than reassurance, and it is more useful than a silent sign-out
 the user is left to explain to themselves.
+
+*And the sign-in after it asks for the password* (#1004). The reload drops the token and not the realm's session, so
+without a prompt Keycloak would answer the next sign-in from its cookie, whoever is at the keyboard. `signIn()` sends
+`prompt=login`, and the cost falls on the rightful customer, who types the password again after a reload. It goes on
+that call alone: `customQueryParams` would put it on the silent renewal's URL as well, beside `prompt=none`.
 
 ## 3. Permissions are claims, not roles
 
@@ -1579,6 +1598,10 @@ the point. Ending the session through the end-session endpoint in the system
 browser was not built: it needs a post-logout redirect URI the realm's
 `mobile-app` client does not register, and it opens a browser over the app to
 sign out. Spec §4.2's sign-out bullet is left as written.
+
+> **Superseded on 2026-12-28 as to the web** (#1004). "The web strategy never had the gap" holds of an explicit sign-out
+> alone. A customer who leaves without one and a page that is then reloaded left the realm's session to the next person
+> to press Sign in. The web's `signIn()` sends `prompt=login` too, and §2 states the cost.
 
 *A logout the realm never received (#691).* An unreachable realm still
 clears the device, for the reason the code's comment gives, but `prompt=login`
