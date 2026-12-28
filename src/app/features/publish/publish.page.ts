@@ -23,6 +23,7 @@ import { FormSends } from '@core/flows/form-sends';
 import { ReplayOnce } from '@core/flows/replay-once';
 import { ErrorBannerComponent } from '@shared/error-banner.component';
 import { notSentError } from '@shared/not-sent-error';
+import { REENCODE_IMAGE } from './image-reencoder';
 import { ImageSource } from './image-source';
 import { ImageStatus, ImageUpload } from './image-upload';
 import { OwnProductsComponent } from './own-products.component';
@@ -246,6 +247,7 @@ export class PublishPage {
   private readonly upload = new ImageUpload({
     images: inject(ProductImagesApi),
     imageSource: inject(ImageSource),
+    reencode: inject(REENCODE_IMAGE),
     auth: this.auth,
     rateLimit: this.rateLimit,
     keyChanged: () => this.identity.onEdit(),

@@ -11,6 +11,7 @@ import { ALREADY_COMMITTED } from '@core/commands/command-id';
 import { CatalogRefresh } from '@core/catalog/catalog-refresh';
 import { RateLimitWindows } from '@core/errors/rate-limit';
 import { hydrated } from '@shared/testing/hydrated';
+import { REENCODE_IMAGE } from './image-reencoder';
 import { ImagePickError, ImageSource } from './image-source';
 import { PublishPage } from './publish.page';
 
@@ -41,10 +42,13 @@ describe('PublishPage', () => {
   let picked: File | null;
   /** What the next pick rejects with instead, when set. */
   let refused: Error | null;
+  /** The picked file by default, since no canvas draws here. */
+  let reencode: ReturnType<typeof vi.fn<(file: File) => Promise<File>>>;
 
   beforeEach(async () => {
     picked = null;
     refused = null;
+    reencode = vi.fn(async (file: File) => file);
     signIn = vi.fn(async () => undefined);
     user = signal<CurrentUser | null>({
       username: 'demo',
@@ -65,6 +69,7 @@ describe('PublishPage', () => {
           provide: AuthService,
           useValue: { signIn, user: () => user, accessToken: () => 't' },
         },
+        { provide: REENCODE_IMAGE, useFactory: () => (file: File) => reencode(file) },
         {
           provide: ImageSource,
           useValue: {
@@ -840,6 +845,57 @@ describe('PublishPage', () => {
       expect(put.request.body).toBeInstanceOf(File);
       put.flush(null);
       await fixture.whenStable();
+    });
+
+    it('uploads the re-encoded image and never the picked file, holding Publish meanwhile', async () => {
+      const clean = new File(['ab'], 'lamp.png', { type: 'image/png' });
+      let drawn = (): void => undefined;
+      reencode.mockReturnValueOnce(new Promise((resolve) => (drawn = () => resolve(clean))));
+      picked = png();
+      const chosen = fixture.componentInstance.chooseImage();
+      await vi.waitFor(() => expect(reencode).toHaveBeenCalledWith(picked));
+
+      controller.expectNone(ISSUE);
+      expect(fixture.componentInstance.image()?.status).toBe('uploading');
+      expect(fixture.componentInstance.imageBusy()).toBe(true);
+
+      drawn();
+      await chosen;
+      const issue = controller.expectOne(ISSUE);
+      expect(issue.request.body).toEqual({ contentType: 'image/png', sizeBytes: 2 });
+      issue.flush(GRANT);
+      expect(controller.expectOne(STORE).request.body).toBe(clean);
+    });
+
+    it('uploads nothing of an image it cannot re-encode, and says it could not be read', async () => {
+      reencode.mockRejectedValueOnce(new Error('not an image'));
+      picked = png();
+      await fixture.componentInstance.chooseImage();
+      fixture.detectChanges();
+
+      controller.expectNone(ISSUE);
+      expect(fixture.componentInstance.image()?.status).toBe('refused');
+      expect(fixture.nativeElement.querySelector('[data-field="image"]').textContent).toContain('could not be read');
+    });
+
+    it('drops an image removed while it was being re-encoded, readable or not', async () => {
+      for (const readable of [true, false]) {
+        let settled = (): void => undefined;
+        reencode.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            settled = () => (readable ? resolve(png()) : reject(new Error('not an image')));
+          }),
+        );
+        picked = png();
+        const chosen = fixture.componentInstance.chooseImage();
+        await vi.waitFor(() => expect(fixture.componentInstance.image()).not.toBeNull());
+        fixture.componentInstance.removeImage();
+        settled();
+        await chosen;
+
+        controller.expectNone(ISSUE);
+        expect(fixture.componentInstance.image()).toBeNull();
+      }
     });
 
     it('holds Publish while the upload is out, so no product goes out without its image', async () => {
