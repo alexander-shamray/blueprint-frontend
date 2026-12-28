@@ -211,6 +211,17 @@ class TheCspCheck(unittest.TestCase):
         html = shell(APPEARANCE, extra=f"<script type=\"module\">{CRITICAL}</script>")
         self.assertEqual(([CRITICAL], []), csp_mismatch(html))
 
+    def test_only_an_attribute_named_src_makes_a_script_external(self):
+        for attrs in ('data-src="x.js"', 'title="a src=b"', "title=' src=b'", "data-src=x", "title=a/src=b"):
+            with self.subTest(attrs=attrs):
+                html = shell(APPEARANCE, extra=f"<script {attrs}>{CRITICAL}</script>")
+                self.assertEqual(([CRITICAL], []), csp_mismatch(html))
+        # The positive control: each of these a browser fetches, so it has no body to hash.
+        for attrs in ('src="x.js"', "SRC = x.js", 'data-src="y"src="x.js"', "async/src=x.js"):
+            with self.subTest(attrs=attrs):
+                html = shell(APPEARANCE, extra=f"<script {attrs}></script>")
+                self.assertEqual(([], []), csp_mismatch(html))
+
     def test_a_script_is_read_to_every_end_tag_a_browser_takes(self):
         for end in ("</script >", "</SCRIPT>", "</script\t\n x>", "</script/>"):
             with self.subTest(end=end):

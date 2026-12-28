@@ -111,12 +111,18 @@ COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)", re.S)
 META = re.compile(r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']Content-Security-Policy[\"'][^>]*>", re.I)
 CONTENT = re.compile(r"\bcontent\s*=\s*(\"([^\"]*)\"|'([^']*)')", re.I)
 SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script(?=[\s/>])[^>]*>", re.I | re.S)
-SRC = re.compile(r"\bsrc\s*=", re.I)
+# One attribute, its name captured and its value consumed with it, so neither `data-src` nor a value
+# that spells `src=` is taken for a `src`.
+ATTRIBUTE = re.compile(r"([^\s\"'>/=]+)(?:\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s\"'>]+))?")
 
 
 def sha256(text):
     digest = hashlib.sha256(text.encode("utf-8")).digest()
     return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def external(attributes):
+    return any(name.lower() == "src" for name in ATTRIBUTE.findall(attributes))
 
 
 def csp_mismatch(html):
@@ -134,7 +140,7 @@ def csp_mismatch(html):
     if len(script_src) != 1:
         raise Unreadable(f"{len(script_src)} script-src directives, not one")
     admitted = {s for s in script_src[0] if s.startswith("'sha256-")}
-    inline = [body for attrs, body in SCRIPT.findall(live) if not SRC.search(attrs)]
+    inline = [body for attrs, body in SCRIPT.findall(live) if not external(attrs)]
     hashes = {sha256(body): body for body in inline}
     refused = sorted(body for digest, body in hashes.items() if digest not in admitted)
     stale = sorted(admitted - set(hashes))
