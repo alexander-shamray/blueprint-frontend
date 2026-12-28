@@ -132,6 +132,18 @@ describe('ProductPage', () => {
     expect(fixture.componentInstance.quantity()).toBe(1);
   });
 
+  it('does not say it added what a held basket refused', async () => {
+    await mount(GUID_A);
+    controller.expectOne(url(GUID_A)).flush(product(10));
+    TestBed.inject(CartStore).hold();
+    await settle();
+
+    button('Add to cart').click();
+    await settle();
+
+    expect(text()).not.toContain('Added');
+  });
+
   it('refuses to add a product that is out of stock', async () => {
     await mount(GUID_A);
     controller.expectOne(url(GUID_A)).flush(product(0));

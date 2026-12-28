@@ -320,7 +320,7 @@ describe('CheckoutPage', () => {
 
   describe('goods added while an order is out (#1001)', () => {
     const ORDERS = 'http://localhost:5000/api/v1/orders';
-    const add = (productId: string): void =>
+    const add = (productId: string): boolean =>
       TestBed.inject(CartStore).add({
         productId,
         name: 'Widget',

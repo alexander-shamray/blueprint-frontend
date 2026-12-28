@@ -56,6 +56,11 @@ export class CartStore {
   readonly lines = this.state.asReadonly();
   readonly version = this.versionState.asReadonly();
   readonly held = this.heldState.asReadonly();
+  /** Whether storage refused the last write, so that a reload would lose what is on screen. */
+  private readonly unsavedState = signal(false);
+  readonly unsaved = this.unsavedState.asReadonly();
+  /** Which write is the latest: an older one's answer says nothing of the cart as it is now. */
+  private writes = 0;
   /** How many things the cart holds: each piece is one, and so is a measured line whole. */
   readonly count = computed(() =>
     this.state().reduce((total, line) => total + (line.unit === PIECE_UNIT ? line.quantity : 1), 0),
@@ -76,7 +81,7 @@ export class CartStore {
         this.pendingRestore = null;
         return;
       }
-      void this.persistence.write(lines);
+      void this.save(lines);
     });
 
     // Another tab of the web app wrote the cart. Without this read each tab
@@ -87,6 +92,23 @@ export class CartStore {
     };
     window.addEventListener('storage', follow);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', follow));
+  }
+
+  private async save(lines: readonly CartLine[]): Promise<void> {
+    const write = ++this.writes;
+    let refused = false;
+    try {
+      await this.persistence.write(lines);
+    } catch {
+      refused = true;
+    }
+    if (write === this.writes) this.unsavedState.set(refused);
+  }
+
+  /** What is on screen is no longer a write's to answer for: it was read, or it is held. */
+  private forgetWrites(): void {
+    this.writes += 1;
+    this.unsavedState.set(false);
   }
 
   async restore(): Promise<void> {
@@ -105,6 +127,7 @@ export class CartStore {
     this.holds += 1;
     if (this.heldState()) return;
     this.heldState.set(true);
+    this.forgetWrites();
     this.state.set([]);
     this.versionState.update((n) => n + 1);
   }
@@ -125,6 +148,7 @@ export class CartStore {
 
   private replace(lines: readonly CartLine[]): void {
     this.pendingRestore = lines;
+    this.forgetWrites();
     this.state.set(lines);
     // At startup there is no quote yet. When another tab's write brought this
     // read, the move is what drops a quote standing in this tab.
@@ -135,38 +159,44 @@ export class CartStore {
    * The one path every mutator takes: one that wrote `state` directly would not
    * move the version, and a stale quote would look fresh. An `update` returning
    * the array it was given changed nothing, so nothing is written or dropped.
+   * Answers whether the basket changed.
    */
-  private mutate(update: (lines: readonly CartLine[]) => readonly CartLine[]): void {
+  private mutate(update: (lines: readonly CartLine[]) => readonly CartLine[]): boolean {
     // The basket is not this tab's to change.
-    if (this.heldState()) return;
+    if (this.heldState()) return false;
     const before = this.state();
     const after = update(before);
-    if (after === before) return;
+    if (after === before) return false;
 
     this.state.set(after);
     this.versionState.update((n) => n + 1);
+    return true;
   }
 
   /**
    * Called before `restore()` lands, this or any other mutator would persist
    * over a stored cart not yet read. `app.config.ts` rules that out: it returns
    * the restore's promise from an initializer, and bootstrap waits for it.
+   * Answers whether anything was added, which a held basket refuses.
    */
-  add(product: ProductSummary, quantity = product.quantityStep): void {
+  add(product: ProductSummary, quantity = product.quantityStep): boolean {
     // Nought or less could leave a line with no quantity, and `CartPersistence`
     // reads a cart holding one back as empty.
-    if (quantity < product.quantityStep) return;
+    if (quantity < product.quantityStep) return false;
 
-    const { unit, quantityStep } = product;
+    const { productId, name, amount, currency, unit, quantityStep } = product;
 
-    this.mutate((lines) => {
-      const existing = lines.find((line) => line.productId === product.productId);
+    return this.mutate((lines) => {
+      const existing = lines.find((line) => line.productId === productId);
 
       return existing
         ? lines.map((line) =>
-            line.productId === product.productId
+            line.productId === productId
               ? {
                   ...line,
+                  name,
+                  amount,
+                  currency,
                   quantity: stepQuantity(line.quantity + quantity, quantityStep, 0),
                   unit,
                   quantityStep,
@@ -176,10 +206,10 @@ export class CartStore {
         : [
             ...lines,
             {
-              productId: product.productId,
-              name: product.name,
-              amount: product.amount,
-              currency: product.currency,
+              productId,
+              name,
+              amount,
+              currency,
               quantity,
               unit,
               quantityStep,
