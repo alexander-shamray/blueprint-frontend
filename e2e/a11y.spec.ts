@@ -112,10 +112,9 @@ async function signInAsPublisher(page: Page) {
 }
 
 /**
- * Both palettes, because the dark one is the `.ion-palette-dark` class, which the app puts on the
- * root when the device is dark (`AppearanceStore`), so a scan in the default scheme says nothing
- * about it. Three walks in each, because every test has one budget: one walk of every route spent
- * all of it on WebKit with no page slow, and the scan it ended in took the blame.
+ * Both palettes, since `AppearanceStore` sets the dark one's class only on a dark device. Three walks
+ * in each, because every test has one budget: one walk of every route spent all of it on WebKit with
+ * no page slow, and the scan it ended in took the blame.
  */
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} palette`, () => {
