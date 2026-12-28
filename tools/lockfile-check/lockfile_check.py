@@ -5,6 +5,7 @@ this file owns what each refusal means, which entries are exempt, and why.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -19,6 +20,28 @@ SEMVER = re.compile(
     rf"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     rf"(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?(?:\+{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
 )
+
+# What npm reads as a range of the registry's versions, a little narrower than its own
+# grammar: no `:` and no `/`, so no URL, path, git host or alias. A bare word is a tag.
+NUMBER = r"(?:[0-9]+|[xX*])"
+PARTIAL = (
+    rf"v?{NUMBER}(?:\.{NUMBER}(?:\.{NUMBER}"
+    rf"(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?(?:\+{IDENTIFIER}(?:\.{IDENTIFIER})*)?)?)?"
+)
+COMPARATOR = rf"(?:~>|[<>]=?|[=~^])? ?{PARTIAL}"
+COMPARATORS = re.compile(rf"(?:{PARTIAL} - {PARTIAL}|{COMPARATOR}(?: {COMPARATOR})*)?")
+# npm takes a spec that ends so for a file's path, `1.0.0-a.tgz` included.
+ARCHIVE = re.compile(r"\.(?:tgz|tar\.gz|tar)$", re.IGNORECASE)
+# A sha512 digest is 64 bytes, which base64 writes as 86 characters and two `=`.
+INTEGRITY = re.compile(r"sha512-[A-Za-z0-9+/]{86}==")
+
+DEPENDENCY_FIELDS = (
+    "dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+# The one alias admitted: the package that declares it, the field and the dependency's name,
+# then the package it stands for. An entry that installed it would still be refused.
+PEER_ALIAS = ("@typescript-eslint/typescript-estree", "peerDependencies", "@typescript/native")
+PEER_ALIAS_TARGET = "npm:typescript@"
+SHRINKWRAP = "npm-shrinkwrap.json"
 
 # The packages known to ship an install script, by name; `.npmrc` stops `npm ci` running any.
 # README.md says why a name and not a version, and what adding one asks of the reviewer.
@@ -79,47 +102,80 @@ def unsafe_url_part(path, resolved):
     return None
 
 
-def bundle_parent(path):
-    """The path of the package whose tarball would carry the one at `path`, or None at the top."""
-    nested = re.fullmatch(r"(.+)/node_modules/(?:@[^/]+/)?[^/]+", path)
-    return nested.group(1) if nested else None
-
-
-def pins_its_bundle(entry):
-    """Whether a parent entry is one whose own tarball is held: an `integrity`, or bundled itself.
-
-    The parent's own entry is checked on its own turn, so a parent refused there
-    is still refused; this asks only that there is a tarball to carry the child."""
-    if not isinstance(entry, dict):
+def is_range(spec):
+    """Whether `spec` can name only versions of the dependency itself, on the registry."""
+    if not isinstance(spec, str) or ARCHIVE.search(spec.strip()):
         return False
-    integrity = entry.get("integrity")
-    return entry.get("inBundle") is True or (isinstance(integrity, str) and bool(integrity.strip()))
+    return all(COMPARATORS.fullmatch(" ".join(part.split())) for part in spec.split("||"))
+
+
+def dependency_refusals(where, package, entry):
+    """Every dependency `entry` declares by anything but a range, as `where: reason`."""
+    found = []
+    for field in DEPENDENCY_FIELDS:
+        dependencies = entry.get(field, {})
+        if not isinstance(dependencies, dict):
+            found.append(f"{where}: `{field}` is not an object")
+            continue
+        for name, spec in dependencies.items():
+            judged = spec
+            if (package, field, name) == PEER_ALIAS and isinstance(spec, str):
+                judged = spec.removeprefix(PEER_ALIAS_TARGET)
+            if not is_range(judged):
+                found.append(f"{where}: `{field}` has {name!r} at {spec!r}, which is not a range")
+    return found
+
+
+def override_refusals(overrides, where="`overrides`"):
+    """Every override that is neither a range nor `$name`, npm's reference to a direct dependency.
+
+    A key's own `@<spec>` is read too: npm installs it where the rule has no `.` value."""
+    if not isinstance(overrides, dict):
+        return [f"package.json: {where} is not an object"]
+    found = []
+    for key, value in overrides.items():
+        at = key.find("@", 1)
+        if at > 0 and not is_range(key[at + 1:]):
+            found.append(f"package.json: {where} has the key {key!r}, whose spec is not a range")
+        if isinstance(value, dict):
+            found += override_refusals(value, f"{where} > {key!r}")
+        elif not is_range(value) and not (isinstance(value, str) and value.startswith("$")):
+            found.append(f"package.json: {where} sets {key!r} to {value!r}, which is not a range")
+    return found
 
 
 def refusals(packages):
     """Every entry the lockfile would install unpinned or from elsewhere, as `path: reason`."""
     found = []
     for path, entry in packages.items():
-        if path == "":
-            continue
+        where = path or "the root entry"
         if not isinstance(entry, dict):
-            found.append(f"{path}: the entry is not an object")
+            found.append(f"{where}: the entry is not an object")
+            continue
+        found += dependency_refusals(where, package_name(path), entry)
+        if path == "":
+            # The project itself, which npm fetches from nowhere.
             continue
         if entry.get("hasInstallScript", False) is not False and (
                 package_name(path) not in INSTALL_SCRIPTS):
             found.append(f"{path}: an install script, and the package is not in INSTALL_SCRIPTS")
+        bundled = entry.get("inBundle", False) is not False
+        if bundled:
+            # Only the parent's tarball says whether it carries the package, and
+            # npm fetches one it does not carry with no hash to hold it to.
+            found.append(f"{path}: `inBundle`, which nothing in the lockfile proves")
+        for field in ("bundleDependencies", "bundledDependencies"):
+            # The same mark from the parent's side, which its child's entry need not show.
+            if entry.get(field, False) not in (False, []):
+                found.append(f"{path}: `{field}`, which nothing in the lockfile proves")
+        if entry.get("hasShrinkwrap", False) is not False:
+            # npm unpacks the package and installs the tree its own shrinkwrap
+            # names, none of which this lockfile holds.
+            found.append(f"{path}: `hasShrinkwrap`, so npm installs what its tarball lists")
         resolved = entry.get("resolved")
         if resolved is None:
-            # A bundled package ships inside its parent's tarball, which the
-            # parent's own `integrity` pins; anything else would be fetched by
-            # name and version with no hash to hold it to.
-            if entry.get("inBundle") is not True:
+            if not bundled:
                 found.append(f"{path}: no `resolved`, so npm fetches it unpinned")
-                continue
-            parent = bundle_parent(path)
-            if parent is None or not pins_its_bundle(packages.get(parent)):
-                found.append(
-                    f"{path}: `inBundle` with no pinned parent entry whose tarball carries it")
             continue
         if not isinstance(resolved, str) or not resolved.startswith(REGISTRY):
             found.append(f"{path}: `resolved` {resolved!r} is not on {REGISTRY}")
@@ -139,19 +195,38 @@ def refusals(packages):
             # is, and `npm audit` would still judge it by this path's name.
             found.append(f"{path}: `resolved` {resolved!r} is not this package's own tarball")
         integrity = entry.get("integrity")
-        if not isinstance(integrity, str) or not integrity.strip():
+        if integrity is None:
             found.append(f"{path}: `resolved` with no `integrity`")
+        elif not isinstance(integrity, str) or not INTEGRITY.fullmatch(integrity):
+            found.append(f"{path}: `integrity` {integrity!r} is not one whole sha512 digest")
     return found
 
 
-def check(lockfile):
-    """The checked entry count and the refusals, or Unreadable."""
+def read_json(path):
+    """The JSON document at `path`, or Unreadable."""
     try:
-        document = json.loads(Path(lockfile).read_text(encoding="utf-8"))
+        return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise Unreadable(f"cannot read {lockfile}: {error}") from error
-    packages = packages_of(document)
-    return len(packages) - (1 if "" in packages else 0), refusals(packages)
+        raise Unreadable(f"cannot read {path}: {error}") from error
+
+
+def check(lockfile):
+    """The checked entry count and the refusals, or Unreadable.
+
+    The package.json beside the lockfile is read as well: npm takes the overrides from
+    there, and the direct dependencies a `$name` among them stands for."""
+    packages = packages_of(read_json(lockfile))
+    directory = Path(lockfile).parent
+    manifest = read_json(directory / "package.json")
+    if not isinstance(manifest, dict):
+        raise Unreadable("the package.json beside the lockfile is not a JSON object")
+    found = []
+    if os.path.lexists(directory / SHRINKWRAP):
+        found.append(f"{SHRINKWRAP}: npm reads it in place of the lockfile this check judges")
+    found += dependency_refusals("package.json", None, manifest)
+    found += override_refusals(manifest.get("overrides", {}))
+    found += refusals(packages)
+    return len(packages) - (1 if "" in packages else 0), found
 
 
 def main(argv):

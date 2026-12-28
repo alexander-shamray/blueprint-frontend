@@ -17,6 +17,25 @@ py -3.12 tools/lockfile-check/lockfile_check.py path/to/package-lock.json
 cd tools/lockfile-check && py -3.12 -m unittest                 # its suite
 ```
 
+What npm installs follows from more than the entries, so three rules read
+around them (#1032):
+
+- **An `npm-shrinkwrap.json` beside the lockfile is refused**, whatever it
+  holds: npm reads it in place of `package-lock.json`.
+- **A dependency is a range.** In every entry, the root's included, and in the
+  `package.json` beside the lockfile, each spec under `dependencies`,
+  `devDependencies`, `optionalDependencies` and `peerDependencies` is a range of
+  versions. A URL, a path, a git host, an alias (`npm:`) and a tag such as
+  `latest` are refused, since npm can fetch what one names in place of the entry
+  judged here. `PEER_ALIAS` is the one exception: the alias of `typescript`
+  that `@typescript-eslint/typescript-estree` declares as a peer, by package,
+  field, name and target, with a range after it. An entry that installed it would
+  be an alias, which the table below refuses.
+- **An override is a range too**, at any depth of `package.json`'s `overrides`,
+  or a `$name`, which stands for a direct dependency and so for a range the rule
+  above holds. The spec in a key, as in `x@^2`, is read as well: npm installs it
+  where the rule has no `.` value.
+
 Every entry under `packages` but the root is refused, and named, when:
 
 | | |
@@ -25,9 +44,11 @@ Every entry under `packages` but the root is refused, and named, when:
 | its `resolved` is on the registry but is not its own tarball, `<name>/-/<basename>-<version>.tgz` with the name read from its path | any published package's tarball is on the registry, and `npm audit` would still judge it by this path's name and version |
 | its `resolved` is on the registry and its `version` is not plain semver, or its path or `resolved` holds an empty, `.` or `..` segment, a `%`, `\`, `?` or `#` | the tarball is compared by string equality before the URL is normalised, so a `version` carrying `/../` and the same `resolved` passed it and named another package's tarball (#691, item 3) |
 | it carries a `name`, which makes it an alias | an alias installs another package at this path, so the rule above cannot say which tarball is its own; none exists today, and the first one wanted teaches the check which is meant |
-| it has a `resolved` and no non-blank `integrity` | the tarball would be taken unhashed |
-| it has no `resolved` and is not `inBundle: true` | npm would fetch it by name and version with no hash; a bundled package ships inside its parent's tarball, which the parent's `integrity` pins |
-| it is `inBundle: true` and is not nested at `<parent>/node_modules/<name>` under a parent entry that has a non-blank `integrity` or is bundled itself | at the top level, or under a parent the lockfile does not hold or does not hash, no pinned tarball carries it, so the flag would exempt an unpinned fetch (#694, item 7) |
+| it has a `resolved` and no `integrity`, or one that is not `sha512-` and the 88 base64 characters of one digest | the tarball would be taken unhashed, or held to a weak hash or to one that is no hash at all |
+| it has no `resolved` | npm would fetch it by name and version with no hash |
+| it has an `inBundle` that is not `false` | the flag says that the parent's tarball carries the package, and only that tarball can prove it: npm fetches one the parent does not bundle with no hash. None exists today, and the first dependency to bring one is a review question |
+| it has a `bundleDependencies` or `bundledDependencies` that is neither `false` nor empty | the same mark from the parent's side, which npm reads whether or not the bundled entry carries `inBundle` |
+| it has a `hasShrinkwrap` that is not `false` | npm unpacks the package and installs the tree that the `npm-shrinkwrap.json` in its tarball names, which this lockfile does not hold. None exists today |
 | it has a `hasInstallScript` that is not `false`, and its name, scope included, is not in `INSTALL_SCRIPTS` | `npm ci` runs that script on every install, CI's included, unless `ignore-scripts` stops it, and then a package that relies on it may not work; either way the first package to bring one is a review question rather than a bump (#694, item 5) |
 | it is not an object | nothing above can be read from it |
 
@@ -42,7 +63,8 @@ script does.
 Exit 0 is a clean lockfile, 1 a refused one, each entry an `::error::` line,
 and 2 a lockfile this check cannot read: missing, not JSON, a
 `lockfileVersion` other than 3, a legacy `dependencies` map beside
-`packages`, or no `packages` map at all. A lockfile it cannot read is never
+`packages`, no `packages` map at all, or no readable `package.json` beside it,
+where the overrides are. A lockfile it cannot read is never
 reported clean, so an npm that writes a fourth version fails here until the
 check learns it.
 
