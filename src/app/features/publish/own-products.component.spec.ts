@@ -949,6 +949,8 @@ describe('OwnProductsComponent', () => {
       page().reprice(page().products()[0]);
       type(10);
       page().reprice(page().products()[0]);
+      // Typed back to what the first press sent, so its success has nothing to say.
+      type(9);
       const [first, second] = controller.match(priceOf('a'));
       first.flush(null, { status: 204, statusText: 'No Content' });
       await settle();
@@ -991,8 +993,8 @@ describe('OwnProductsComponent', () => {
         { status: 409, statusText: 'Conflict' },
       );
       await settle();
-      mine().flush({ items: [product('a')], nextCursor: null });
-      await settle();
+      // The first success already said so, and this press is the correction.
+      expect(page().actionError()).toBeNull();
       expect(page().pricing()).toBe('a');
 
       newer.flush(null, { status: 204, statusText: 'No Content' });
@@ -1001,6 +1003,169 @@ describe('OwnProductsComponent', () => {
       expect(page().actionError()).toBeNull();
       mine().flush({ items: [product('a')], nextCursor: null });
       await settle();
+    });
+
+    describe('an amount changed while its reprice was out', () => {
+      const conflict = (code: string) => ({ title: 'Conflict', status: 409, code });
+      const CONFLICT = { status: 409, statusText: 'Conflict' };
+      const NO_CONTENT = { status: 204, statusText: 'No Content' };
+
+      /** Two presses with the price corrected from 1 to 100 between them, both unanswered. */
+      async function pressTwice() {
+        await listed(product('a'));
+        page().askToReprice(page().products()[0]);
+        type(1);
+        page().reprice(page().products()[0]);
+        type(100);
+        page().reprice(page().products()[0]);
+        return controller.match(priceOf('a'));
+      }
+
+      async function rereadAt(amount: number): Promise<void> {
+        mine().flush({ items: [{ ...product('a'), amount }], nextCursor: null });
+        await settle();
+      }
+
+      it('keeps the editor and says so, the second press refused before the first success', async () => {
+        const [first, second] = await pressTwice();
+
+        second.flush(conflict('request.in_progress'), CONFLICT);
+        await settle();
+        first.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()?.kind).toBe('idReused');
+        expect(page().pricing()).toBe('a');
+        expect(page().priceControl.value).toBe(100);
+
+        page().reprice(page().products()[0]);
+        const corrected = controller.expectOne(priceOf('a'));
+        expect(corrected.request.body.amount).toBe(100);
+        expect(corrected.request.body.commandId).not.toBe(first.request.body.commandId);
+        corrected.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(100);
+        expect(page().actionError()).toBeNull();
+        expect(page().pricing()).toBeNull();
+      });
+
+      it('says it once when the second press is refused after the first success', async () => {
+        const [first, second] = await pressTwice();
+
+        first.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+        expect(page().actionError()?.kind).toBe('idReused');
+
+        second.flush(conflict('command.id_reused'), CONFLICT);
+        await settle();
+
+        // Nothing is read again: `verify()` would find the request.
+        expect(page().actionError()?.kind).toBe('idReused');
+        expect(page().pricing()).toBe('a');
+        expect(page().priceControl.value).toBe(100);
+      });
+
+      it('keeps an amount that was typed and never sent', async () => {
+        await listed(product('a'));
+        page().askToReprice(page().products()[0]);
+        type(1);
+        page().reprice(page().products()[0]);
+        type(100);
+        controller.expectOne(priceOf('a')).flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()?.kind).toBe('idReused');
+        expect(page().priceControl.value).toBe(100);
+        expect(page().pricing()).toBe('a');
+      });
+
+      it('says so for a second press whose editor was closed, and leaves it closed', async () => {
+        const [first, second] = await pressTwice();
+        page().cancelReprice();
+
+        second.flush(conflict('request.in_progress'), CONFLICT);
+        first.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()?.kind).toBe('idReused');
+        expect(page().pricing()).toBeNull();
+      });
+
+      it('says nothing of an amount that was typed and cancelled', async () => {
+        await listed(product('a'));
+        page().askToReprice(page().products()[0]);
+        type(1);
+        page().reprice(page().products()[0]);
+        type(100);
+        page().cancelReprice();
+        controller.expectOne(priceOf('a')).flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()).toBeNull();
+      });
+
+      it('takes an editor reopened and left alone for no change', async () => {
+        await listed(product('a'));
+        page().askToReprice(page().products()[0]);
+        type(1);
+        page().reprice(page().products()[0]);
+        page().cancelReprice();
+        page().askToReprice(page().products()[0]);
+        expect(page().priceControl.value).toBe(12.5);
+        controller.expectOne(priceOf('a')).flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()).toBeNull();
+        expect(page().pricing()).toBeNull();
+      });
+
+      it('closes the editor when the press that succeeded carried the correction', async () => {
+        const [first, second] = await pressTwice();
+
+        first.flush({ title: 'Bad Gateway', status: 502 }, { status: 502, statusText: '' });
+        second.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(100);
+
+        expect(page().actionError()).toBeNull();
+        expect(page().pricing()).toBeNull();
+      });
+
+      it('shows already_committed and keeps the editor when either amount may be the one applied', async () => {
+        const [first, second] = await pressTwice();
+
+        first.flush({ title: 'Bad Gateway', status: 502 }, { status: 502, statusText: '' });
+        second.flush(conflict('command.already_committed'), CONFLICT);
+        await settle();
+        await rereadAt(1);
+
+        expect(page().actionError()?.kind).toBe('alreadyCommitted');
+        expect(page().pricing()).toBe('a');
+        expect(page().priceControl.value).toBe(100);
+      });
+
+      it('does not replay a refused second press once the first success has kept the editor', async () => {
+        let finishSignIn: () => void = () => undefined;
+        signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
+        const [first, second] = await pressTwice();
+
+        second.flush(UNAUTH, UNAUTH_INIT);
+        await settle();
+        first.flush(null, NO_CONTENT);
+        await settle();
+        await rereadAt(1);
+        finishSignIn();
+        await settle();
+
+        controller.expectNone(priceOf('a'));
+        expect(page().actionError()?.kind).toBe('idReused');
+      });
     });
 
     // The two 422 rows each send their own `code` (the 404 row sends none), so
