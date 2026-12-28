@@ -112,9 +112,9 @@ async function signInAsPublisher(page: Page) {
 }
 
 /**
- * Both palettes, since `AppearanceStore` sets the dark one's class only on a dark device. Three walks
- * in each, because every test has one budget: one walk of every route spent all of it on WebKit with
- * no page slow, and the scan it ended in took the blame.
+ * Both palettes: with no choice stored, `AppearanceStore` follows the device, so the emulated
+ * `colorScheme` is what turns the dark one on. Three walks in each, because every test has one
+ * budget, and a walk of every route can exhaust it with no page slow.
  */
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} palette`, () => {
