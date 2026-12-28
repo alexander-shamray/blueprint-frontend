@@ -9,8 +9,8 @@ next run that tests, at the latest the push to `main`. This decides whether
 the shards run, and `ci.yml`'s `e2e-reach` job runs it.
 
 ```bash
-py -3.12 tools/e2e-reach/e2e_reach.py            # prints test=true or test=false
-cd tools/e2e-reach && py -3.12 -m unittest       # its suite
+py -3.14 tools/e2e-reach/e2e_reach.py            # prints test=true or test=false
+cd tools/e2e-reach && py -3.14 -m unittest       # its suite
 ```
 
 **It is a list of what the job never reads, not of what it does.** A path

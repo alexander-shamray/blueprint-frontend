@@ -7,8 +7,8 @@ its shards were 278 and 112 seconds of tests at the median (#979). This
 divides the suite by the time each part took on `main`.
 
 ```bash
-py -3.12 tools/e2e-shards/e2e_shards.py plan 1 2 <listing>   # shard 1 of 2's test list
-cd tools/e2e-shards && py -3.12 -m unittest                  # its suite
+py -3.14 tools/e2e-shards/e2e_shards.py plan 1 2 <listing>   # shard 1 of 2's test list
+cd tools/e2e-shards && py -3.14 -m unittest                  # its suite
 ```
 
 | Command | Prints | Where it runs |

@@ -12,9 +12,9 @@ blueprint-frontend#448). This check is the one reader, and it reads every
 commit CI sees rather than a sample (#449).
 
 ```bash
-py -3.12 tools/lockfile-check/lockfile_check.py                 # this checkout's lockfile
-py -3.12 tools/lockfile-check/lockfile_check.py path/to/package-lock.json
-cd tools/lockfile-check && py -3.12 -m unittest                 # its suite
+py -3.14 tools/lockfile-check/lockfile_check.py                 # this checkout's lockfile
+py -3.14 tools/lockfile-check/lockfile_check.py path/to/package-lock.json
+cd tools/lockfile-check && py -3.14 -m unittest                 # its suite
 ```
 
 What npm installs follows from more than the entries, so three rules read

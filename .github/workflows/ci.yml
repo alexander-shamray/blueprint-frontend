@@ -80,7 +80,7 @@ jobs:
       - run: npm run build
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Test the release check
         working-directory: tools/release-check
         run: python -m unittest
@@ -145,7 +145,7 @@ jobs:
           npm install -g --ignore-scripts "npm@$v"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Every commit before the head lints and builds
         shell: bash
         env:
@@ -210,7 +210,7 @@ jobs:
           cache: npm
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       # Before `npm ci` installs anything; tools/lockfile-check/README.md owns what the check
       # refuses. A pull request is judged by the base commit's copy, so a head that relaxes
       # the check and its suite still meets the reviewed one.
@@ -398,7 +398,7 @@ jobs:
           echo "lint=$lint" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       # Under main-red-guard.yml's call the guard has decided already, as the pull request's run.
       - name: Decide whether e2e tests
         id: reach
@@ -656,7 +656,7 @@ jobs:
           esac
 
   # The harness's own suite: docs/client-architecture.md §14 owns why it runs here, why on
-  # this matrix and why on Python 3.12, and docs/testing.md what it needs. `setUpModule` fails
+  # this matrix and why on that Python, and docs/testing.md what it needs. `setUpModule` fails
   # rather than skips when a tool is missing, since a skip on a missing tool reports a pass.
   # Each leg takes a runner and the legs run concurrently; how long each takes is for the
   # run's job timings to report (`docs/change-locality.md` §2).
@@ -698,7 +698,7 @@ jobs:
           fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       # harness-legs.py owns the rule and what reaches these legs (docs/harness-boundaries.md,
       # *The harness legs decision*). A pull request that reaches none of it still reports each
       # leg, with jq's install and the suite skipped. Linux runs the suite on every event, and a
@@ -800,7 +800,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Test the issue-form gate
         working-directory: .github/issue-form-gate
         run: python -m unittest
@@ -830,7 +830,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Test the gates
         run: |
           set -uo pipefail

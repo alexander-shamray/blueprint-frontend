@@ -1,7 +1,7 @@
 """Frontend's npm cases: the check runner and the grants it replaced.
 
 `docs/harness-local.md` *Ship checks* names it. Needs bash and git on PATH.
-Run: py -3.12 -m unittest discover -s .claude/scripts -p 'test_npm_checks.py'
+Run: py -3.14 -m unittest discover -s .claude/scripts -p 'test_npm_checks.py'
 """
 
 import importlib.util
@@ -190,22 +190,22 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
             "pip install:*",
             "py:*",
             "py",
-            "py -3.12:*",
-            "py -3.12 -c:*",
-            "py -3.12 /tmp/x.py:*",
-            "py -3.12 -m unittest discover:*",
-            "py -3.12 .claude/scripts/sync_pr.py -c:*",
-            "py -3.12 .claude/scripts/sync_pr.py tasks -x:*",
-            "py -3.12 .claude/scripts/sync_pr.py /tmp/x.py:*",
-            "py -3.12 .claude/scripts/sync_pr.py tasks x.py:*",
-            "py -3.12 .claude/scripts/a.py .claude/scripts/b.py:*",
-            "py -3.12 .claude/scripts/sync_pr.py *",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --x=1",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --",
-            "py -3.12 .claude/scripts/shard-harness-suite.py ---x",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --x /tmp/x.py",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --ids ids",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --x y",
+            "py -3.14:*",
+            "py -3.14 -c:*",
+            "py -3.14 /tmp/x.py:*",
+            "py -3.14 -m unittest discover:*",
+            "py -3.14 .claude/scripts/sync_pr.py -c:*",
+            "py -3.14 .claude/scripts/sync_pr.py tasks -x:*",
+            "py -3.14 .claude/scripts/sync_pr.py /tmp/x.py:*",
+            "py -3.14 .claude/scripts/sync_pr.py tasks x.py:*",
+            "py -3.14 .claude/scripts/a.py .claude/scripts/b.py:*",
+            "py -3.14 .claude/scripts/sync_pr.py *",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --x=1",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --",
+            "py -3.14 .claude/scripts/shard-harness-suite.py ---x",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --x /tmp/x.py",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --ids ids",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --x y",
             "npx.cmd:*",
             "npm.cmd run:*",
             "ng.bat:*",
@@ -318,10 +318,10 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
             "GIT.exe diff:*",
             "wc:*",
             "rm suggestions.md",
-            "py -3.12 .claude/scripts/sync_pr.py:*",
-            "py -3.12 .claude/scripts/dispatch_board.py tasks start:*",
-            "py -3.12 .claude/scripts/dispatch_board.py tasks back:*",
-            "py -3.12 .claude/scripts/shard-harness-suite.py --selective",
+            "py -3.14 .claude/scripts/sync_pr.py:*",
+            "py -3.14 .claude/scripts/dispatch_board.py tasks start:*",
+            "py -3.14 .claude/scripts/dispatch_board.py tasks back:*",
+            "py -3.14 .claude/scripts/shard-harness-suite.py --selective",
             "git diff:*",
             "git diff",
             "git branch",
@@ -443,7 +443,7 @@ class TheCheckRunnerTakesTheRulesPython(unittest.TestCase):
         self.assertIn(sourced, source)
         for copy in (
             source.replace(run, 'python3 "$timings" record'),
-            source.replace(run, 'py -3.12 "$timings" record'),
+            source.replace(run, 'py -3.14 "$timings" record'),
             source.replace(run, '$python "$timings" record || python "$timings" record'),
             source.replace(sourced, ""),
             source.replace(sourced, "").replace("\ntimings=", '\n# . "$here/pick-python.sh"\ntimings=', 1),
