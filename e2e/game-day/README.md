@@ -100,11 +100,9 @@ they live.
 
 ## Running it in CI
 
-`.github/workflows/game-day.yml` runs the suite on a pull request or a push to
-`main` that touches this directory, `e2e/helpers.ts`, `src/` for the lines the
-scenarios cite, `.nvmrc`, `package.json` or the lockfile, and the scenarios on
+`ci.yml`'s `web` job runs the suite, so a red one on `main` is filed as any red
+job there is. `.github/workflows/game-day.yml` runs the scenarios, on
 `workflow_dispatch` only, one job and one stack per scenario, as the backend's
-does: a scenario
-that dies cannot poison the next, and a stack started for each is the price of
-that. The dispatch starts the stack as the `e2e` job in `ci.yml` does, then
-the dev server, then the scenario.
+does, and no run cancels another: a scenario that dies cannot poison the next,
+and a stack started for each is the price of that. The dispatch starts the stack
+as the `e2e` job in `ci.yml` does, then the dev server, then the scenario.

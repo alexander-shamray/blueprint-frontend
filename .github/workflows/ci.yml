@@ -77,6 +77,9 @@ jobs:
           name: vitest-junit
           path: reports/vitest-junit.xml
           retention-days: 7
+      # It needs no stack and no browser; the scenarios are game-day.yml's, started by hand.
+      - name: The game day's suite
+        run: node --test e2e/game-day/harness-suite.mts
       - run: npm run build
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

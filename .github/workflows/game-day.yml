@@ -1,32 +1,11 @@
 name: Game day
 
-# `suite` is the game day's own suite; it needs no stack. `run` causes each failure the app
-# documents a response to, on the backend's Compose stack, one scenario to a job and a stack,
-# and is workflow_dispatch only: e2e/game-day/README.md's *Running it in CI* argues that.
+# Causes each failure the app documents a response to, on the backend's Compose stack, one
+# scenario to a job and a stack, and is workflow_dispatch only: e2e/game-day/README.md's
+# *Running it in CI* argues that. Its runner's own suite is a step of ci.yml's `web` job.
+# No concurrency group: each run has stacks of its own, and a second one may ask for others.
 
 on:
-  # `src/**` because the suite checks that each scenario's `source` cites a line that exists;
-  # `.nvmrc`, `package.json`, whose `type` field decides how its `.ts` imports load, and the
-  # lockfile because it runs under them.
-  pull_request:
-    paths:
-      - 'e2e/game-day/**'
-      - 'e2e/helpers.ts'
-      - 'src/**'
-      - '.nvmrc'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/game-day.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'e2e/game-day/**'
-      - 'e2e/helpers.ts'
-      - 'src/**'
-      - '.nvmrc'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/game-day.yml'
   workflow_dispatch:
     inputs:
       scenarios:
@@ -36,36 +15,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: game-day-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  suite:
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      # As in ci.yml's `web` job: the declared npm, before `npm ci` reads the lockfile.
-      - name: The npm package.json declares
-        run: |
-          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
-          npm install -g --ignore-scripts "npm@$v"
-      - run: python3 tools/installed-check/installed_check.py settings
-      - run: npm ci
-      - run: python3 tools/installed-check/installed_check.py installed
-      - name: The game day's suite
-        run: node --test e2e/game-day/harness-suite.mts
-
   plan:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
