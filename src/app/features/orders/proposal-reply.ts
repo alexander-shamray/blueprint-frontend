@@ -96,10 +96,9 @@ export class ProposalReply {
   }
 
   /**
-   * Only to the proposal the buyer was looking at: what they agreed to is that one's
-   * lines. `sendTo` refuses any other, so that the page then says nothing was sent. A
-   * sign-in that passed through a signed-out page finds the refusal gone with the order,
-   * so there it is said here.
+   * Only to the proposal the buyer was looking at: what they agreed to is that one's lines. `sendTo` refuses any
+   * other, so that the page then says nothing was sent. A sign-in that passed through a signed-out page finds the
+   * refusal gone with the order, so there it is said here.
    */
   private signInAndReplay(orderId: string, proposalId: string, answer: ProposalAnswer): void {
     this.page.replay.signInAndReplay({

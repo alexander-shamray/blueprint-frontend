@@ -11,9 +11,8 @@ import { ReencodeImage } from './image-reencoder';
 import { ImagePickError, ImageSource, unreadable } from './image-source';
 
 /**
- * Where the chosen image is. `uploading` covers both hops, the BFF's issue and
- * the store's PUT, and the re-encoding before them; `failed` is one that may succeed
- * if tried again, and `refused` one the BFF answered with a 400, or the browser could
+ * Where the chosen image is. `uploading` covers the re-encoding and both hops, the BFF's issue and the store's PUT;
+ * `failed` is one that may succeed if tried again, and `refused` one the BFF answered with a 400 or the browser could
  * not draw, which the same file never will.
  */
 export type ImageStatus = 'uploading' | 'uploaded' | 'failed' | 'refused';
