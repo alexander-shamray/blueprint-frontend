@@ -7,7 +7,11 @@ on:
   # with two `web` and two `e2e` runs for one push.
   push:
     branches: [main]
+  # Against main alone. The checks below are judged by the base's own copies, so a green earned
+  # against another base says nothing of main: such a pull request gets no run here, and once it
+  # is pointed at main the required checks are missing until its next push.
   pull_request:
+    branches: [main]
   # main-red-guard.yml, dispatched on main, calls this file on a pull request's merge commit at
   # merge time for the legs that pull request's run skipped. Called, `!inputs.ref` skips each job
   # but those legs' and `e2e-reach`'s and `e2e`'s, and the caller's event skips `commits` and

@@ -275,8 +275,8 @@ implying it was green. CI's `e2e-shard` jobs are where it runs, one per shard
 and on every push to `main` — and the required `e2e` check reads their result
 (`docs/client-architecture.md` §14).
 **Not on every push**, which this said and which `ci.yml` contradicts in its
-own opening comment: the triggers are `push: branches: [main]` and
-`pull_request`, deliberately, because an unqualified `push:` ran both jobs
+own opening comment: the triggers are `push` and `pull_request`, each for
+`main` alone, deliberately, because an unqualified `push:` ran both jobs
 twice for every commit on a PR branch. So a commit pushed to a branch with no
 pull request open runs nothing at all, and is verified by nothing.
 
