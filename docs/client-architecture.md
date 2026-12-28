@@ -1805,6 +1805,25 @@ so the reply to a second press under it is read as well. The chosen currency is
 still dropped, so what is left is ordered by going through the cart again, under
 a new id. The sentence of §5 is left as written.
 
+### A success answers what was sent, not what the form holds now
+
+*The claim.* Section 5 has `PublishPage` keep the edited values after `command.id_reused`, and spec §5.5 says what a
+success does without asking whether the form has changed since. *A row's action the list will read keeps its line
+unsaid*, above, has a retired reprice's `command.id_reused` always read.
+
+*What is true.* Submit stays live while a command is out (section 4) and an edit keeps the id, so a success may answer
+an older draft than the one on screen. Emptying the form then, or closing the price editor, lost the seller's
+correction and cleared the refusal that would have explained it: a product meant for 100 stayed on sale at 1 (#1000).
+
+*Where it shows.* Both compare what the successful request carried with what the seller has asked for since. Where they
+differ, `PublishPage` keeps the draft under a fresh id, with the note `command.id_reused` has, and
+`OwnProductsComponent` says the later amount was not applied and leaves an open editor open.
+`command.already_committed` does not say which draft was applied, so where several were sent under the id the form is
+kept and the page says no more than that. A 401's replay goes out only while the refused id is still current: a kept
+draft replayed under the fresh one is a second product, and an old amount one put over a newer. A retired reprice's
+`command.id_reused` is dropped where the success has already said it, and read otherwise. This entry supersedes that
+clause of the entry above, which is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
