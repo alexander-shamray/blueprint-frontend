@@ -1800,9 +1800,10 @@ quantity, and a line left with nothing goes. `CheckoutPage` keeps the orders it
 sent and had no 4xx for, since a 4xx is an answer that this request placed
 nothing, and on either 409 takes the earliest of them under that id. Where two
 different ones went unanswered the page cannot tell which was placed, and the
-first sent is the likelier. The chosen currency is still dropped, so what is
-left is ordered by going through the cart again, under a new id. The sentence
-of §5 is left as written.
+first sent is the likelier. One id's goods are taken once: a 409 keeps the id,
+so the reply to a second press under it is read as well. The chosen currency is
+still dropped, so what is left is ordered by going through the cart again, under
+a new id. The sentence of §5 is left as written.
 
 ## 13. The bundle budget is set above the bundle, not at it
 

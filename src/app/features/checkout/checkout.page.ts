@@ -350,6 +350,8 @@ export class CheckoutPage {
 
   /** The orders sent and not refused, oldest first: any of them may have been placed. */
   private maybePlaced: readonly PlaceOrderCommand[] = [];
+  /** The id whose order has left the cart: a 409 keeps the id, so a second reply under it is read too. */
+  private spentId: string | null = null;
 
   constructor() {
     merge(this.form.valueChanges, this.code.valueChanges).subscribe(() => {
@@ -520,6 +522,8 @@ export class CheckoutPage {
    */
   private spendQuote(placed: PlaceOrderCommand): void {
     this.quote.drop();
+    if (this.spentId === placed.commandId) return;
+    this.spentId = placed.commandId;
     this.cart.take(placed.items);
     this.handoff.clear();
   }
