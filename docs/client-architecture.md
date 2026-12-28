@@ -1783,6 +1783,27 @@ says a draft is not on sale rather than published, shows a priceless row as
 currency and that row has none. This entry supersedes that sentence of the
 entry above and that row of the spec, both left as written.
 
+### An order takes its own goods from the cart, not the whole cart
+
+*The claim.* §5: on `command.id_reused` checkout "spends the basket (an order
+from it exists)". On every answer that an order exists, `CheckoutPage` emptied
+the cart.
+
+*What is true.* The basket on screen when the answer lands need not be the one
+ordered. The other tabs stay usable while the request is out, so goods added
+meanwhile were in no order and vanished unsaid (#1001). After
+`command.id_reused`, and after `command.already_committed` on a changed retry,
+the order that exists is an earlier one than the request refused.
+
+*Where it shows.* `CartStore.take()` subtracts an order's items by product and
+quantity, and a line left with nothing goes. `CheckoutPage` keeps the orders it
+sent and had no 4xx for, since a 4xx is an answer that this request placed
+nothing, and on either 409 takes the earliest of them under that id. Where two
+different ones went unanswered the page cannot tell which was placed, and the
+first sent is the likelier. The chosen currency is still dropped, so what is
+left is ordered by going through the cart again, under a new id. The sentence
+of §5 is left as written.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
