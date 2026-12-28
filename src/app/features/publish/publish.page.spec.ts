@@ -563,6 +563,152 @@ describe('PublishPage', () => {
     expect(page.identity.current()).toBe(fresh);
   });
 
+  describe('a draft changed while its publish was out', () => {
+    const PRODUCTS = 'http://localhost:5000/api/v1/catalog/products';
+    const ID = '55555555-5555-5555-5555-555555555555';
+    const conflict = (code: string) => ({ status: 409, code });
+    const CONFLICT = { status: 409, statusText: 'Conflict' };
+    const note = () => fixture.nativeElement.textContent;
+
+    /** Two presses with the price corrected between them, both unanswered. */
+    function pressTwice() {
+      const page = fixture.componentInstance;
+      page.form.controls.amount.setValue(1);
+      page.publish();
+      page.form.controls.amount.setValue(100);
+      page.publish();
+      return controller.match(PRODUCTS);
+    }
+
+    async function settle() {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function expectKept() {
+      const page = fixture.componentInstance;
+      expect(page.form.getRawValue()).toEqual({ name: 'A widget', amount: 100, currency: 'EUR' });
+      expect(page.publishedId()).toBe(ID);
+      expect(page.error()).toBeNull();
+      expect(note()).toContain('any changes you made since were not applied');
+    }
+
+    it('keeps the correction and says it was not applied, the second press refused before the first success', async () => {
+      const refresh = TestBed.inject(CatalogRefresh);
+      const before = refresh.current();
+      const [first, second] = pressTwice();
+
+      second.flush(conflict('request.in_progress'), CONFLICT);
+      await settle();
+      first.flush(ID);
+      await settle();
+
+      expectKept();
+      expect(refresh.current()).toBe(before + 1);
+      expect(fixture.componentInstance.identity.current()).not.toBe(first.request.body.commandId);
+    });
+
+    it('keeps the correction and the note when the second press is refused after the first success', async () => {
+      const [first, second] = pressTwice();
+
+      first.flush(ID);
+      await settle();
+      expectKept();
+      second.flush(conflict('command.id_reused'), CONFLICT);
+      await settle();
+
+      expectKept();
+    });
+
+    it('keeps a correction that was typed and never sent, and drops the note at the next press', async () => {
+      const page = fixture.componentInstance;
+      page.publish();
+      page.form.controls.amount.setValue(100);
+      controller.expectOne(PRODUCTS).flush(ID);
+      await settle();
+      expectKept();
+
+      page.publish();
+      fixture.detectChanges();
+      expect(note()).not.toContain('any changes you made since were not applied');
+      controller.expectOne(PRODUCTS).flush(ID);
+      await settle();
+      expect(page.form.invalid).toBe(true);
+      expect(note()).not.toContain('any changes you made since were not applied');
+    });
+
+    it('empties the form when the press that succeeded carried the correction', async () => {
+      const [first, second] = pressTwice();
+
+      first.flush({ title: 'Service Unavailable', status: 503 }, { status: 503, statusText: '' });
+      second.flush(ID);
+      await settle();
+
+      expect(fixture.componentInstance.form.controls.name.value).toBe('');
+      expect(note()).not.toContain('any changes you made since were not applied');
+    });
+
+    it('keeps an image chosen since, though its upload has not landed', async () => {
+      const page = fixture.componentInstance;
+      page.publish();
+      picked = new File(['abcd'], 'lamp.png', { type: 'image/png' });
+      await page.chooseImage();
+      controller.expectOne(PRODUCTS).flush(ID);
+      await settle();
+
+      expect(page.image()?.name).toBe('lamp.png');
+      expect(page.form.controls.name.value).toBe('A widget');
+      controller.expectOne(ISSUE).flush(GRANT);
+      controller.expectOne(STORE).flush(null);
+      await settle();
+      expect(page.imageKey()).toBe(GRANT.key);
+    });
+
+    it('keeps the form on already_committed when it cannot be known which press was applied', async () => {
+      const [first, second] = pressTwice();
+
+      first.flush({ title: 'Service Unavailable', status: 503 }, { status: 503, statusText: '' });
+      second.flush(conflict('command.already_committed'), CONFLICT);
+      await settle();
+
+      const page = fixture.componentInstance;
+      expect(page.publishedId()).toBe(ALREADY_COMMITTED);
+      expect(page.form.controls.amount.value).toBe(100);
+      expect(page.identity.isSpent()).toBe(false);
+      expect(note()).toContain('may have been published without your latest changes');
+      expect(note()).not.toContain('any changes you made since were not applied');
+    });
+
+    it('does not replay a refused second press once the first success has kept the form', async () => {
+      let finishSignIn: () => void = () => undefined;
+      signIn.mockImplementation(() => new Promise<void>((resolve) => (finishSignIn = resolve)));
+      const [first, second] = pressTwice();
+
+      second.flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: '' });
+      await settle();
+      first.flush(ID);
+      await settle();
+      finishSignIn();
+      await settle();
+
+      controller.expectNone(PRODUCTS);
+      expectKept();
+    });
+
+    it('shows a different seller neither the note nor the kept draft', async () => {
+      const [first, second] = pressTwice();
+      first.flush(ID);
+      second.flush(conflict('command.id_reused'), CONFLICT);
+      await settle();
+
+      user.set({ username: 'other', subject: 'subject-other', permissions: ['catalog:write'], expiresAt: 0 });
+      await settle();
+
+      expect(fixture.componentInstance.form.controls.name.value).toBe('');
+      expect(note()).not.toContain('any changes you made since were not applied');
+    });
+  });
+
   it('does not loop when the replay is refused with another 401', async () => {
     fixture.componentInstance.publish();
     controller
