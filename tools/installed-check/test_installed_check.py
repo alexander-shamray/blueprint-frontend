@@ -26,8 +26,12 @@ OTHER = "node_modules/@scope/other-platform"
 LOCKED = {
     "": {"name": "blueprint-frontend", "version": "0.0.0"},
     PAD: {"version": "1.3.0", "resolved": f"{REGISTRY}left-pad/-/left-pad-1.3.0.tgz", "integrity": "sha512-BBBB"},
-    OTHER: {"version": "2.0.0", "resolved": f"{REGISTRY}@scope/other-platform/-/other-platform-2.0.0.tgz",
-            "integrity": "sha512-AAAA", "optional": True, "os": ["aix"]},
+    OTHER: {
+        "version": "2.0.0",
+        "resolved": f"{REGISTRY}@scope/other-platform/-/other-platform-2.0.0.tgz",
+        "integrity": "sha512-AAAA",
+        "optional": True,
+        "os": ["aix"]},
 }
 INSTALLED = {PAD: LOCKED[PAD]}
 
@@ -50,8 +54,10 @@ class Tree(unittest.TestCase):
         return code, out.getvalue() + err.getvalue()
 
     def installed(self, locked=None, installed=None, version=3):
-        for rel, packages in (("package-lock.json", LOCKED if locked is None else locked),
-                              (RECORD, INSTALLED if installed is None else installed)):
+        for rel, packages in (
+            ("package-lock.json", LOCKED if locked is None else locked),
+            (RECORD, INSTALLED if installed is None else installed)
+        ):
             self.write(rel, json.dumps({"lockfileVersion": version, "packages": packages}))
         return self.run_main("installed", str(self.root))
 
@@ -75,12 +81,14 @@ class Installed(Tree):
         self.assertIn("1 optional one(s) left out", printed)
 
     def test_a_changed_name_version_address_or_hash_is_refused(self):
-        for field, value in (("name", "right-pad"), ("version", "1.3.1"),
-                             ("resolved", f"{REGISTRY}right-pad/-/right-pad-1.3.0.tgz"),
-                             ("integrity", "sha512-CCCC")):
+        for field, value in (
+            ("name", "right-pad"),
+            ("version", "1.3.1"),
+            ("resolved", f"{REGISTRY}right-pad/-/right-pad-1.3.0.tgz"),
+            ("integrity", "sha512-CCCC")
+        ):
             with self.subTest(field=field):
-                self.refused(self.installed(installed={PAD: {**LOCKED[PAD], field: value}}),
-                             PAD, f"`{field}`", value)
+                self.refused(self.installed(installed={PAD: {**LOCKED[PAD], field: value}}), PAD, f"`{field}`", value)
 
     def test_a_missing_or_blank_hash_is_refused_though_the_lockfile_agrees(self):
         for integrity in ({}, {"integrity": " "}, {"integrity": None}):
@@ -89,8 +97,10 @@ class Installed(Tree):
                 self.refused(self.installed({**LOCKED, PAD: entry}, {PAD: entry}), PAD, "no `integrity`")
 
     def test_a_package_the_lockfile_does_not_hold_is_refused(self):
-        self.refused(self.installed(installed={**INSTALLED, "node_modules/extra": LOCKED[PAD]}),
-                     "node_modules/extra", "no such entry")
+        self.refused(
+            self.installed(installed={**INSTALLED, "node_modules/extra": LOCKED[PAD]}),
+            "node_modules/extra",
+            "no such entry")
 
     def test_a_package_left_out_is_refused_unless_it_is_optional(self):
         self.refused(self.installed(installed={OTHER: LOCKED[OTHER]}), PAD, "not optional")
@@ -124,9 +134,19 @@ class Settings(Tree):
         self.assertEqual(2, self.run_main("settings", str(self.root))[0])
 
     def test_any_other_line_is_refused(self):
-        for line in ("registry=https://registry.example.invalid/", "@angular:registry=https://registry.example.invalid/",
-                     "omit=dev", "omit[]=dev", "loglevel=error", "offline=true", "dry-run=true",
-                     "ignore-scripts=false", "ignore-scripts = true", "[section]", "\ufeffomit=dev"):
+        for line in (
+            "registry=https://registry.example.invalid/",
+            "@angular:registry=https://registry.example.invalid/",
+            "omit=dev",
+            "omit[]=dev",
+            "loglevel=error",
+            "offline=true",
+            "dry-run=true",
+            "ignore-scripts=false",
+            "ignore-scripts = true",
+            "[section]",
+            "\ufeffomit=dev"
+        ):
             with self.subTest(line=line):
                 self.refused(self.settings(f"ignore-scripts=true\n{line}\n"))
 
@@ -149,8 +169,12 @@ class Checkout(Tree):
     """The subject is what CI looks at: this checkout's settings, and every workflow that installs."""
 
     def test_the_root_settings_pass_as_ci_runs_the_script(self):
-        done = subprocess.run([sys.executable, installed_check.__file__, "settings"], cwd=ROOT,
-                              capture_output=True, text=True, check=False)
+        done = subprocess.run(
+            [sys.executable, installed_check.__file__, "settings"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
 
     @staticmethod
@@ -186,11 +210,18 @@ class Checkout(Tree):
         return len(rest) == 1 and not re.search(r"\b(npm (run|test|audit)|npx|node)\b", between)
 
     def test_a_step_moved_out_of_that_order_is_seen(self):
-        settings, install, tree = ("      - run: python3 installed_check.py settings\n", "      - run: npm ci\n",
-                                   "      - name: What npm ci installed\n        run: python installed_check.py installed\n")
+        settings, install, tree = (
+            "      - run: python3 installed_check.py settings\n",
+            "      - run: npm ci\n",
+            "      - name: What npm ci installed\n        run: python installed_check.py installed\n")
         self.assertTrue(self.judged(settings + install + tree))
-        for steps in (install + settings + tree, install + tree + settings, settings + tree + install,
-                      settings + install, settings + install + "      - run: npx cap sync\n" + tree):
+        for steps in (
+            install + settings + tree,
+            install + tree + settings,
+            settings + tree + install,
+            settings + install,
+            settings + install + "      - run: npx cap sync\n" + tree
+        ):
             with self.subTest(steps=steps):
                 self.assertFalse(self.judged(steps))
 

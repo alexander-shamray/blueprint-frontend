@@ -57,44 +57,47 @@ class TheReleaseEnvironment(unittest.TestCase):
                 self.assertEqual([f"{name} is not set"], problems)
 
     def test_a_value_that_is_not_a_plain_https_url_is_refused(self):
-        for bad in ("http://gateway.shop.test", "https://gateway.shop.test?x=1",
-                    "https://user@gateway.shop.test", "https://gateway.shop.test/'+x+'",
-                    "https://gateway.shop.test#top", "gateway.shop.test", " https://a.test",
-                    "https://gateway.shop.test\n"):
+        for bad in (
+            "http://gateway.shop.test",
+            "https://gateway.shop.test?x=1",
+            "https://user@gateway.shop.test",
+            "https://gateway.shop.test/'+x+'",
+            "https://gateway.shop.test#top",
+            "gateway.shop.test",
+            " https://a.test",
+            "https://gateway.shop.test\n"
+        ):
             with self.subTest(bad=bad):
-                text, problems = release_environment(
-                    self.committed, {**GOOD, "BLUEPRINT_GATEWAY_URL": bad})
+                text, problems = release_environment(self.committed, {**GOOD, "BLUEPRINT_GATEWAY_URL": bad})
                 self.assertIsNone(text)
                 self.assertEqual(1, len(problems), problems)
 
     def test_a_host_under_invalid_is_refused(self):
-        for bad in ("https://gateway.example.invalid", "https://shop.INVALID/",
-                    "https://invalid:8443/"):
+        for bad in ("https://gateway.example.invalid", "https://shop.INVALID/", "https://invalid:8443/"):
             with self.subTest(bad=bad):
-                _, problems = release_environment(
-                    self.committed, {**GOOD, "BLUEPRINT_REDIRECT_URI": bad})
+                _, problems = release_environment(self.committed, {**GOOD, "BLUEPRINT_REDIRECT_URI": bad})
                 self.assertIn(".invalid", problems[0])
 
     def test_a_trailing_slash_is_refused_on_the_issuer_and_the_gateway(self):
         for name in ("BLUEPRINT_GATEWAY_URL", "BLUEPRINT_ISSUER"):
             with self.subTest(name=name):
-                _, problems = release_environment(
-                    self.committed, {**GOOD, name: GOOD[name] + "/"})
+                _, problems = release_environment(self.committed, {**GOOD, name: GOOD[name] + "/"})
                 self.assertEqual(1, len(problems))
 
     def test_a_redirect_uri_with_no_trailing_slash_is_refused(self):
         for bad in ("https://shop.test", "https://shop.test/app"):
             with self.subTest(bad=bad):
-                text, problems = release_environment(
-                    self.committed, {**GOOD, "BLUEPRINT_REDIRECT_URI": bad})
+                text, problems = release_environment(self.committed, {**GOOD, "BLUEPRINT_REDIRECT_URI": bad})
                 self.assertIsNone(text)
                 self.assertEqual(1, len(problems), problems)
                 self.assertIn("does not end in '/'", problems[0])
 
     def test_an_issuer_on_another_site_is_warned_of_and_still_written(self):
-        for issuer, warned in (("https://id.shop.test/realms/commerce", False),
-                               ("https://shop.test:8443/realms/commerce", False),
-                               ("https://login.idp.test/realms/commerce", True)):
+        for issuer, warned in (
+            ("https://id.shop.test/realms/commerce", False),
+            ("https://shop.test:8443/realms/commerce", False),
+            ("https://login.idp.test/realms/commerce", True)
+        ):
             with self.subTest(issuer=issuer), tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp, "environment.release.ts")
                 code, _, err = quiet(["environment", str(out)], {**GOOD, "BLUEPRINT_ISSUER": issuer})
@@ -103,16 +106,17 @@ class TheReleaseEnvironment(unittest.TestCase):
 
     def test_a_placeholder_held_twice_or_not_at_all_is_refused(self):
         literal = f"'{HOSTS[0][1]}'"
-        for committed in (self.committed.replace(literal, "'https://elsewhere.test'"),
-                          self.committed.replace(literal, f"{literal}, b: {literal}")):
+        for committed in (
+            self.committed.replace(literal, "'https://elsewhere.test'"),
+            self.committed.replace(literal, f"{literal}, b: {literal}")
+        ):
             with self.subTest(committed=committed[:0]):
                 text, problems = release_environment(committed, GOOD)
                 self.assertIsNone(text)
                 self.assertIn(literal, problems[0])
 
     def test_a_fourth_placeholder_host_is_refused(self):
-        committed = self.committed.replace(
-            "scope:", "cdn: 'https://cdn.example.invalid',\n    scope:")
+        committed = self.committed.replace("scope:", "cdn: 'https://cdn.example.invalid',\n    scope:")
         text, problems = release_environment(committed, GOOD)
         self.assertIsNone(text)
         self.assertIn("beyond the three", problems[0])
@@ -139,13 +143,11 @@ class TheHostsCheck(unittest.TestCase):
         return tmp.name
 
     def test_a_clean_tree_passes(self):
-        root = self.tree({"main-ABC.js": b"fetch('https://gateway.shop.test')",
-                          "assets/logo.png": b"\x89PNG"})
+        root = self.tree({"main-ABC.js": b"fetch('https://gateway.shop.test')", "assets/logo.png": b"\x89PNG"})
         self.assertEqual(0, quiet(["hosts", root])[0])
 
     def test_a_placeholder_anywhere_below_is_named(self):
-        root = self.tree({"index.html": b"<html>",
-                          "deep/chunk-XYZ.js": b"a='https://gateway.example.invalid'"})
+        root = self.tree({"index.html": b"<html>", "deep/chunk-XYZ.js": b"a='https://gateway.example.invalid'"})
         code, _, err = quiet(["hosts", root])
         self.assertEqual(1, code)
         self.assertIn("deep/chunk-XYZ.js names example.invalid", err)
@@ -198,8 +200,7 @@ class TheCspCheck(unittest.TestCase):
     def test_a_script_changed_by_one_character_is_refused(self):
         html = shell(APPEARANCE, CRITICAL).replace("l.media='all'", "l.media=\"all\"")
         refused, stale = csp_mismatch(html)
-        self.assertEqual(["document.querySelectorAll('link').forEach(function(l){l.media=\"all\"})"],
-                         refused)
+        self.assertEqual(["document.querySelectorAll('link').forEach(function(l){l.media=\"all\"})"], refused)
         self.assertEqual([sha256(CRITICAL)], stale)
 
     def test_a_hash_no_script_has_is_refused(self):
@@ -236,9 +237,11 @@ class TheCspCheck(unittest.TestCase):
             csp_mismatch(commented_only)
 
     def test_no_policy_two_policies_or_no_script_src_is_unreadable(self):
-        for html in ("<html><script>x</script></html>",
-                     shell(APPEARANCE) + shell(APPEARANCE),
-                     shell(APPEARANCE).replace("script-src", "style-src")):
+        for html in (
+            "<html><script>x</script></html>",
+            shell(APPEARANCE) + shell(APPEARANCE),
+            shell(APPEARANCE).replace("script-src", "style-src")
+        ):
             with self.subTest(html=html[:0]):
                 with self.assertRaises(release_check.Unreadable):
                     csp_mismatch(html)

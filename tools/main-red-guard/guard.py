@@ -25,8 +25,14 @@ class GuardError(Exception):
 def _git(root: Path, *args: str) -> str | None:
     # A name git holds is bytes, so one that is not UTF-8 is carried through rather than raised.
     try:
-        done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
-                              encoding="utf-8", errors="surrogateescape", check=False)
+        done = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            check=False)
     except OSError:
         return None
     return done.stdout if done.returncode == 0 else None
@@ -104,8 +110,7 @@ def parse_causes(text: str) -> list[dict]:
     return causes
 
 
-def decide(root: Path, e2e_tested: bool, harness_tested: bool, since: str = "",
-           newest: str = "HEAD^1") -> dict:
+def decide(root: Path, e2e_tested: bool, harness_tested: bool, since: str = "", newest: str = "HEAD^1") -> dict:
     """The legs the pull request's run skipped, and the causes, for the merge ref at `root`.
 
     `e2e_tested` and `harness_tested` are that run's verdicts, over the whole merge, so `since`
@@ -138,10 +143,16 @@ def outputs(decision: dict) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="guard.py", description=__doc__.splitlines()[0])
     parser.add_argument("--main", required=True, help="the commit of `main` this run is of")
-    parser.add_argument("--e2e-tested", required=True, choices=("true", "false"),
-                        help="the pull request's run's `e2e-reach` verdict")
-    parser.add_argument("--harness-tested", required=True, choices=("true", "false"),
-                        help="the pull request's run's off-Linux harness legs verdict")
+    parser.add_argument(
+        "--e2e-tested",
+        required=True,
+        choices=("true", "false"),
+        help="the pull request's run's `e2e-reach` verdict")
+    parser.add_argument(
+        "--harness-tested",
+        required=True,
+        choices=("true", "false"),
+        help="the pull request's run's off-Linux harness legs verdict")
     parser.add_argument("--since", default="", help="the head the guard last passed on")
     args = parser.parse_args(argv[1:])
     if not re.fullmatch(r"[0-9a-f]{40}", args.main):
@@ -149,8 +160,7 @@ def main(argv: list[str]) -> int:
     if args.since and not re.fullmatch(r"[0-9a-f]{40}", args.since):
         parser.error("--since is not a 40-hex commit")
     try:
-        decision = decide(Path.cwd(), args.e2e_tested == "true", args.harness_tested == "true",
-                          args.since, args.main)
+        decision = decide(Path.cwd(), args.e2e_tested == "true", args.harness_tested == "true", args.since, args.main)
     except GuardError as exc:
         print(f"::error::guard.py: {exc}", file=sys.stderr)
         return 1

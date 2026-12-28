@@ -30,8 +30,13 @@ KEPT = (".github/workflows/ci.yml",)
 def _git(*args):
     # A name git holds is bytes, so one that is not UTF-8 is carried through rather than raised.
     try:
-        done = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8",
-                              errors="surrogateescape", check=False)
+        done = subprocess.run(
+            ["git", *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            check=False)
     except OSError:
         return None
     return done.stdout if done.returncode == 0 else None
@@ -60,8 +65,7 @@ def should_test(event, paths):
 
 def main(argv):
     if len(argv) != 1:
-        print("usage: e2e_reach.py        (no arguments: GITHUB_EVENT_NAME says which event)",
-              file=sys.stderr)
+        print("usage: e2e_reach.py        (no arguments: GITHUB_EVENT_NAME says which event)", file=sys.stderr)
         return 2
     event = os.environ.get("GITHUB_EVENT_NAME")
     paths = changed_paths() if event == "pull_request" else None

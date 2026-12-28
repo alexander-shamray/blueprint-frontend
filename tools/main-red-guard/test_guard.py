@@ -39,8 +39,7 @@ class Repo:
         self.commit("base")
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True,
-                              text=True).stdout.strip()
+        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
 
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
@@ -224,8 +223,7 @@ class OlderMerge(unittest.TestCase):
 
     def test_a_changed_ci_no_leg_is_to_run_from_asks_for_nothing(self) -> None:
         newest = self.repo.main_moves({CI: "new\n"})
-        self.assertEqual({"e2e": False, "harness": False, "causes": []},
-                         self.decide(newest, tested=True))
+        self.assertEqual({"e2e": False, "harness": False, "causes": []}, self.decide(newest, tested=True))
 
     def test_a_cause_main_has_since_listed_asks_for_a_rebase_where_the_merge_touches_it(self) -> None:
         newest = self.repo.main_moves({CAUSES: json.dumps({"causes": [self.CAUSE]})})
@@ -308,27 +306,25 @@ class Command(unittest.TestCase):
         cwd = os.getcwd()
         os.chdir(root)
         try:
-            return self.run_main("--e2e-tested", "false", "--harness-tested", "false",
-                                 newest=newest)
+            return self.run_main("--e2e-tested", "false", "--harness-tested", "false", newest=newest)
         finally:
             os.chdir(cwd)
 
     def test_the_outputs_are_one_line_each(self) -> None:
         cause = {"issue": 3, "paths": ["e2e/"], "os": "ubuntu-latest", "run": "true"}
         text = outputs({"e2e": True, "harness": False, "causes": [cause]})
-        self.assertEqual(["e2e=true", "harness=false", "causes=" + json.dumps(
-            [cause], separators=(",", ":"))], text.splitlines())
+        self.assertEqual(
+            ["e2e=true", "harness=false", "causes=" + json.dumps([cause], separators=(",", ":"))],
+            text.splitlines())
 
     def test_a_since_that_is_no_commit_oid_is_a_usage_error(self) -> None:
-        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true",
-                                          "--since", "HEAD")[0])
+        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true", "--since", "HEAD")[0])
 
     def test_a_verdict_other_than_true_or_false_is_a_usage_error(self) -> None:
         self.assertEqual(2, self.run_main("--e2e-tested", "yes", "--harness-tested", "true")[0])
 
     def test_a_main_that_is_no_commit_oid_is_a_usage_error(self) -> None:
-        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true",
-                                          newest="main")[0])
+        self.assertEqual(2, self.run_main("--e2e-tested", "true", "--harness-tested", "true", newest="main")[0])
 
     def test_a_refusal_exits_one(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -354,9 +350,11 @@ class Wiring(unittest.TestCase):
         # The call alone: the `decide` job's outputs carry the same names at the same indent.
         call = _code("main-red-guard.yml").split("\n  ci:\n", 1)[1].split("\n  cause:\n", 1)[0]
         self.assertIn("  workflow_call:\n    inputs:\n", ci)
-        for name, value in (("ref", "needs.decide.outputs.sha"),
-                            ("e2e", "needs.decide.outputs.e2e == 'true'"),
-                            ("harness", "needs.decide.outputs.harness == 'true'")):
+        for name, value in (
+            ("ref", "needs.decide.outputs.sha"),
+            ("e2e", "needs.decide.outputs.e2e == 'true'"),
+            ("harness", "needs.decide.outputs.harness == 'true'")
+        ):
             with self.subTest(input=name):
                 self.assertIn(f"\n      {name}:\n", ci.split("  workflow_call:", 1)[1])
                 self.assertIn(f"\n      {name}: ${{{{ {value} }}}}\n", call)
@@ -373,8 +371,7 @@ class Wiring(unittest.TestCase):
     def test_the_guard_runs_this_decision(self) -> None:
         guard = _code("main-red-guard.yml")
         # `main`'s copy, since one an older merge holds could not say that the merge is older.
-        self.assertIn('git show "$GITHUB_SHA:tools/main-red-guard/guard.py" > "$RUNNER_TEMP/guard.py"',
-                      guard)
+        self.assertIn('git show "$GITHUB_SHA:tools/main-red-guard/guard.py" > "$RUNNER_TEMP/guard.py"', guard)
         self.assertIn('python "$RUNNER_TEMP/guard.py" --main "$GITHUB_SHA" --e2e-tested', guard)
         self.assertIn("--harness-tested", guard)
 
@@ -382,8 +379,7 @@ class Wiring(unittest.TestCase):
         jobs = _code("main-red-guard.yml").split("\njobs:\n", 1)[1]
         needs = dict(re.findall(r"^  (\S+):\n(?:    .*\n)*?    needs: (.+)$", jobs, re.M))
         self.assertIn("/guard.py", jobs.split("\n  decide:\n", 1)[1].split("\n  ci:\n", 1)[0])
-        self.assertEqual({"ci": "decide", "cause": "decide"},
-                         {job: needs.get(job) for job in ("ci", "cause")})
+        self.assertEqual({"ci": "decide", "cause": "decide"}, {job: needs.get(job) for job in ("ci", "cause")})
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
         guard = _code("main-red-guard.yml")
@@ -411,8 +407,7 @@ class Wiring(unittest.TestCase):
                     "if: steps.file.outputs.issue != '' || steps.file.outputs.commented != ''\n"))
                 self.assertIn("\n        if: steps.file.outputs.commented != ''\n", beside)
                 self.assertIn("\n          ISSUE: ${{ steps.file.outputs.commented }}\n", beside)
-                self.assertIn(
-                    '\n        run: bash .github/main-red/record.sh --beside "$ISSUE"\n', beside)
+                self.assertIn('\n        run: bash .github/main-red/record.sh --beside "$ISSUE"\n', beside)
                 self.assertIn("\n        if: steps.file.outputs.issue != ''\n", record)
                 self.assertIn('\n        run: bash .github/main-red/record.sh "$ISSUE"\n', record)
                 # What the recorder reads of the run is the same run in both steps.

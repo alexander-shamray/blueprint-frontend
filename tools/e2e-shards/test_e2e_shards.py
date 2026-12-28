@@ -30,9 +30,10 @@ def test(project, *durations):
 def report(**files):
     """A report of one spec per file, at the top and nested in a `describe`, in each project given."""
     return {"suites": [
-        {"file": f"{name}.spec.ts",
-         "specs": [{"tests": [test(project, took) for project, took in took_in.items()]}],
-         "suites": [{"specs": [{"tests": [test(project, took) for project, took in took_in.items()]}]}]}
+        {
+            "file": f"{name}.spec.ts",
+            "specs": [{"tests": [test(project, took) for project, took in took_in.items()]}],
+            "suites": [{"specs": [{"tests": [test(project, took) for project, took in took_in.items()]}]}]}
         for name, took_in in files.items()]}
 
 
@@ -90,9 +91,10 @@ class Measured(unittest.TestCase):
     def add(self, run, *parts, branch="main", head=1, expired=False, total=2, created=None):
         """A run whose shards left the times given, the first listed as `e2e-times-1`."""
         self.runs[run] = [{"shard": number, "total": total, "times": part} for number, part in enumerate(parts, 1)]
-        self.listed.append({"expired": expired, "created_at": created or f"2026-01-{run:02}",
-                            "workflow_run": {"id": run, "head_branch": branch, "head_repository_id": head,
-                                             "repository_id": 1}})
+        self.listed.append({
+            "expired": expired,
+            "created_at": created or f"2026-01-{run:02}",
+            "workflow_run": {"id": run, "head_branch": branch, "head_repository_id": head, "repository_id": 1}})
 
     def api(self, path):
         if "/zip" in path:
@@ -146,8 +148,13 @@ class Measured(unittest.TestCase):
 class Commands(unittest.TestCase):
     def run_script(self, *args, times=None):
         env = {**os.environ, "E2E_TIMES": json.dumps(times or {})}
-        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
-                              encoding="utf-8", env=env, check=False)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            check=False)
 
     def test_the_shards_plans_hold_every_unit_once_and_their_runs_are_recorded(self):
         whole = report(a={"phone": 9000, "webkit": 8000}, b={"phone": 100, "webkit": 100}, c={"phone": 50})
@@ -162,20 +169,24 @@ class Commands(unittest.TestCase):
                 part = done.stdout.splitlines()
                 planned += part
                 ran = {"suites": [
-                    {**suite, "specs": [{"tests": [t for t in spec["tests"]
-                                                   if f"[{t['projectName']}] › {suite['file']}" in part]}
-                                        for spec in suite["specs"]],
-                     "suites": [{"specs": [{"tests": [t for t in suite["suites"][0]["specs"][0]["tests"]
-                                                      if f"[{t['projectName']}] › {suite['file']}" in part]}]}]}
+                    {
+                        **suite,
+                        "specs": [{"tests": [t for t in spec["tests"]
+                                             if f"[{t['projectName']}] › {suite['file']}" in part]}
+                                  for spec in suite["specs"]],
+                        "suites": [{"specs": [{"tests": [t for t in suite["suites"][0]["specs"][0]["tests"]
+                                                         if f"[{t['projectName']}] › {suite['file']}" in part]}]}]}
                     for suite in whole["suites"]]}
                 result = Path(root, "report.json")
                 result.write_text(json.dumps(ran), encoding="utf-8")
                 done = self.run_script("record", shard, "2", str(listing), str(result), times=times)
                 self.assertEqual(0, done.returncode, done.stderr)
-                self.assertEqual({"shard": int(shard), "total": 2, "times": {name: times[name] for name in part}},
-                                 json.loads(done.stdout))
-                self.assertEqual(1, self.run_script("record", shard, "2", str(listing), str(listing),
-                                                    times=times).returncode)
+                self.assertEqual(
+                    {"shard": int(shard), "total": 2, "times": {name: times[name] for name in part}},
+                    json.loads(done.stdout))
+                self.assertEqual(
+                    1,
+                    self.run_script("record", shard, "2", str(listing), str(listing), times=times).returncode)
         self.assertEqual(sorted(times), sorted(planned))
 
     def test_a_shard_outside_the_total_and_an_empty_listing_are_refused(self):
@@ -215,8 +226,11 @@ class Workflow(unittest.TestCase):
 
     def test_a_shard_plans_runs_its_plan_and_records_it(self):
         shard = self.jobs["e2e-shard"]
-        steps = [shard.index(part) for part in ('e2e_shards.py plan "$SHARD" "$TOTAL"', "--test-list=",
-                                                'e2e_shards.py record "$SHARD" "$TOTAL"', "name: e2e-times-")]
+        steps = [shard.index(part) for part in (
+            'e2e_shards.py plan "$SHARD" "$TOTAL"',
+            "--test-list=",
+            'e2e_shards.py record "$SHARD" "$TOTAL"',
+            "name: e2e-times-")]
         self.assertEqual(sorted(steps), steps)
         self.assertNotIn("--shard", shard)
 
@@ -225,8 +239,9 @@ class Workflow(unittest.TestCase):
         self.assertIn("if: github.event_name == 'push'", upload)
 
     def test_the_suite_runs_in_ci(self):
-        self.assertIn("working-directory: tools/e2e-shards\n        run: python -m unittest",
-                      self.jobs["gate-suites-all"])
+        self.assertIn(
+            "working-directory: tools/e2e-shards\n        run: python -m unittest",
+            self.jobs["gate-suites-all"])
 
 
 if __name__ == "__main__":

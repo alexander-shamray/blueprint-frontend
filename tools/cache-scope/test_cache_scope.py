@@ -36,8 +36,7 @@ class Rule(unittest.TestCase):
             self.assertIn(text, problems)
 
     def test_a_pull_requests_code_in_mains_scope_is_refused_uncapped(self):
-        for on in ("push", "workflow_dispatch", "schedule", "workflow_run", "pull_request_target",
-                   "issue_comment"):
+        for on in ("push", "workflow_dispatch", "schedule", "workflow_run", "pull_request_target", "issue_comment"):
             with self.subTest(on=on):
                 self.refuses({"w.yml": workflow(on, HEAD)}, "w.yml: runs a commit", f"on {on}")
 
@@ -78,7 +77,8 @@ class Rule(unittest.TestCase):
             workflow("push", HEAD).replace("    runs-on", "    cache-mode: read\n    runs-on"),
             workflow("push", HEAD, top=capped).replace("    runs-on", "    cache-mode: write\n    runs-on"),
             workflow("push", HEAD, top=capped).replace(
-                "    runs-on", "    cache-mode: ${{ inputs.mode }}\n    runs-on"),
+                "    runs-on",
+                "    cache-mode: ${{ inputs.mode }}\n    runs-on"),
             workflow("push", HEAD, top=capped).replace("    runs-on", "    cache-mode:\n      write\n    runs-on"),
         ):
             with self.subTest(text=text):
@@ -87,8 +87,7 @@ class Rule(unittest.TestCase):
     def test_a_caller_answers_for_what_it_calls(self):
         middle = "on: workflow_call\njobs:\n  a:\n    uses: ./.github/workflows/last.yml\n"
         self.refuses({"w.yml": CALLER.format(top=""), "callee.yml": CALLEE}, "w.yml: runs a commit")
-        self.refuses({"w.yml": CALLER.format(top=""), "callee.yml": middle, "last.yml": CALLEE},
-                     "w.yml: runs a commit")
+        self.refuses({"w.yml": CALLER.format(top=""), "callee.yml": middle, "last.yml": CALLEE}, "w.yml: runs a commit")
         capped = CALLER.format(top="cache-mode: read\n")
         self.assertEqual([], judge({"w.yml": capped, "callee.yml": CALLEE}))
         writes = CALLEE.replace("jobs:", "cache-mode: write\njobs:")
@@ -110,8 +109,13 @@ class Rule(unittest.TestCase):
 
     def test_the_forms_of_on_are_each_read(self):
         body = workflow("push", HEAD).split("  push:\n", 1)[1]
-        for on in ("on: push", "on: [pull_request, push]", '"on":\n  push:\n    branches: [main]',
-                   "on:\n  - pull_request\n  - push", "on:\n- push"):
+        for on in (
+            "on: push",
+            "on: [pull_request, push]",
+            '"on":\n  push:\n    branches: [main]',
+            "on:\n  - pull_request\n  - push",
+            "on:\n- push"
+        ):
             with self.subTest(on=on):
                 self.refuses({"w.yml": f"{on}\n{body}"}, "on push")
         self.assertEqual([], judge({"w.yml": f"on: [pull_request]\n{body}"}))
@@ -158,8 +162,9 @@ class Filter(unittest.TestCase):
     def test_codeql_leaves_out_the_one_query(self):
         text = (ROOT / WORKFLOWS / "codeql.yml").read_text(encoding="utf-8")
         block = text.split("          config: |\n", 1)[1].split("\n      - ", 1)[0]
-        self.assertEqual(["query-filters:", "- exclude:", "id: actions/cache-poisoning/poisonable-step"],
-                         [line.strip() for line in block.splitlines()])
+        self.assertEqual(
+            ["query-filters:", "- exclude:", "id: actions/cache-poisoning/poisonable-step"],
+            [line.strip() for line in block.splitlines()])
 
 
 if __name__ == "__main__":

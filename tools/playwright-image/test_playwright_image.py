@@ -87,8 +87,10 @@ class Checkout(unittest.TestCase):
         self.assertEqual(len(LOCKED), err.getvalue().count("::error::"))
 
     def test_every_job_that_drives_a_browser_starts_the_image(self):
-        for name, job, drives in (("ci.yml", "e2e-shard", "npm run e2e"),
-                                  ("game-day.yml", "run", 'game-day.mts "$SCENARIO"')):
+        for name, job, drives in (
+            ("ci.yml", "e2e-shard", "npm run e2e"),
+            ("game-day.yml", "run", 'game-day.mts "$SCENARIO"')
+        ):
             with self.subTest(workflow=name):
                 steps = re.split(r"\n  (?=[\w-]+:\n)", code(name).split(f"\n  {job}:\n", 1)[1])[0]
                 start = steps.index("run: bash tools/playwright-image/start.sh")

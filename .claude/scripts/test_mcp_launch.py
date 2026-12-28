@@ -30,8 +30,7 @@ def interpreter():
     than 3.12 beside a `python` that meets it is a host the launcher serves."""
     for name, flags in (("py", ["-3.12"]), ("python3", []), ("python", [])):
         found = shutil.which(name)
-        if found and subprocess.run([found, *flags, "-c", FLOOR],
-                                    capture_output=True).returncode == 0:
+        if found and subprocess.run([found, *flags, "-c", FLOOR], capture_output=True).returncode == 0:
             return found
     return None
 
@@ -85,8 +84,11 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         # A shim (asdf, mise, an `env bash` wrapper) exits 127 on this PATH, which
         # the cases would read as the gate's refusal.
         linked = cls.git / Path(GIT).name
-        ran = subprocess.run([str(linked), "--version"], capture_output=True, text=True,
-                             env={**os.environ, "PATH": cls.with_git})
+        ran = subprocess.run(
+            [str(linked), "--version"],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PATH": cls.with_git})
         if ran.returncode != 0:
             cls._base.cleanup()
             raise RuntimeError(f"{GIT} does not run on the narrowed PATH {cls.with_git}: "
@@ -99,7 +101,8 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
             "import os, sys\n"
             "print('stub-cli', *sys.argv[1:], os.environ.get('CBX_NO_SKILL_AUTO_UPDATE'),\n"
             "      os.environ.get('PYTHONSAFEPATH'))\n"
-            "sys.exit(int(os.environ.get('STUB_EXIT', '0')))\n", encoding="utf-8")
+            "sys.exit(int(os.environ.get('STUB_EXIT', '0')))\n",
+            encoding="utf-8")
 
     @classmethod
     def tearDownClass(cls):
@@ -113,14 +116,24 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
 
     def launch(self, path, cwd=None, **extra):
         # git stops at the temp root: a checkout above it, perhaps another user's, is not judged.
-        env = {**os.environ, "PATH": str(path), "PYTHONPATH": str(self.stubs),
-               "GIT_CEILING_DIRECTORIES": str(self.root.parent), **extra}
+        env = {
+            **os.environ,
+            "PATH": str(path),
+            "PYTHONPATH": str(self.stubs),
+            "GIT_CEILING_DIRECTORIES": str(self.root.parent),
+            **extra}
         env.pop("CBX_NO_SKILL_AUTO_UPDATE", None)
         # The launcher's to set: a runner that already has it would pass the root-module case unexamined.
         env.pop("PYTHONSAFEPATH", None)
-        return subprocess.run([NODE, str(LAUNCHER)], cwd=cwd or self.root, env=env,
-                              stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, encoding="utf-8", timeout=120)
+        return subprocess.run(
+            [NODE, str(LAUNCHER)],
+            cwd=cwd or self.root,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120)
 
     def test_a_clean_root_starts_the_server_with_its_arguments_and_the_update_disabled(self):
         done = self.launch(self.with_git)
@@ -155,8 +168,10 @@ class TheMcpServerStartsOnlyOverAnIndexTheHookWouldOpen(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual("stub-cli mcp --root . 1 1", done.stdout.strip())
 
-    @unittest.skipIf(os.name == "nt", "a Windows plant would be a copy of Node, which fails the "
-                     "3.12 probe and is skipped by name or by path alike, so it pins nothing")
+    @unittest.skipIf(
+        os.name == "nt",
+        "a Windows plant would be a copy of Node, which fails the "
+        "3.12 probe and is skipped by name or by path alike, so it pins nothing")
     def test_an_interpreter_planted_in_the_checkout_is_not_started_for_a_bare_name(self):
         # The interpreter half: a `python3` reached through `.` or the root passes the
         # probe, and by bare name it would run the gate and then print in the server's place.

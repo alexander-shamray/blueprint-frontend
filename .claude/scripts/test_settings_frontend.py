@@ -46,12 +46,25 @@ class TheToolchainsFilesStayEditable(unittest.TestCase):
     # The trees and files the config once denied, the linter's two, which
     # `/style-pass` edits, the dependency manifest, and the composition roots.
     EDITABLE = (
-        ".github/workflows/ci.yml", ".vscode/tasks.json", "AGENTS.md", ".npmrc",
-        "angular.json", "tsconfig.json", "tsconfig.app.json", "tsconfig.spec.json",
-        "vitest.config.ts", "vite.config.mts", "playwright.config.ts", "capacitor.config.ts",
-        "node_modules/.bin/ng", "eslint.config.js", ".prettierrc",
-        "package.json", "web/package.json",
-        "src/app/app.config.ts", "src/app/app.routes.ts",
+        ".github/workflows/ci.yml",
+        ".vscode/tasks.json",
+        "AGENTS.md",
+        ".npmrc",
+        "angular.json",
+        "tsconfig.json",
+        "tsconfig.app.json",
+        "tsconfig.spec.json",
+        "vitest.config.ts",
+        "vite.config.mts",
+        "playwright.config.ts",
+        "capacitor.config.ts",
+        "node_modules/.bin/ng",
+        "eslint.config.js",
+        ".prettierrc",
+        "package.json",
+        "web/package.json",
+        "src/app/app.config.ts",
+        "src/app/app.routes.ts",
     )
 
     def test_this_repositorys_config_adds_no_edit_deny(self):
@@ -70,30 +83,34 @@ class TheToolchainsFilesStayEditable(unittest.TestCase):
     def test_the_matcher_reads_every_spelling_of_a_rule(self):
         # The subject of the cases above: a matcher that missed one of these
         # would pass them with that rule in the settings.
-        for rule, path in (("Edit(/src/app/**)", "src/app/app.config.ts"),
-                           ("Edit(./src/**)", "src/app/app.routes.ts"),
-                           ("Edit(**/*.config.ts)", "src/app/app.config.ts"),
-                           ("Edit(*.config.ts)", "src/app/app.config.ts"),
-                           ("Edit(app.config.ts)", "src/app/app.config.ts"),
-                           ("Edit(**/eslint.config.js)", "eslint.config.js"),
-                           ("Edit(*.js)", "eslint.config.js"),
-                           ("Edit(/.prettierrc)", ".prettierrc"),
-                           ("Edit(./.prettierrc)", ".prettierrc"),
-                           ("Edit(.prettier*)", ".prettierrc"),
-                           # A directory covers what is below it.
-                           ("Edit(src)", "src/app/app.config.ts"),
-                           ("Edit(app)", "src/app/app.config.ts"),
-                           ("Edit(src/app)", "src/app/app.config.ts"),
-                           ("Edit(src/app/)", "src/app/app.config.ts"),
-                           ("Edit(/src/)", "src/app/app.routes.ts")):
+        for rule, path in (
+            ("Edit(/src/app/**)", "src/app/app.config.ts"),
+            ("Edit(./src/**)", "src/app/app.routes.ts"),
+            ("Edit(**/*.config.ts)", "src/app/app.config.ts"),
+            ("Edit(*.config.ts)", "src/app/app.config.ts"),
+            ("Edit(app.config.ts)", "src/app/app.config.ts"),
+            ("Edit(**/eslint.config.js)", "eslint.config.js"),
+            ("Edit(*.js)", "eslint.config.js"),
+            ("Edit(/.prettierrc)", ".prettierrc"),
+            ("Edit(./.prettierrc)", ".prettierrc"),
+            ("Edit(.prettier*)", ".prettierrc"),
+            # A directory covers what is below it.
+            ("Edit(src)", "src/app/app.config.ts"),
+            ("Edit(app)", "src/app/app.config.ts"),
+            ("Edit(src/app)", "src/app/app.config.ts"),
+            ("Edit(src/app/)", "src/app/app.config.ts"),
+            ("Edit(/src/)", "src/app/app.routes.ts")
+        ):
             with self.subTest(rule=rule, path=path):
                 self.assertTrue(rule_matches(rule, path))
-        for rule, path in (("Edit(**/vite.config.ts)", "src/app/app.config.ts"),
-                           ("Edit(**/*.config.mts)", "src/app/app.config.ts"),
-                           ("Edit(**/*.config.cjs)", "eslint.config.js"),
-                           ("Edit(.github/**)", ".prettierrc"),
-                           ("Edit(src/ap)", "src/app/app.config.ts"),
-                           ("Edit(app/app.config.ts)", "src/app/app.config.ts")):
+        for rule, path in (
+            ("Edit(**/vite.config.ts)", "src/app/app.config.ts"),
+            ("Edit(**/*.config.mts)", "src/app/app.config.ts"),
+            ("Edit(**/*.config.cjs)", "eslint.config.js"),
+            ("Edit(.github/**)", ".prettierrc"),
+            ("Edit(src/ap)", "src/app/app.config.ts"),
+            ("Edit(app/app.config.ts)", "src/app/app.config.ts")
+        ):
             with self.subTest(rule=rule, path=path):
                 self.assertFalse(rule_matches(rule, path))
 
