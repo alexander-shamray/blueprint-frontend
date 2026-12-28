@@ -1142,6 +1142,28 @@ describe('OrderDetailPage', () => {
       controller.expectOne(`${PROPOSALS}q1/accept`);
     });
 
+    it('says an answer was not sent when the sign-in passed through a signed-out page', async () => {
+      const mounted = await mountWith(open());
+      controller = mounted.controller;
+      const { fixture, user } = mounted;
+      let signedIn = (): void => undefined;
+      signIn.mockReturnValue(new Promise<void>((resolve) => (signedIn = resolve)));
+      press(fixture, 'Accept');
+      controller
+        .expectOne(`${PROPOSALS}q1/accept`)
+        .flush({ title: 'Unauthorized', status: 401 }, { status: 401, statusText: 'Unauthorized' });
+      user.set(null);
+      await settle(fixture);
+
+      user.set(demo);
+      signedIn();
+      await settle(fixture);
+
+      controller.expectNone((r) => r.url.startsWith(PROPOSALS));
+      expect(fixture.componentInstance.error()).toEqual(notSentError());
+      controller.expectOne(`${READ}${GUID_A}`).flush(open());
+    });
+
     it('never replays an answer onto a proposal the buyer was not looking at', async () => {
       const mounted = await mountWith(open());
       controller = mounted.controller;
