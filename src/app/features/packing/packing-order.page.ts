@@ -311,7 +311,11 @@ export class PackingOrderPage {
   protected amend(): void {
     const amendment = this.draft.amendment();
     this.send('amend', (id) => this.api.amend(id, amendment), {
-      taken: () => this.draft.reset(),
+      taken: () => {
+        this.draft.reset();
+        // A timed read out since before the press may have found the order moved by it.
+        this.cleared.set(false);
+      },
       still: () => this.draft.amendmentId() === amendment.amendmentId,
     });
   }
@@ -377,9 +381,15 @@ export class PackingOrderPage {
     const moved = order.revision !== previous.revision;
     const proposed = order.proposal?.proposalId === this.draft.amendmentId();
     if (moved) this.confirming.set(false);
-    if (!moved && !proposed && order.claimedBy !== 'another') return;
+    const taken = order.claimedBy === 'another';
+    if (!moved && !proposed && !taken) return;
 
     this.picking.set(null);
+    if (taken) {
+      // The ticks counted this packer's bag, and the order is in somebody else's now.
+      this.ticked.set(new Set());
+      this.confirming.set(false);
+    }
     if (this.draft.isEmpty()) return;
     this.draft.reset();
     this.cleared.set(!proposed);
