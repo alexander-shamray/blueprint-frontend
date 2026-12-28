@@ -97,7 +97,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   [CameraErrorCode.NoCameraAvailable]: $localize`:@@image.noCamera:This device has no camera. Choose from the library.`,
 };
 
-export const unreadable = () => $localize`:@@image.unreadable:The image could not be read. Try again.`;
+const unreadable = () => $localize`:@@image.unreadable:The image could not be read. Try again.`;
 
 /** The seller backing out, which is a dismissal and not a refusal. */
 const CANCELLED: readonly string[] = [CameraErrorCode.TakePhotoCancelled, CameraErrorCode.ChooseMediaCancelled];

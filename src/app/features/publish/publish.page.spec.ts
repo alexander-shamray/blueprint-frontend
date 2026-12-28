@@ -875,7 +875,9 @@ describe('PublishPage', () => {
 
       controller.expectNone(ISSUE);
       expect(fixture.componentInstance.image()?.status).toBe('refused');
-      expect(fixture.nativeElement.querySelector('[data-field="image"]').textContent).toContain('could not be read');
+      expect(fixture.nativeElement.querySelector('[data-field="image"]').textContent).toContain(
+        'could not be read as an image',
+      );
     });
 
     it('drops an image removed while it was being re-encoded, readable or not', async () => {
