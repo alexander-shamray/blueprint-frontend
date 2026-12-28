@@ -305,7 +305,7 @@ describe('CheckoutPage', () => {
     expect(fixture.componentInstance.identity.current()).toBe(firstId);
   });
 
-  it('clears the cart and navigates to the order on success', async () => {
+  it('takes the ordered goods from the cart and navigates to the order on success', async () => {
     fixture.componentInstance.placeOrder();
     controller
       .expectOne('http://localhost:5000/api/v1/orders')
@@ -316,6 +316,88 @@ describe('CheckoutPage', () => {
     // The currency goes with the basket it was chosen for.
     expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/tabs/cart/placed', '44444444-4444-4444-4444-444444444444']);
+  });
+
+  describe('goods added while an order is out (#1001)', () => {
+    const ORDERS = 'http://localhost:5000/api/v1/orders';
+    const add = (productId: string): void =>
+      TestBed.inject(CartStore).add({
+        productId,
+        name: 'Widget',
+        thumbnailUrl: null,
+        amount: 10,
+        currency: 'EUR',
+        publishedAt: '2026-09-10T00:00:00Z',
+        quantityAvailable: null,
+        unit: 'C62',
+        quantityStep: 1,
+      });
+    const left = () =>
+      TestBed.inject(CartStore)
+        .lines()
+        .map(({ productId, quantity }) => [productId, quantity]);
+    const place = () => {
+      expect(fixture.componentInstance.placeOrder()).toBe(true);
+      return controller.expectOne(ORDERS);
+    };
+    const conflict = (code: string) =>
+      [
+        { status: 409, code },
+        { status: 409, statusText: 'Conflict' },
+      ] as const;
+    const serverError = [
+      { title: 'Server error', status: 500 },
+      { status: 500, statusText: 'Error' },
+    ] as const;
+
+    it('stay in the cart when the order goes through', () => {
+      const order = place();
+      add('p1');
+      add('p2');
+
+      order.flush('44444444-4444-4444-4444-444444444444');
+
+      expect(left()).toEqual([
+        ['p1', 1],
+        ['p2', 1],
+      ]);
+      expect(TestBed.inject(CheckoutHandoff).currency()).toBeNull();
+    });
+
+    it('stay in the cart on command.already_committed', () => {
+      const order = place();
+      add('p2');
+
+      order.flush(...conflict('command.already_committed'));
+
+      expect(left()).toEqual([['p2', 1]]);
+    });
+
+    it.each(['command.id_reused', 'command.already_committed'])(
+      'stay when a retry that holds them too meets %s, since the order placed is the earlier one',
+      (code) => {
+        place().flush(...serverError);
+        add('p2');
+        getQuote();
+
+        place().flush(...conflict(code));
+
+        expect(left()).toEqual([['p2', 1]]);
+      },
+    );
+
+    it('are taken when the order that held them is the one placed, an earlier one having been refused', () => {
+      place().flush({ status: 422, code: 'order.rule' }, { status: 422, statusText: 'Unprocessable Content' });
+      add('p2');
+      getQuote();
+      place().flush(...serverError);
+      add('p3');
+      getQuote();
+
+      place().flush(...conflict('command.id_reused'));
+
+      expect(left()).toEqual([['p3', 1]]);
+    });
   });
 
   it('does not throw or send a second request if placeOrder() runs again after a success', async () => {

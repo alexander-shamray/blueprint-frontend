@@ -302,6 +302,52 @@ describe('CartStore', () => {
     expect(write).toHaveBeenLastCalledWith([]);
   });
 
+  describe('take (#1001)', () => {
+    it('takes what an order held by product and quantity, and persists what is left', () => {
+      store.add(product('p1'));
+      store.add(product('p2'), 3);
+      store.add(product('p3'));
+
+      store.take([
+        { productId: 'p1', quantity: 1 },
+        { productId: 'p2', quantity: 2 },
+      ]);
+      TestBed.tick();
+
+      expect(store.lines().map(({ productId, quantity }) => [productId, quantity])).toEqual([
+        ['p2', 1],
+        ['p3', 1],
+      ]);
+      expect(write).toHaveBeenLastCalledWith(store.lines());
+    });
+
+    it('drops a line that now holds less than was ordered', () => {
+      store.add(product('p1'), 3);
+      store.setQuantity('p1', 1);
+
+      store.take([{ productId: 'p1', quantity: 3 }]);
+
+      expect(store.isEmpty()).toBe(true);
+    });
+
+    it('leaves a measured remainder on the step', () => {
+      store.add({ ...product('p1'), unit: 'KGM', quantityStep: 0.1 }, 0.3);
+
+      store.take([{ productId: 'p1', quantity: 0.1 }]);
+
+      expect(store.lines()[0].quantity).toBe(0.2);
+    });
+
+    it('changes nothing when the cart holds none of it', () => {
+      store.add(product('p1'));
+      const before = store.version();
+
+      store.take([{ productId: 'p2', quantity: 1 }]);
+
+      expect(store.version()).toBe(before);
+    });
+  });
+
   it('a bare flush with no restore() and no mutation must not persist', () => {
     // The effect is scheduled at construction, so its first flush can land
     // while a slow `restore()` is still reading. Anything it writes then
@@ -359,8 +405,9 @@ describe('CartStore', () => {
 
       store.add(product('p1'));
       store.setQuantity('p9', 7);
-      // An order placed here that lands after the hold: CheckoutPage.spendQuote.
       store.clear();
+      // An order placed here that lands after the hold: CheckoutPage.spendQuote.
+      store.take([{ productId: 'p9', quantity: 2 }]);
       await store.restore();
       TestBed.tick();
 
