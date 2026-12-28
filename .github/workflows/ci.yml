@@ -986,6 +986,10 @@ jobs:
       # from a bundle pointing at 10.0.2.2, green and not the artefact this job says it makes.
       - run: npm run build
       - run: npx cap sync android
+      # Gradle reads the plugins from these two, which a sync writes from node_modules, so a plugin
+      # added without committing them would be in this build and in nobody else's.
+      - name: The committed Gradle files name the plugins the sync does
+        run: git diff --exit-code -- android/capacitor.settings.gradle android/app/capacitor.build.gradle
       # The direction that matters: an APK that shipped cleartext would pass
       # every other check in this file.
       - name: The release sync asks for neither
@@ -1062,6 +1066,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
+      # The sync writes the plugin list from node_modules, so only the comparison shows that the
+      # committed one is short of a plugin.
+      - name: The committed Package.swift names the plugins the sync does
+        run: git diff --exit-code -- ios/App/CapApp-SPM/Package.swift
 
   # An unsigned simulator build: it compiles the Swift and nothing more. No
   # signing, no device and no secrets, and it does not launch the app, which
