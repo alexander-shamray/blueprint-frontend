@@ -40,6 +40,15 @@ describe('OrdersApi', () => {
     request.flush({ items: [], nextCursor: null });
   });
 
+  it('asks the browser to store neither read, since an order holds an address', () => {
+    api.list(null).subscribe();
+    api.get('o1').subscribe();
+    const reads = controller.match(() => true);
+
+    expect(reads.map((r) => r.request.cache)).toEqual(['no-store', 'no-store']);
+    reads.forEach((r) => r.flush(null));
+  });
+
   it('sends no customer id: the subject is the principal, never the request', () => {
     api.list(null).subscribe();
 

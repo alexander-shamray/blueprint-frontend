@@ -84,12 +84,13 @@ export class CatalogApi {
    * The caller's own products, withdrawn ones included (backend ADR-074). Requires
    * `catalog:write`, on the gateway's `catalog-own` route, so it draws on the
    * `authenticated` bucket. A cursor the listing minted reads as the first page.
+   * Withdrawn products and drafts are the seller's alone, so the browser stores none.
    */
   mine(cursor: string | null, limit = 20): Observable<CursorPage<OwnProduct>> {
     let params = new HttpParams().set('limit', limit);
     if (cursor !== null) params = params.set('cursor', cursor);
 
-    return this.http.get<CursorPage<OwnProduct>>(`${this.base}/mine`, { params });
+    return this.http.get<CursorPage<OwnProduct>>(`${this.base}/mine`, { cache: 'no-store', params });
   }
 
   /**

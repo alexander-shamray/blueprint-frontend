@@ -21,7 +21,7 @@ export class SavedAddressApi {
    */
   read(): Observable<Address | null> {
     return this.http
-      .get<Address>(this.url)
+      .get<Address>(this.url, { cache: 'no-store' })
       .pipe(
         catchError((failure: unknown) =>
           failure instanceof HttpErrorResponse && failure.status === 404 ? of(null) : throwError(() => failure),
