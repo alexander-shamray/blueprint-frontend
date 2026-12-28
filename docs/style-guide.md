@@ -12,9 +12,9 @@ change.
 
 ## What enforces what
 
-Three configuration files and two gates, and they overlap in one place: a list in TypeScript, which Prettier lays out
-and the list-shape gate judges ([`list-shape.md`](harness/list-shape.md), *The width and the brackets*). The question
-is never "which one" but "which of these, and why not the others".
+Three configuration files and two gates. A list in TypeScript answers to two of them: Prettier lays it out and the
+list-shape gate judges it ([`list-shape.md`](harness/list-shape.md), *The width and the brackets*). The question is
+never "which one" but "which of these, and why not the others".
 
 | | |
 |---|---|
