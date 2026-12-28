@@ -89,11 +89,15 @@ const KNOWN_PERMISSIONS: readonly string[] = Object.values(PERMISSIONS);
     <ion-content>
       <app-error-banner [error]="error() ?? rateLimit.refusal()" [retryInSeconds]="rateLimit.remaining()" />
 
-      @if (denied(); as permission) {
+      @if (stillDenied(); as permission) {
         <ion-item>
           <ion-label>
             <h2 i18n="@@account.refused">Route refused</h2>
-            @if (deniedKnown()) {
+            @if (!username()) {
+              <ion-note i18n="@@account.permissionNeedsSignIn"
+                >That page needs a permission, so it needs you to be signed in.</ion-note
+              >
+            } @else if (deniedKnown()) {
               <ion-note i18n="@@account.needsPermission"
                 >That page needs <code>{{ permission }}</code
                 >, which this account does not hold.</ion-note
@@ -387,6 +391,12 @@ export class AccountPage {
     return KNOWN_PERMISSIONS.some((known) => known === permission);
   });
 
+  /** The query param outlives a sign-in that brings the permission, and the note does not. */
+  protected readonly stillDenied = computed(() => {
+    const denied = this.denied();
+    return denied === null || this.permissions().includes(denied) ? null : denied;
+  });
+
   /**
    * `signedInGuard`'s `?signIn=required`, read reactively for the reason
    * `denied` is. The query param outlives the sign-in it asks for, so the
@@ -628,6 +638,8 @@ export class AccountPage {
       .subscribe({
         next: () => {
           if (epoch === this.sessionEpoch && landed === this.savesLanded) {
+            // A read sent while the DELETE was out may hold the address it deleted.
+            this.latestRequest++;
             this.savedAddressState.set(null);
           }
         },
