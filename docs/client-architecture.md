@@ -1944,6 +1944,21 @@ and runs nothing.
 `tools/lockfile-check/README.md` owns what the check refuses, and which entries
 it exempts.
 
+**After the install, npm's own record of it is held to the lockfile, and before
+it the root `.npmrc` to the settings it already has** (#1033). The check above
+reads what the lockfile says, and what `npm ci` installs depends on more: a
+shrinkwrap file, a dependency given as a tarball's URL, and the settings a pull
+request brings, which narrow `npm audit` and the search for a deprecated package
+as well. A new setting is refused, not outweighed by flags on each command: the
+settings that narrow one are more than a command line can name, and
+`offline=true` alone makes the audit report a clean tree without asking. The
+`audit` and `commits` jobs judge with the base commit's copy, as above, before
+anything loads a package, and both suites run last in `audit`, since they are
+the head's code and could move a later verdict. `publish-packages.yml` and
+`game-day.yml` check round their own installs.
+`tools/installed-check/README.md` owns what is refused, and what an install on
+Linux cannot show of another platform's packages.
+
 > **Superseded on 2026-12-08 as to when a repointed entry's code runs** (#823).
 > It does not run on install, since no install script runs: every install puts
 > the foreign code in place, and it runs when the build, the tests or the
