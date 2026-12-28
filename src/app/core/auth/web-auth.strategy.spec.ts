@@ -306,6 +306,16 @@ describe('WebAuthStrategy', () => {
     expect(strategy.user()()).toBeNull();
   });
 
+  it('asks for the password on an interactive sign-in, and leaves the silent renewal its own prompt', async () => {
+    await strategy.initialize();
+    await strategy.signIn();
+
+    expect(oauth.initCodeFlow).toHaveBeenCalledWith('', { prompt: 'login' });
+    expect(oauth.silentRefresh).not.toHaveBeenCalled();
+    // `customQueryParams` would reach the renewal's URL too, beside its `prompt=none`.
+    expect(oauth.configure).toHaveBeenCalledWith(expect.not.objectContaining({ customQueryParams: expect.anything() }));
+  });
+
   it('ends the Keycloak session on sign-out, not just the local one', async () => {
     await strategy.signOut();
     expect(oauth.logOut).toHaveBeenCalledOnce();

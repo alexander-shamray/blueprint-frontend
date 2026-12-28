@@ -162,7 +162,10 @@ export class WebAuthStrategy extends AuthService {
       this.endInMemory();
     }
 
-    this.oauth.initCodeFlow();
+    // Without a prompt Keycloak answers from its cookie, and whoever pressed Sign in
+    // is signed in as the browser's last customer (client-architecture.md §12). On
+    // this call alone: the silent renewal needs its own `prompt=none`.
+    this.oauth.initCodeFlow('', { prompt: 'login' });
   }
 
   async signOut(): Promise<void> {
