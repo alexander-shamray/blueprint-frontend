@@ -156,10 +156,9 @@ export class CartStore {
   }
 
   /**
-   * The one path every mutator takes: one that wrote `state` directly would not
-   * move the version, and a stale quote would look fresh. An `update` returning
-   * the array it was given changed nothing, so nothing is written or dropped.
-   * Answers whether the basket changed.
+   * The one path every mutator takes: one that wrote `state` directly would not move the version, and a stale quote
+   * would look fresh. Answers whether the basket changed: an `update` returning the array it was given changed nothing,
+   * so nothing is written or dropped.
    */
   private mutate(update: (lines: readonly CartLine[]) => readonly CartLine[]): boolean {
     // The basket is not this tab's to change.
@@ -174,10 +173,9 @@ export class CartStore {
   }
 
   /**
-   * Called before `restore()` lands, this or any other mutator would persist
-   * over a stored cart not yet read. `app.config.ts` rules that out: it returns
-   * the restore's promise from an initializer, and bootstrap waits for it.
-   * Answers whether anything was added, which a held basket refuses.
+   * Answers whether anything was added, which a held basket refuses. Called before `restore()` lands, this or any
+   * other mutator would persist over a stored cart not yet read. `app.config.ts` rules that out: it returns the
+   * restore's promise from an initializer, and bootstrap waits for it.
    */
   add(product: ProductSummary, quantity = product.quantityStep): boolean {
     // Nought or less could leave a line with no quantity, and `CartPersistence`
