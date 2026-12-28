@@ -254,6 +254,10 @@ export class AssistantPanelComponent {
   }
 
   protected onEnter(event: Event): void {
+    // The Enter that takes an input method's candidate is not the message's. Safari sends
+    // it once the composition has ended, and marks it by this key code alone.
+    const { isComposing, keyCode } = event as KeyboardEvent;
+    if (isComposing || keyCode === 229) return;
     // Enter sends, as a chat box does; the box is one line, so there is no break to keep.
     event.preventDefault();
     this.send();
@@ -263,7 +267,10 @@ export class AssistantPanelComponent {
     if (!this.canSend()) return;
     const text = this.draft();
     this.draft.set('');
-    void this.store.send(text);
+    void this.store.send(text).then((taken) => {
+      // Given back, unless something else has been typed meanwhile.
+      if (!taken && this.draft() === '') this.draft.set(text);
+    });
   }
 
   protected cancel(): void {
