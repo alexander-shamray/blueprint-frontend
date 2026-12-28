@@ -54,6 +54,9 @@ function splitAmountErrors(fields: Readonly<Record<string, readonly string[]>> |
   return { amount, rest };
 }
 
+/** The banner's own sentence for an edited request that was not applied, with no refusal to quote. */
+const NOT_APPLIED: DisplayError = { kind: 'idReused', title: '', detail: null };
+
 /**
  * The seller's own products, to reprice or withdraw. The list keeps the withdrawn
  * ones, which the public reads leave out (backend ADR-074). Nothing undoes a
@@ -345,6 +348,12 @@ export class OwnProductsComponent {
    * failure that may have committed; gone after a success.
    */
   private readonly priceIdentities = new Map<string, CommandIdentity>();
+  /** The amounts pressed under each product's current reprice id, the latest last. */
+  private readonly pressedAmounts = new Map<string, readonly number[]>();
+  /** The open editor's amount has been typed, and is not only the seed it opened with. */
+  private amountTyped = false;
+  /** Retired ids whose later amount the seller has been told was not applied. */
+  private readonly toldNotApplied = new WeakSet<CommandIdentity>();
 
   /**
    * `Validators.required` and no more: it accepts `0`, which is a price
@@ -374,6 +383,7 @@ export class OwnProductsComponent {
     // does; after any other failure the id is held (`CommandIdentity.onEdit`).
     // The messages were about the value that was sent, so they go with it.
     this.priceControl.valueChanges.subscribe(() => {
+      this.amountTyped = true;
       const productId = this.pricingSignal();
       if (productId !== null) {
         this.priceIdentities.get(productId)?.onEdit();
@@ -393,6 +403,7 @@ export class OwnProductsComponent {
         this.subjectChanges++;
         this.identities.clear();
         this.priceIdentities.clear();
+        this.pressedAmounts.clear();
         this.replay.rearmAll();
         this.pendingSignal.set(new Map());
         this.repricingSignal.set(new Map());
@@ -491,7 +502,7 @@ export class OwnProductsComponent {
         // the same command sent again after a sign-in is the first one arriving
         // with a token.
         if (displayed.kind === 'signIn') {
-          this.signInAndReplay(`withdraw:${product.productId}`, () => this.withdraw(product));
+          this.signInAndReplay(`withdraw:${product.productId}`, ownsId, () => this.withdraw(product));
           return;
         }
 
@@ -525,18 +536,20 @@ export class OwnProductsComponent {
   }
 
   /**
+   * Nothing is sent again once the refused id is retired: the reply that retired it
+   * has said what became of the command, and a newer one may have run since.
    * With nothing sent again, a send of this command still out speaks for itself,
    * but only while it owns its id: a retired one's reply is dropped, bar an
    * `idReused` (`client-architecture.md` §12, "A row's action the list will read").
    */
-  private signInAndReplay(key: string, send: () => boolean): void {
+  private signInAndReplay(key: string, ownsRefusedId: () => boolean, send: () => boolean): void {
     const changesAtRefusal = this.subjectChanges;
     const awaited = (): boolean => [...this.outstanding].some(([ownsId, sent]) => sent === key && ownsId());
 
     this.replay.signInAndReplay({
       key,
       error: this.actionErrorSignal,
-      still: () => this.subjectChanges === changesAtRefusal,
+      still: () => this.subjectChanges === changesAtRefusal && ownsRefusedId(),
       send,
       unsent: () => (awaited() ? null : notSentError()),
     });
@@ -549,6 +562,7 @@ export class OwnProductsComponent {
     this.pricingSignal.set(product.productId);
     // Without the event: seeding the field is not an edit of it.
     this.priceControl.setValue(product.amount, { emitEvent: false });
+    this.amountTyped = false;
   }
 
   cancelReprice(): void {
@@ -568,7 +582,8 @@ export class OwnProductsComponent {
   reprice(product: OwnProduct): void {
     const amount = this.priceControl.value;
     if (this.priceControl.invalid || amount === null) return;
-    this.sendReprice(product, amount);
+    if (!this.sendReprice(product, amount)) return;
+    this.pressedAmounts.set(product.productId, [...(this.pressedAmounts.get(product.productId) ?? []), amount]);
   }
 
   /**
@@ -601,7 +616,10 @@ export class OwnProductsComponent {
           if (this.subjectChanges !== changesAtIssue) return;
           this.adjustCount(this.repricingSignal, product.productId, -1);
           if (!ownsId()) return;
-          this.repriced(product.productId);
+          this.repriced(
+            product.productId,
+            this.wantedAmount(product.productId, amount) === amount ? null : NOT_APPLIED,
+          );
         },
         error: (failure: unknown) => {
           this.outstanding.delete(ownsId);
@@ -611,15 +629,17 @@ export class OwnProductsComponent {
           // An earlier reply retired this id, so this late failure must not
           // banner over its outcome or replay under a new id. `idReused` is the
           // exception: it says that an edited press sent under the same id was
-          // not applied, which the retiring reply cannot have said.
+          // not applied, unless the retiring reply has already said so.
           const owned = ownsId();
-          if (!owned && displayed.kind !== 'idReused') return;
+          if (!owned && (displayed.kind !== 'idReused' || this.toldNotApplied.has(identity))) return;
           if (owned) identity.onFailure(displayed);
 
-          // This id's reprice was applied before, so the price is the new one
-          // and the list is told so by reading it.
+          // This id's reprice was applied before, and the list is told so by
+          // reading it. Which of several amounts was applied it does not say.
           if (displayed.kind === 'alreadyCommitted') {
-            this.repriced(product.productId);
+            const wanted = this.wantedAmount(product.productId, amount);
+            const sent = [amount, ...(this.pressedAmounts.get(product.productId) ?? [])];
+            this.repriced(product.productId, sent.every((each) => each === wanted) ? null : displayed);
             return;
           }
 
@@ -648,7 +668,7 @@ export class OwnProductsComponent {
 
           // Spec §6's 401 row, as a withdrawal answers it.
           if (displayed.kind === 'signIn') {
-            this.signInAndReplay(`price:${product.productId}`, () => this.sendReprice(product, amount));
+            this.signInAndReplay(`price:${product.productId}`, ownsId, () => this.sendReprice(product, amount));
             return;
           }
 
@@ -668,16 +688,32 @@ export class OwnProductsComponent {
    * The Products tab and this list both read the row back, so the price on screen
    * is the server's and never the typed one. A cart that holds the product keeps
    * the listing price it was added at, because its quote is the one that counts.
+   * With `unapplied`, a later amount was not applied: the banner says so, and an
+   * open editor keeps it for a press under a new id.
    */
-  private repriced(productId: string): void {
-    this.finishPricing(productId);
-    this.actionErrorSignal.set(null);
+  private repriced(productId: string, unapplied: DisplayError | null): void {
+    const identity = this.priceIdentities.get(productId);
+    if (unapplied === null) this.finishPricing(productId);
+    else this.retirePriceId(productId);
+    if (unapplied !== null && identity) this.toldNotApplied.add(identity);
+    this.actionErrorSignal.set(unapplied);
     this.catalogRefresh.request();
   }
 
-  private finishPricing(productId: string): void {
+  /** The amount the seller last asked for: the one typed in the open editor, or else the last one pressed. */
+  private wantedAmount(productId: string, sent: number): number | null {
+    if (this.pricingSignal() === productId && this.amountTyped) return this.priceControl.value;
+    return this.pressedAmounts.get(productId)?.at(-1) ?? sent;
+  }
+
+  private retirePriceId(productId: string): void {
     this.priceIdentities.delete(productId);
+    this.pressedAmounts.delete(productId);
     this.replay.rearm(`price:${productId}`);
+  }
+
+  private finishPricing(productId: string): void {
+    this.retirePriceId(productId);
     if (this.pricingSignal() === productId) this.pricingSignal.set(null);
     this.clearPriceMessages(productId);
   }
