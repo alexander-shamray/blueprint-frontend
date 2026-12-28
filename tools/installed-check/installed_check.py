@@ -8,8 +8,9 @@ import json
 import sys
 from pathlib import Path
 
-# The root .npmrc's settings, as whole lines. README.md says how a line is added.
-SETTINGS = frozenset({"ignore-scripts=true"})
+# The root .npmrc's settings, as whole lines, and the one it must hold. README.md says how a line is added.
+REQUIRED = "ignore-scripts=true"
+SETTINGS = frozenset({REQUIRED})
 SUPPORTED_VERSION = 3
 COMPARED = ("name", "version", "resolved", "integrity")
 RECORD = Path("node_modules/.package-lock.json")
@@ -27,10 +28,11 @@ def read(path):
 
 
 def setting_refusals(text):
-    """Every line that sets something SETTINGS does not hold, blanks and comments aside."""
+    """Every line that sets something SETTINGS does not hold, blanks and comments aside, and REQUIRED's absence."""
     lines = [line.strip() for line in text.splitlines()]
-    return [f"{line!r} is not a setting this check admits" for line in lines
-            if line and line[0] not in "#;" and line not in SETTINGS]
+    found = [f"{line!r} is not a setting this check admits" for line in lines
+             if line and line[0] not in "#;" and line not in SETTINGS]
+    return found if REQUIRED in lines else [*found, f"{REQUIRED!r} is not set, so an install would run scripts"]
 
 
 def packages_of(path):
@@ -73,9 +75,7 @@ def check(mode, root):
     """What was read, in words, and the refusals."""
     if mode == "settings":
         path = root / ".npmrc"
-        # No file sets nothing; a link to nowhere is not that, and fails the read.
-        text = read(path) if path.exists() or path.is_symlink() else ""
-        return f"{path} sets nothing this check does not admit", setting_refusals(text)
+        return f"{path} sets {REQUIRED} and nothing this check does not admit", setting_refusals(read(path))
     locked, installed = packages_of(root / "package-lock.json"), packages_of(root / RECORD)
     return (f"{len(installed)} package(s) installed, each the lockfile's; "
             f"{len(locked.keys() - installed.keys())} optional one(s) left out"), install_refusals(locked, installed)

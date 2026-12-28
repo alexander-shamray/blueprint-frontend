@@ -28,8 +28,12 @@ while npm's record still names the public one, so `installed` cannot see it.
 A line is compared whole, so a new spelling of an admitted one is refused too.
 
 A setting is added to `SETTINGS` in a pull request before the one that sets it,
-since the base commit's copy judges that one. A line taken away is not refused:
-it is in the diff, and no setting's absence narrows either command.
+since the base commit's copy judges that one.
+
+**`ignore-scripts=true` must be there**, and a missing file exits 2. Without it
+`npm ci` runs the scripts of the root `package.json` as well as each package's,
+and one of them could rewrite npm's record, or the copy of this check that is
+about to read it.
 
 ## The install
 
