@@ -396,6 +396,50 @@ describe('AssistantConversation', () => {
     expect(answeredCalls(host)).toEqual(['k1', 'k1']);
   });
 
+  it('keeps an outcome whose turn was lost before it went again, and runs no tool twice', async () => {
+    const { host, ids, opened, tools } = setup(memoryIds('c1'));
+    const call = (callId: string, page: string) => ({ callId, name: 'open_page', input: { page } });
+    const waiting = { id: 'c1', items: [], running: true, lastEventId: 1 };
+    const pendingCalls = [call('k1', 'cart'), call('k2', 'orders')];
+    host.on('GET', /\/conversations\/c1$/, () => json({ ...waiting, pendingCalls }));
+    host.on('POST', /\/tool-results$/, () => json({}, 502));
+    let release = (): void => undefined;
+    let gate = Promise.resolve();
+    const slowAnswers = async (input: string, init?: RequestInit) => {
+      if (input.endsWith('/tool-results')) await gate;
+      return host.fetch(input, init);
+    };
+    const client = new AssistantClient(BASE, slowAnswers, host.openStream);
+    const conversation = new AssistantConversation(
+      client,
+      tools,
+      () => OPENING,
+      ids,
+      () => undefined,
+    );
+    conversation.setVisible(true);
+    await conversation.resume();
+    await settle();
+    expect(answeredCalls(host)).toEqual(['k1', 'k2']);
+
+    // Both go again, k1 waits on the host with k2 behind it, and the turn is lost sight of.
+    gate = new Promise((resolve) => (release = resolve));
+    await conversation.resume();
+    host.on('GET', /\/conversations\/c1$/, () => json({}, 502));
+    host.stream.lose();
+    await settle();
+    expect(conversation.current.running).toBe(false);
+    release();
+    await settle();
+
+    host.on('GET', /\/conversations\/c1$/, () => json({ ...waiting, pendingCalls }));
+    host.on('POST', /\/tool-results$/, () => new Response(null, { status: 204 }));
+    conversation.setVisible(true);
+    await settle();
+    expect(opened).toEqual(['cart', 'orders']);
+    expect(answeredCalls(host).slice(-2)).toEqual(['k1', 'k2']);
+  });
+
   it('a read begun before a new message never undoes it', async () => {
     const { host, conversation } = setup();
     // The read a turn's end starts answers as the host stood then.
