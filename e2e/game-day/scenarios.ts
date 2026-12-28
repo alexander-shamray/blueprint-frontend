@@ -161,7 +161,7 @@ const keycloakDown: Scenario = {
   impact: 'outage',
   promise:
     'with Keycloak unreachable, Sign in on the Account tab stays in the app and shows an error banner instead of a button that does nothing',
-  source: 'src/app/features/account/account.page.ts:660',
+  source: 'src/app/features/account/account.page.ts:672',
   services: ['keycloak'],
   deadlineSeconds: 90,
   settleSeconds: 240,
@@ -260,7 +260,7 @@ const offline: Scenario = {
   name: 'offline',
   impact: 'browser',
   promise: 'offline, the shell shows the offline banner and a loaded list says it is stale; back online, both go',
-  source: 'src/app/shared/offline-banner.component.ts:17',
+  source: 'src/app/shared/offline-banner.component.ts:19',
   services: [],
   deadlineSeconds: 15,
   settleSeconds: 15,
