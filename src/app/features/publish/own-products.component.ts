@@ -348,8 +348,8 @@ export class OwnProductsComponent {
    * failure that may have committed; gone after a success.
    */
   private readonly priceIdentities = new Map<string, CommandIdentity>();
-  /** The amounts pressed under each product's current reprice id, the latest last. */
-  private readonly pressedAmounts = new Map<string, readonly number[]>();
+  /** Each product's reprice presses since the last one landed, with the id each went under, the latest last. */
+  private readonly presses = new Map<string, readonly { readonly commandId: string; readonly amount: number }[]>();
   /** The open editor's amount has been typed, and is not only the seed it opened with. */
   private amountTyped = false;
   /** Retired ids whose later amount the seller has been told was not applied. */
@@ -403,7 +403,7 @@ export class OwnProductsComponent {
         this.subjectChanges++;
         this.identities.clear();
         this.priceIdentities.clear();
-        this.pressedAmounts.clear();
+        this.presses.clear();
         this.replay.rearmAll();
         this.pendingSignal.set(new Map());
         this.repricingSignal.set(new Map());
@@ -536,11 +536,9 @@ export class OwnProductsComponent {
   }
 
   /**
-   * Nothing is sent again once the refused id is retired: the reply that retired it
-   * has said what became of the command, and a newer one may have run since.
-   * With nothing sent again, a send of this command still out speaks for itself,
-   * but only while it owns its id: a retired one's reply is dropped, bar an
-   * `idReused` (`client-architecture.md` §12, "A row's action the list will read").
+   * Nothing is sent again once the refused id is retired, since a newer command may
+   * have run. Otherwise a send still out speaks for itself while it owns its id
+   * (`client-architecture.md` §12, "A row's action the list will read").
    */
   private signInAndReplay(key: string, ownsRefusedId: () => boolean, send: () => boolean): void {
     const changesAtRefusal = this.subjectChanges;
@@ -583,7 +581,8 @@ export class OwnProductsComponent {
     const amount = this.priceControl.value;
     if (this.priceControl.invalid || amount === null) return;
     if (!this.sendReprice(product, amount)) return;
-    this.pressedAmounts.set(product.productId, [...(this.pressedAmounts.get(product.productId) ?? []), amount]);
+    const commandId = this.priceIdentityFor(product.productId).current();
+    this.presses.set(product.productId, [...(this.presses.get(product.productId) ?? []), { commandId, amount }]);
   }
 
   /**
@@ -638,8 +637,10 @@ export class OwnProductsComponent {
           // reading it. Which of several amounts was applied it does not say.
           if (displayed.kind === 'alreadyCommitted') {
             const wanted = this.wantedAmount(product.productId, amount);
-            const sent = [amount, ...(this.pressedAmounts.get(product.productId) ?? [])];
-            this.repriced(product.productId, sent.every((each) => each === wanted) ? null : displayed);
+            const unsure = (this.presses.get(product.productId) ?? []).some(
+              (press) => press.commandId === identity.current() && press.amount !== wanted,
+            );
+            this.repriced(product.productId, unsure || amount !== wanted ? displayed : null);
             return;
           }
 
@@ -686,10 +687,8 @@ export class OwnProductsComponent {
 
   /**
    * The Products tab and this list both read the row back, so the price on screen
-   * is the server's and never the typed one. A cart that holds the product keeps
-   * the listing price it was added at, because its quote is the one that counts.
-   * With `unapplied`, a later amount was not applied: the banner says so, and an
-   * open editor keeps it for a press under a new id.
+   * is the server's and never the typed one. With `unapplied`, a later amount was
+   * not applied: the banner says so, and an open editor keeps it for the next press.
    */
   private repriced(productId: string, unapplied: DisplayError | null): void {
     const identity = this.priceIdentities.get(productId);
@@ -703,12 +702,12 @@ export class OwnProductsComponent {
   /** The amount the seller last asked for: the one typed in the open editor, or else the last one pressed. */
   private wantedAmount(productId: string, sent: number): number | null {
     if (this.pricingSignal() === productId && this.amountTyped) return this.priceControl.value;
-    return this.pressedAmounts.get(productId)?.at(-1) ?? sent;
+    return this.presses.get(productId)?.at(-1)?.amount ?? sent;
   }
 
   private retirePriceId(productId: string): void {
     this.priceIdentities.delete(productId);
-    this.pressedAmounts.delete(productId);
+    this.presses.delete(productId);
     this.replay.rearm(`price:${productId}`);
   }
 
