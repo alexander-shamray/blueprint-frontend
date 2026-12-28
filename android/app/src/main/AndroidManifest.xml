@@ -9,12 +9,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!--
-          No task affinity: with the default one, another application's activity can name it
-          and be put into this task on Android 10 and earlier.
-        -->
         <activity
-            android:taskAffinity=""
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
