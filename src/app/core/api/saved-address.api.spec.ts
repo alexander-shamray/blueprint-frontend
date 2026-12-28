@@ -34,6 +34,7 @@ describe('SavedAddressApi', () => {
 
     const request = controller.expectOne(URL);
     expect(request.request.method).toBe('GET');
+    expect(request.request.cache).toBe('no-store');
     request.flush(HOME);
 
     expect(seen).toHaveBeenCalledWith(HOME);

@@ -104,6 +104,8 @@ describe('CatalogApi', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.has('cursor')).toBe(false);
+    // Withdrawn products and drafts are nobody else's to find in the browser's cache.
+    expect(request.request.cache).toBe('no-store');
     request.flush({ items: [], nextCursor: null });
   });
 

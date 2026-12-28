@@ -6,6 +6,9 @@ import { OrderStreamEvent, readOrderEvents } from './order-events';
 import { noSuchOrder, orderPathSegment } from './order-path';
 import { CursorPage, OrderDetail, OrderSummary } from './types';
 
+/** An order holds a delivery address, so no read of one is left in the browser's cache. */
+const UNSTORED = { cache: 'no-store' } as const;
+
 /**
  * Web.Bff/Endpoints/OrderEndpoints.cs, through the gateway: the buyer's order
  * read, a projection the BFF owns (`client-architecture.md` §7). Reads only:
@@ -24,7 +27,7 @@ export class OrdersApi {
     let params = new HttpParams().set('limit', limit);
     if (cursor !== null) params = params.set('cursor', cursor);
 
-    return this.http.get<CursorPage<OrderSummary>>(this.base, { params });
+    return this.http.get<CursorPage<OrderSummary>>(this.base, { ...UNSTORED, params });
   }
 
   /**
@@ -37,7 +40,7 @@ export class OrdersApi {
     const segment = orderPathSegment(orderId);
     if (segment === null) return noSuchOrder();
 
-    return this.http.get<OrderDetail>(`${this.base}/${segment}`);
+    return this.http.get<OrderDetail>(`${this.base}/${segment}`, UNSTORED);
   }
 
   /**
