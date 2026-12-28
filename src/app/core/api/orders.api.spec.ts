@@ -40,7 +40,7 @@ describe('OrdersApi', () => {
     request.flush({ items: [], nextCursor: null });
   });
 
-  it('asks the browser to store neither read, since an order holds an address', () => {
+  it('asks the browser to store neither read, since what a customer bought is theirs alone', () => {
     api.list(null).subscribe();
     api.get('o1').subscribe();
     const reads = controller.match(() => true);

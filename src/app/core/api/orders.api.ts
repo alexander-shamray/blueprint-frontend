@@ -6,7 +6,7 @@ import { OrderStreamEvent, readOrderEvents } from './order-events';
 import { noSuchOrder, orderPathSegment } from './order-path';
 import { CursorPage, OrderDetail, OrderSummary } from './types';
 
-/** An order holds a delivery address, so no read of one is left in the browser's cache. */
+/** What a customer bought and paid is theirs alone, so no read of an order is left in a shared device's cache. */
 const UNSTORED = { cache: 'no-store' } as const;
 
 /**
