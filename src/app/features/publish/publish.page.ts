@@ -165,6 +165,14 @@ import { OwnProductsComponent } from './own-products.component';
                 The product was published; its id is not recoverable from here.
               </ion-note>
             </ion-item>
+            @if (draftKept()) {
+              <ion-item>
+                <ion-note i18n="@@publish.whichUnknown">
+                  It may have been published without your latest changes, so the form keeps them. Check Products before
+                  publishing again: publishing now creates a second product.
+                </ion-note>
+              </ion-item>
+            }
           } @else {
             <ion-item
               ><ion-note i18n="@@publish.published"
@@ -175,7 +183,7 @@ import { OwnProductsComponent } from './own-products.component';
           }
         }
 
-        @if (error()?.kind === 'idReused') {
+        @if (error()?.kind === 'idReused' || (draftKept() && publishedId() !== alreadyCommitted)) {
           <ion-item>
             <ion-note i18n="@@publish.idReused">
               An earlier publish from this form already went through, so any changes you made since were not applied.
@@ -216,9 +224,12 @@ export class PublishPage {
 
   private readonly errorState = signal<DisplayError | null>(null);
   private readonly publishedIdState = signal<string | null>(null);
+  private readonly draftKeptState = signal(false);
 
   readonly error = this.errorState.asReadonly();
   readonly publishedId = this.publishedIdState.asReadonly();
+  /** The last publish went through without what the form holds now, so the form was not emptied. */
+  readonly draftKept = this.draftKeptState.asReadonly();
 
   /**
    * Spec §6's 429 row. Get quote, Place order and Cancel order draw on the same
@@ -249,6 +260,9 @@ export class PublishPage {
   /** Publishes out and unanswered, since the button stays live. */
   private readonly sends = new FormSends(this.auth, this.identity);
 
+  /** What went out since the last entry began, since an edited draft goes out under the same id. */
+  private sentCommands: PublishProductCommand[] = [];
+
   constructor() {
     this.form.valueChanges.subscribe(() => this.identity.onEdit());
 
@@ -270,6 +284,8 @@ export class PublishPage {
         this.form.reset({ name: '', amount: null, currency: '' });
         this.errorState.set(null);
         this.publishedIdState.set(null);
+        this.draftKeptState.set(false);
+        this.sentCommands = [];
         this.replay.rearm();
         // The key is under the last seller's prefix, so the next seller's
         // publish would be refused for carrying it.
@@ -321,6 +337,7 @@ export class PublishPage {
     // note from an earlier success would stand under this attempt's error and say
     // that what failed had been published.
     this.publishedIdState.set(null);
+    this.draftKeptState.set(false);
 
     const value = this.form.getRawValue();
     const imageKey = this.imageKey();
@@ -337,6 +354,7 @@ export class PublishPage {
       currency: value.currency,
     };
 
+    this.sentCommands.push(command);
     const landed = this.sends.sent(command.commandId);
     this.catalog.publish(command).subscribe({
       next: (productId) => {
@@ -344,17 +362,7 @@ export class PublishPage {
         this.replay.rearm();
         this.errorState.set(null);
         this.publishedIdState.set(productId);
-        // The same values under the fresh id would be a second product, so the
-        // form is emptied in this same callback: nothing renders in between, and
-        // an empty form disables the button.
-        this.identity.onSuccess();
-        this.form.reset({ name: '', amount: null, currency: '' });
-        this.upload.clear();
-
-        // Navigating to the products tab would not reload it, because Ionic hands
-        // back the cached page (`client-architecture.md` §12). Staying here also
-        // keeps the returned id in front of the seller.
-        this.catalogRefresh.request();
+        this.published(this.changedSince(command));
       },
       error: (failure: unknown) => {
         if (!landed()) return;
@@ -368,10 +376,10 @@ export class PublishPage {
           // one rebuilds checkout (`client-architecture.md` §12).
           this.errorState.set(null);
           this.publishedIdState.set(ALREADY_COMMITTED);
-          this.identity.onSuccess();
-          this.form.reset({ name: '', amount: null, currency: '' });
-          this.upload.clear();
-          this.catalogRefresh.request();
+          // Which of the drafts sent under the id was published, it does not say.
+          this.published(
+            this.sentCommands.some((sent) => sent.commandId === command.commandId && this.changedSince(sent)),
+          );
           return;
         }
 
@@ -381,6 +389,7 @@ export class PublishPage {
           // fresh id the next press is a second product, which the note under the
           // form warns of (`client-architecture.md` §5).
           this.errorState.set(displayed);
+          this.sentCommands = [];
           this.identity.onSuccess();
           this.catalogRefresh.request();
           return;
@@ -396,15 +405,49 @@ export class PublishPage {
     return true;
   }
 
+  /** Whether the form holds anything but what `sent` carried, an image still uploading included. */
+  private changedSince(sent: PublishProductCommand): boolean {
+    const { name, amount, currency } = this.form.getRawValue();
+    return (
+      name !== sent.name ||
+      amount !== sent.amount ||
+      currency !== sent.currency ||
+      this.imageBusy() ||
+      this.imageKey() !== (sent.imageKey ?? null)
+    );
+  }
+
   /**
-   * A form started again holds another publish than the one refused, so nothing is
-   * replayed even for that seller coming back. With nothing sent the page says so,
-   * unless a publish is out whose reply will (`client-architecture.md` §12).
+   * Starts the next entry. The published values under the fresh id would be a
+   * second product, so the form is emptied in this same callback, before anything
+   * renders. A draft changed since is kept, because nothing else holds the change.
+   */
+  private published(keepDraft: boolean): void {
+    this.sentCommands = [];
+    this.draftKeptState.set(keepDraft);
+    this.identity.onSuccess();
+    if (!keepDraft) {
+      this.form.reset({ name: '', amount: null, currency: '' });
+      this.upload.clear();
+    }
+
+    // Navigating to the products tab would not reload it, because Ionic hands
+    // back the cached page (`client-architecture.md` §12). Staying here also
+    // keeps the returned id in front of the seller.
+    this.catalogRefresh.request();
+  }
+
+  /**
+   * A form started again holds another publish than the one refused, and a kept
+   * draft would be a second product, so neither is replayed. With nothing sent the
+   * page says so, unless a publish is out whose reply will (`client-architecture.md` §12).
    */
   private signInAndReplay(): void {
+    const sameEntry = this.sends.entry();
+    const refusedId = this.identity.current();
     this.replay.signInAndReplay({
       error: this.errorState,
-      still: this.sends.entry(),
+      still: () => sameEntry() && this.identity.current() === refusedId,
       send: () => this.publish(),
       unsent: () => (this.sends.awaited() ? null : notSentError()),
     });

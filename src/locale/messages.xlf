@@ -2306,6 +2306,13 @@
           <context context-type="linenumber">129,131</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="publish.whichUnknown" datatype="html">
+        <source> It may have been published without your latest changes, so the form keeps them. Check Products before publishing again: publishing now creates a second product. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/features/publish/publish.page.ts</context>
+          <context context-type="linenumber">170,173</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="publish.published" datatype="html">
         <source>Published as <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/><x id="INTERPOLATION" equiv-text="{{ id }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>.</source>
         <context-group purpose="location">
