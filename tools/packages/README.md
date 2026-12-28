@@ -48,8 +48,10 @@ registry, and every peer comes from this repository's `node_modules`.
 ## Run the suite
 
 ```bash
-cd tools/packages && py -3.12 -m unittest
+cd tools/packages && py -3.14 -m unittest
 ```
 
 CI's `web` job runs the suite, the build, the stamp and `consume.sh`, and
-`publish-packages.yml` runs the last three again at the version it publishes.
+`publish-packages.yml` runs the last three again at the version it publishes,
+and its `publish` job refuses an artifact that holds anything but the three
+tarballs at that version.
