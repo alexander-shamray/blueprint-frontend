@@ -14,7 +14,7 @@ async function mount(state: Partial<ConversationState> = {}, noticePending = fal
     noticePending: signal(noticePending),
     state: signal<ConversationState>({ ...EMPTY_CONVERSATION, ...state }),
     acknowledgeNotice: vi.fn(async () => undefined),
-    send: vi.fn(async () => undefined),
+    send: vi.fn(async () => true),
     cancel: vi.fn(async () => undefined),
     startOver: vi.fn(async () => undefined),
   };
@@ -122,6 +122,40 @@ describe('AssistantPanelComponent', () => {
       new KeyboardEvent('keydown', { key: 'Enter' }),
     );
     expect(running.store.send).not.toHaveBeenCalled();
+  });
+
+  it('leaves the Enter that takes an input method’s candidate to the input method', async () => {
+    const { fixture, store, root } = await mount();
+    type(fixture, 'ありますか');
+    const enter = (init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, ...init });
+      (root.querySelector('ion-input') as HTMLElement).dispatchEvent(event);
+      return event;
+    };
+
+    expect(enter({ isComposing: true }).defaultPrevented).toBe(false);
+    // Safari's, sent once the composition has ended.
+    expect(enter({ keyCode: 229 } as KeyboardEventInit).defaultPrevented).toBe(false);
+    expect(store.send).not.toHaveBeenCalled();
+  });
+
+  it('puts a refused message back in the box, unless something else was typed since', async () => {
+    const { fixture, store, root } = await mount();
+    const send = () => (root.querySelector('[data-testid="assistant-send"]') as HTMLElement).click();
+    const box = () => (root.querySelector('ion-input') as HTMLElement & { value: string }).value;
+    store.send.mockResolvedValue(false);
+
+    type(fixture, 'is it in stock?');
+    send();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(box()).toBe('is it in stock?');
+
+    send();
+    type(fixture, 'and in blue?');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(box()).toBe('and in blue?');
   });
 
   it('offers Stop while a turn runs, and not Start over (spec §5.8); Stop cancels it', async () => {

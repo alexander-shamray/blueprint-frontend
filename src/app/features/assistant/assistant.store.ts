@@ -150,12 +150,12 @@ export class AssistantStore {
   /**
    * The route the customer is on goes as the turn's context (AI assistant design
    * §5.1), as its path alone: a query, a fragment or a `;key=value` that a link
-   * supplied would otherwise go on to the provider.
+   * supplied would otherwise go on to the provider. False when the text was not taken.
    */
-  async send(text: string): Promise<void> {
-    if (!this.available() || this.noticePending()) return;
+  async send(text: string): Promise<boolean> {
+    if (!this.available() || this.noticePending()) return false;
     const route = pathOf(this.router.url).replace(/;[^/]*/g, '');
-    await this.conversation.send(text, { route }, this.locale);
+    return this.conversation.send(text, { route }, this.locale);
   }
 
   cancel(): Promise<void> {
@@ -241,7 +241,11 @@ export class AssistantStore {
   }
 
   private async navigate(commands: readonly string[]): Promise<boolean> {
-    const done = await this.router.navigate([...commands]);
+    const target = this.router.createUrlTree([...commands]);
+    // The router ignores a navigation to where it already is and answers false, which
+    // the model would be told is a page that could not be opened.
+    const there = this.router.serializeUrl(target) === this.router.url;
+    const done = there || (await this.router.navigateByUrl(target));
     if (done) this.navigations.update((n) => n + 1);
     return done;
   }

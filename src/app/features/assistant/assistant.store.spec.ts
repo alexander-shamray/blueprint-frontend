@@ -341,4 +341,18 @@ describe('AssistantStore', () => {
       content: 'Opened /tabs/cart.',
     });
   });
+
+  it('tells the model that the page a tool asks for is open when the customer is on it already', async () => {
+    const { store, host } = setup();
+    await settle();
+    await store.acknowledgeNotice();
+    await TestBed.inject(Router).navigateByUrl('/tabs/cart');
+    await store.send('open my cart');
+
+    host.stream.emit('client_tool_call', { callId: 'a', name: 'open_cart', input: {} }, 1);
+    await settle();
+
+    expect(host.requests.find((r) => r.url.endsWith('/tool-results'))?.body).toMatchObject({ callId: 'a', ok: true });
+    expect(store.navigated()).toBe(1);
+  });
 });
