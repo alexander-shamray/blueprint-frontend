@@ -1,4 +1,4 @@
-import { ClientToolRegistry } from './client-tools';
+import { ClientToolRegistry, ToolOutcome } from './client-tools';
 import {
   AssistantEvent,
   AssistantEvents,
@@ -205,7 +205,11 @@ export class AssistantConversation {
   private state: ConversationState = EMPTY_CONVERSATION;
   private visible = false;
   private close: (() => void) | null = null;
-  private readonly answered = new Set<string>();
+  /**
+   * Each client call seen: being run, taken by the host, or run with an outcome that
+   * did not reach it, which goes out again when a read lists the call as waiting.
+   */
+  private readonly calls = new Map<string, 'running' | 'answered' | ToolOutcome>();
   /** The client calls being run, one after another. */
   private running: Promise<unknown> = Promise.resolve();
   /**
@@ -285,45 +289,54 @@ export class AssistantConversation {
     this.settleStream();
   }
 
-  /** `hostOptions` ride with the turn (design §5.1), for the host's tools to read. */
+  /**
+   * `hostOptions` ride with the turn (design §5.1), for the host's tools to read. False
+   * when the text is not in the conversation, so that a client can give it back.
+   */
   async send(
     text: string,
     context: Readonly<Record<string, unknown>> | null,
     locale: string,
     hostOptions: Readonly<Record<string, unknown>> | null = null,
-  ): Promise<void> {
-    if (this.state.running || text.trim() === '') return;
+  ): Promise<boolean> {
+    if (this.state.running || text.trim() === '') return false;
     const sent = ++this.sends;
     // A start-over or an abandon since this began owns the conversation:
     // nothing this send learns afterwards may be written back over it.
     const current = () => this.sends === sent;
-    const items: ConversationItem[] = [...this.state.items, { kind: 'operator', text }];
-    this.update({ ...this.state, items, running: true, problem: null });
+    const asked: ConversationItem = { kind: 'operator', text };
+    this.update({ ...this.state, items: [...this.state.items, asked], running: true, problem: null });
     try {
+      // An id stored and not shown is a reload's whose read failed or is still out: the
+      // conversation is there, and opening another would drop it from sight.
+      const stored = this.state.id === null ? this.ids.get() : null;
+      if (stored !== null && !(await this.reopen(stored, sent, asked))) return true;
       let id = this.state.id ?? (await this.openNew(sent));
-      if (id === null) return;
+      if (id === null) return true;
       this.settleStream();
       let outcome = await this.client.send(id, { text, context, locale, hostOptions });
-      if (!current()) return;
+      if (!current()) return true;
       if (outcome === 'gone') {
         // The host was restarted, or forgot the conversation: the same words
         // go to a new one.
         this.stopStream();
         id = await this.openNew(sent);
-        if (id === null) return;
+        if (id === null) return true;
         this.settleStream();
         outcome = await this.client.send(id, { text, context, locale, hostOptions });
-        if (!current()) return;
+        if (!current()) return true;
       }
       if (outcome === 'running') {
         this.update({
           ...this.state,
-          items: this.state.items.slice(0, -1),
+          // Not the last item: the running turn's events may have landed behind it.
+          items: this.state.items.filter((item) => item !== asked),
           problem: { code: 'turn-running', detail: null },
         });
+        return false;
       }
     } catch (e) {
-      if (!current()) return;
+      if (!current()) return true;
       this.update({
         ...this.state,
         running: false,
@@ -331,6 +344,23 @@ export class AssistantConversation {
       });
       this.settleStream();
     }
+    return true;
+  }
+
+  /**
+   * Takes up the tab's stored conversation, if the host still holds it, with `asked` after
+   * what it held. False when the send that asked is no longer current.
+   */
+  private async reopen(id: string, sent: number, asked: ConversationItem): Promise<boolean> {
+    const view = await this.client.read(id);
+    if (this.sends !== sent) return false;
+    if (!view) {
+      this.ids.set(null);
+      return true;
+    }
+    this.update({ ...this.state, id, items: [...view.items, asked], lastEventId: view.lastEventId });
+    for (const call of view.pendingCalls) this.run(call);
+    return true;
   }
 
   /** A cancel the host did not take is a problem to show, never a rejection. */
@@ -368,7 +398,7 @@ export class AssistantConversation {
     const id = this.state.id;
     this.stopStream();
     this.ids.set(null);
-    this.answered.clear();
+    this.calls.clear();
     this.sends++;
     this.update(EMPTY_CONVERSATION);
     if (id) await this.client.forget(id).catch(() => undefined);
@@ -381,7 +411,7 @@ export class AssistantConversation {
   abandon(): void {
     this.stopStream();
     this.ids.set(null);
-    this.answered.clear();
+    this.calls.clear();
     this.sends++;
     this.abandons++;
     this.visible = false;
@@ -469,22 +499,29 @@ export class AssistantConversation {
 
   private run(call: AssistantEvents['client_tool_call']): void {
     const id = this.state.id;
-    if (!id || this.answered.has(call.callId)) return;
-    this.answered.add(call.callId);
+    const known = this.calls.get(call.callId);
+    if (!id || known === 'running' || known === 'answered') return;
+    this.calls.set(call.callId, 'running');
     const sent = this.sends;
     // One at a time, in the order they came: a round that opens a page and
     // then acts on it must not start the second before the first has landed.
-    this.running = this.running
-      .then(() => {
-        // A call that waited behind a slow one runs only if its turn is still
-        // the conversation's running turn: after a cancel, a start over, or a
-        // new message since it was queued, it would navigate for a turn nobody
-        // is waiting on.
-        if (this.state.id !== id || !this.state.running || this.sends !== sent) return null;
-        return this.tools.run(call.name, call.input);
-      })
-      .then((outcome) => (outcome ? this.client.answer(id, { callId: call.callId, ...outcome }) : undefined))
-      .catch(() => undefined);
+    this.running = this.running.then(async () => {
+      // A call that waited behind a slow one runs only if its turn is still the
+      // conversation's running turn: after a cancel, a start over, or a new message
+      // since, it would navigate for a turn nobody is waiting on. Forgotten and not
+      // marked, because a turn lost sight of may still be waiting for it.
+      if (this.state.id !== id || !this.state.running || this.sends !== sent) {
+        this.calls.delete(call.callId);
+        return;
+      }
+      const outcome = known ?? (await this.tools.run(call.name, call.input));
+      try {
+        await this.client.answer(id, { callId: call.callId, ...outcome });
+        this.calls.set(call.callId, 'answered');
+      } catch {
+        this.calls.set(call.callId, outcome);
+      }
+    });
   }
 
   /** Once a turn ends, a read settles what the stream missed; then an unwanted stream closes. */
