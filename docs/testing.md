@@ -250,10 +250,9 @@ the `.ion-palette-dark` class, which the app sets only when the device is dark
 scan, so a guard's bounce fails the walk instead of being scanned as the page
 it was bounced to.
 It is three tests a palette, a visitor's, the publisher's and packer's, and an
-order's, the last two signed in as `demo`, which holds `catalog:write`. As one
-test it scanned 17 pages, and on a slow runner WebKit spent the whole 60 s
-budget with every scan done in seconds, so the scan it ended in was reported as
-one that never finished. A new page goes to the walk whose state it needs, and
+order's, the last two signed in as `demo`, which holds `catalog:write`. Every
+test has one 60 s budget, and a walk of every route can exhaust it in WebKit on
+a slow runner with no scan slow. A new page goes to the walk whose state it needs, and
 one that would fill a budget is a walk of its own, not a longer limit.
 `e2e/a11y-routes.ts` lists the routes each walk claims, and a walk that scans
 any other set fails; `src/app/app.routes.spec.ts` fails the unit suite when
