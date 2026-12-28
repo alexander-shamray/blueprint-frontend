@@ -4,16 +4,20 @@
 `docs/harness-boundaries.md`, *The suite's shard runner*, holds the argument: nothing reports a pass it has not earned.
 """
 
+import collections
 import contextlib
+import faulthandler
 import getpass
 import importlib
 import json
 import os
-import shutil
+import platform
+import re
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -30,6 +34,7 @@ if str(HERE.parent) not in sys.path:
 
 import harness_timings  # noqa: E402
 import suite_select  # noqa: E402
+import suite_side  # noqa: E402
 
 # The one tree every target holds. A gate's suite or a stack's root is that
 # target's to run beside this, and `test_harness_shards.py` holds the list to it.
@@ -114,8 +119,10 @@ def recorded(system=sys.platform, path=SECONDS):
         rows = json.loads(path.read_text(encoding="utf-8"))["seconds"]
         return {name: float(row[system]) for name, row in rows.items() if system in row}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f"shard-harness-suite.py: {path.name} gives no times, so every class is dealt by its test count: "
-              f"{error!r}", file=sys.stderr)
+        print(
+            f"shard-harness-suite.py: {path.name} gives no times, so every class is dealt by its test count: "
+            f"{error!r}",
+            file=sys.stderr)
         return {}
 
 
@@ -131,15 +138,36 @@ SERIAL_WORKERS = 4
 # share, until the file is next renewed, and nothing else.
 UNMEASURED = 1.0
 
+# Every name a program a test starts may read its temp directory from.
+TEMP_NAMES = ("TMP", "TEMP", "TMPDIR")
+# The tries at removing the run's directory, half a second apart: on Windows a process a suite started and left holds its
+# worker's log open, and the whole directory with it, until it ends.
+HELD_TRIES = 20
+
 # How often the parent looks at the queue while its workers run, and how long it lets pass with no unit finished
 # before naming the units claimed and not finished. A stalled worker then names its classes while it stalls, rather
 # than the run printing nothing until it ends, which is how a hang a watchdog ended went undiagnosed.
 POLL = 5.0
 QUIET = 300.0
 
+# How long one class, or a worker's discovery, may take before its worker prints where every thread stands and exits. A
+# hung class otherwise holds a CI job to its limit, and the log that names it can go with the job. A hosted runner's
+# slowest class takes 84 s; on a developer's loaded machine a healthy one has taken 32 minutes.
+CLASS_BOUND = 600.0 if os.environ.get("GITHUB_ACTIONS") == "true" else 3600.0
+# How long with no unit finished before the parent ends the workers itself, since a stopped one cannot.
+STALL = 2 * CLASS_BOUND
+# The most one look counts towards it: the clock runs on through a laptop's sleep, in which nothing could finish.
+LOOK = 60.0
+
 # Eight workers was the knee: sixteen bought twenty-five seconds and produced
 # failures. The host's own core count caps it below that.
 CAP = 8
+# What a run that would take `CAP` workers takes where the machine's heavy work is another's, or it is overloaded.
+FEWER = CAP // 2
+
+# The most recorded seconds a `--selective` run takes on; past it the farther suites are CI's. The whole suite records
+# four times this on Windows, and a loaded laptop took seven to ten times what is recorded, over eight workers.
+BOUND = 900.0
 
 
 class NothingDiscovered(RuntimeError):
@@ -147,8 +175,11 @@ class NothingDiscovered(RuntimeError):
 
 
 def workers():
-    """How many parallel workers this host gets."""
-    return max(1, min(CAP, os.cpu_count() or 1))
+    """How many parallel workers this host gets: a dispatched executor's no more than the share of the processors
+    `dispatch_run.py` gave it."""
+    share = os.environ.get("HARNESS_PROCESSORS", "")
+    bound = int(share) if share.isdecimal() else CAP
+    return max(1, min(CAP, bound, os.cpu_count() or 1))
 
 
 def walk(suite):
@@ -169,8 +200,7 @@ def discovered():
     found = []
     for start, pattern in ROOTS:
         where = str(ROOT / start)
-        suite = unittest.TestLoader().discover(where, pattern=pattern,
-                                               top_level_dir=where)
+        suite = unittest.TestLoader().discover(where, pattern=pattern, top_level_dir=where)
         ids = [test.id() for test in walk(suite)]
         if not ids:
             raise NothingDiscovered(
@@ -263,8 +293,8 @@ def unfinished(work, units):
 def settle_streams():
     """Write UTF-8 to a log file, whatever the code page says.
 
-    A worker's streams are a file, which on Windows makes them the ANSI code page. It is done here because an inherited
-    `PYTHONIOENCODING` would reach every `bash`, `git` and hook the tests spawn, whose unaided behaviour is the subject.
+    A worker's streams are a file and the parent's often a pipe, which on Windows makes them the ANSI code page. An
+    inherited `PYTHONIOENCODING` would reach every process the tests spawn, whose unaided behaviour is the subject.
     """
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -275,23 +305,61 @@ def loaded():
     tests = {}
     for start, pattern in ROOTS:
         where = str(ROOT / start)
-        suite = unittest.TestLoader().discover(where, pattern=pattern,
-                                               top_level_dir=where)
+        suite = unittest.TestLoader().discover(where, pattern=pattern, top_level_dir=where)
         for test in walk(suite):
             tests[test.id()] = test
     return tests
 
 
-def run_classes(tests, ids, times):
-    """Run `ids` one class at a time, each its own suite, and write each class's seconds to `times`; whether all passed.
+@contextlib.contextmanager
+def bounded(seconds):
+    """End this process, each thread's place printed, once what this holds has run `seconds`; None sets no bound.
+
+    `faulthandler`'s own timer needs no Python to run, so it ends one C call that never returns. A process has one, which
+    `test_git_argv_guard.py` takes for each verdict and then cancels, so a thread a moment behind it ends what is left.
     """
-    rows, passed = [], True
+    if seconds is None:
+        yield
+        return
+
+    def end():
+        faulthandler.dump_traceback(file=sys.__stderr__)
+        os._exit(1)
+
+    behind = threading.Timer(seconds + 1, end)
+    behind.daemon = True
+    behind.start()
+    faulthandler.dump_traceback_later(seconds, exit=True, file=sys.__stderr__)
+    try:
+        yield
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+        behind.cancel()
+
+
+def skipped_of(result, ids):
+    """Which of `ids`, one class's, `result` says skipped, whole or in one of their subtests: all of them where what
+    skipped is no test of the class, as its `setUpClass` or its module's is not."""
+    named = {getattr(test, "test_case", test).id() for test, _ in result.skipped}
+    return ids if named - set(ids) else [test_id for test_id in ids if test_id in named]
+
+
+def run_classes(tests, ids, times, bound=None):
+    """Run `ids` one class at a time, each its own suite, and write each class's seconds to `times`; whether all passed.
+
+    A class past `bound` seconds ends this process. Only a worker passes one, since it is the worker's own to end.
+    The tests that skipped themselves go beside the times, for a run whose other side may not skip them.
+    """
+    rows, skips, passed = [], [], True
     for cls in dict.fromkeys(owner(test_id) for test_id in ids):
         began = time.monotonic()
-        result = unittest.TextTestRunner(verbosity=2).run(
-            unittest.TestSuite(tests[i] for i in ids if owner(i) == cls))
+        with bounded(bound):
+            result = unittest.TextTestRunner(verbosity=2).run(
+                unittest.TestSuite(tests[i] for i in ids if owner(i) == cls))
         rows.append(f"{time.monotonic() - began:.1f}\t{cls}\n")
+        skips += skipped_of(result, [i for i in ids if owner(i) == cls])
         passed = passed and result.wasSuccessful()
+    times.with_suffix(".skips").write_text("".join(f"{test_id}\n" for test_id in skips), encoding="utf-8")
     times.write_text("".join(rows), encoding="utf-8")
     return passed
 
@@ -305,17 +373,19 @@ def run_listed(listing):
     settle_streams()
     wanted = listing.read_text(encoding="utf-8").split()
     if not wanted:
-        print("shard-harness-suite.py: this worker was given no ids to run",
-              file=sys.stderr)
+        print("shard-harness-suite.py: this worker was given no ids to run", file=sys.stderr)
         return 2
-    tests = loaded()
+    with bounded(CLASS_BOUND):
+        tests = loaded()
     outstanding = sorted(set(wanted) - set(tests))
     if outstanding:
-        print("shard-harness-suite.py: discovery does not hold "
-              f"{len(outstanding)} of the ids this worker was given: "
-              f"{outstanding[:5]}", file=sys.stderr)
+        print(
+            "shard-harness-suite.py: discovery does not hold "
+            f"{len(outstanding)} of the ids this worker was given: "
+            f"{outstanding[:5]}",
+            file=sys.stderr)
         return 2
-    return 0 if run_classes(tests, wanted, listing.with_name(f"{listing.name}.times")) else 1
+    return 0 if run_classes(tests, wanted, listing.with_name(f"{listing.name}.times"), CLASS_BOUND) else 1
 
 
 def claims(work):
@@ -326,8 +396,7 @@ def claims(work):
     """
     for name in sorted(path.name for path in (work / "units").glob("*.ids")):
         try:
-            os.close(os.open(work / "taken" / name,
-                             os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            os.close(os.open(work / "taken" / name, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except FileExistsError:
             continue
         yield name
@@ -340,35 +409,51 @@ def run_queue(work):
     holding an id discovery does not hold is refused and never reaches `done/`, so the parent's check names it.
     """
     settle_streams()
-    tests = loaded()
+    with bounded(CLASS_BOUND):
+        tests = loaded()
     status = 0
     for name in claims(work):
         ids = (work / "units" / name).read_text(encoding="utf-8").split()
         outstanding = sorted(set(ids) - set(tests))
         if not ids or outstanding:
-            print(f"shard-harness-suite.py: unit {name}: discovery does not "
-                  f"hold {len(outstanding)} of its ids: {outstanding[:5]}",
-                  file=sys.stderr)
+            print(
+                f"shard-harness-suite.py: unit {name}: discovery does not "
+                f"hold {len(outstanding)} of its ids: {outstanding[:5]}",
+                file=sys.stderr)
             status = 2
             continue
-        if not run_classes(tests, ids, work / "done" / f"{name}.times"):
+        if not run_classes(tests, ids, work / "done" / f"{name}.times", CLASS_BOUND):
             status = max(status, 1)
         # Exclusively, like the claim: a unit finished twice is a unit run
         # twice, and that fails this worker loudly rather than passing.
-        os.close(os.open(work / "done" / name,
-                         os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        os.close(os.open(work / "done" / name, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     return status
 
 
-def spawn(args, log):
+def spawn(args, log, temp):
     """One worker process, writing everything to one log, reading nothing.
 
-    The environment is this process's, unchanged, since anything set here would reach every process the tests spawn.
-    Its input is empty, not this process's console: a child that reads stdin for an answer reads end of file.
+    The environment is this process's but for the temp directory, `temp`: a killed class runs no cleanup, so what it made
+    has to lie where the run removes it. Its input is empty: a child that reads stdin for an answer reads end of file.
     """
-    return subprocess.Popen([sys.executable, str(HERE), *args],
-                            cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=log,
-                            stderr=subprocess.STDOUT)
+    return subprocess.Popen(
+        [sys.executable, str(HERE), *args],
+        env={**os.environ, **dict.fromkeys(TEMP_NAMES, str(temp))},
+        cwd=str(ROOT),
+        stdin=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT)
+
+
+def tell_left(temp):
+    """Name what the suites left in `temp`, which goes with it: a class that leaves something on a green run leaves it
+    in the user's own temp directory when it is run by hand."""
+    left = sorted(entry.name for entry in os.scandir(temp))
+    if left:
+        print(
+            f"\nshard-harness-suite.py: the suites left {len(left)} in their temp directory, removed with it: "
+            f"{', '.join(left[:20])}{', …' if len(left) > 20 else ''}",
+            flush=True)
 
 
 def classes_of(work, name):
@@ -393,33 +478,57 @@ def announce(work, names, seen, began):
         except OSError:
             rows = []
         times = ", ".join(f"{cls} {float(seconds):.1f}s" for seconds, cls in (row.split("\t") for row in rows))
-        print(f"shard-harness-suite.py: [{len(seen)}/{len(names)}] unit {name} finished at "
-              f"{time.monotonic() - began:.0f}s: {times or ', '.join(classes_of(work, name))}", flush=True)
+        print(
+            f"shard-harness-suite.py: [{len(seen)}/{len(names)}] unit {name} finished at "
+            f"{time.monotonic() - began:.0f}s: {times or ', '.join(classes_of(work, name))}",
+            flush=True)
     return bool(fresh)
 
 
-def still_running(work, names, quiet):
-    """Name every unit a worker claimed and has not finished, with its classes, after <quiet> seconds with none."""
+def still_running(work, names, quiet, told):
+    """Name each unit a worker claimed and has not finished, with its classes, after <quiet> seconds with none.
+
+    A unit is named once, in `told`, since one that is slow under load is no news the second time."""
     held = [name for name in names
             if (work / "taken" / name).exists() and not (work / "done" / name).exists()]
-    print(f"shard-harness-suite.py: no unit finished in {quiet:.0f}s; claimed and not finished: "
-          + ("; ".join(f"unit {name} ({', '.join(classes_of(work, name))})" for name in held) or "none claimed"),
-          flush=True)
+    fresh = [name for name in held if name not in told]
+    if told and not fresh:
+        return
+    held = fresh
+    told.update(held or [""])
+    print(
+        f"shard-harness-suite.py: no unit finished in {quiet:.0f}s; claimed and not finished: "
+        + ("; ".join(f"unit {name} ({', '.join(classes_of(work, name))})" for name in held) or "none claimed"),
+        flush=True)
 
 
-def drain(work, names, running, began, poll=None, quiet=None):
+def drain(work, names, running, began, poll=None, quiet=None, stall=None):
     """Wait for every worker, printing each unit as it finishes and naming the running ones through a quiet spell.
 
-    Each worker's exit code, in spawn order.
+    Each worker's exit code, in spawn order, or none at all where no unit finished in `stall` seconds and the workers
+    still running were ended.
     """
     poll = POLL if poll is None else poll
     quiet = QUIET if quiet is None else quiet
-    seen, last = set(), time.monotonic()
+    stall = STALL if stall is None else stall
+    seen, told, last = set(), set(), time.monotonic()
+    looked, stood = last, 0.0
     while any(proc.poll() is None for proc in running):
+        now = time.monotonic()
+        looked, stood = now, stood + min(now - looked, LOOK)
         if announce(work, names, seen, began):
-            last = time.monotonic()
+            last, stood = time.monotonic(), 0.0
+        elif stood >= stall:
+            # Every one it ends, those told already among them.
+            still_running(work, names, stall, set())
+            print("shard-harness-suite.py: ending every worker still running", flush=True)
+            for proc in running:
+                if proc.poll() is None:
+                    proc.kill()
+                proc.wait()
+            return []
         elif time.monotonic() - last >= quiet:
-            still_running(work, names, quiet)
+            still_running(work, names, quiet, told)
             last = time.monotonic()
         time.sleep(poll)
     codes = [proc.wait() for proc in running]
@@ -547,32 +656,98 @@ def host_lock(path=None, poll=5.0, bound=LOCK_WAIT):
     with handle:
         began = time.monotonic()
         if not try_lock(handle):
-            print(f"shard-harness-suite.py: another harness run of yours "
-                  f"holds {path}; waiting for it rather than running beside "
-                  f"it", flush=True)
+            print(
+                f"shard-harness-suite.py: another harness run of yours "
+                f"holds {path}; waiting for it rather than running beside "
+                f"it",
+                flush=True)
             while not try_lock(handle):
                 if time.monotonic() - began >= bound:
                     raise LockUnavailable(f"another run still holds {path} after {bound:.0f}s")
                 time.sleep(poll)
-            print(f"shard-harness-suite.py: the lock came free after "
-                  f"{time.monotonic() - began:.0f}s, which no time below "
-                  f"includes", flush=True)
+            print(
+                f"shard-harness-suite.py: the lock came free after "
+                f"{time.monotonic() - began:.0f}s, which no time below "
+                f"includes",
+                flush=True)
         try:
             yield round(time.monotonic() - began, 1)
         finally:
             unlock(handle)
 
 
+def standing():
+    """What this run is matched to an earlier one by, or None where it may neither skip nor be skipped for: on CI, whose
+    run is the proof the local ones rest on, and where git cannot say what the checkout holds."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return None
+    found = suite_select.standing(ROOT)
+    return found and {
+        **harness_timings.checkout(ROOT),
+        "host": platform.node(),
+        "python": platform.python_version(),
+        **found}
+
+
+def green_before(now, selective):
+    """The last green run whose result still stands for what `now` did not change, from the recorded lines, or None.
+
+    A selection rests on a whole run or a selection; the whole suite, on a whole run alone.
+    """
+    if now is None:
+        return None
+    try:
+        text = harness_timings.timings_path().read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    runs, _ = harness_timings.entries("\n".join(line for line in text.splitlines() if now["fork"] in line))
+    return suite_select.last_green(runs, now, ("whole", "selective") if selective else ("whole",))
+
+
+def unchanged(now, green):
+    """Whether `green` ran over the very tree `now` names: said, and recorded as a run that was not made."""
+    if green is None or green["tree"] != now["tree"]:
+        return False
+    left = green.get("left")
+    print(
+        f"shard-harness-suite.py: skipped: nothing changed since the green {green['mode']} run of {green['at']} over "
+        f"tree {now['tree'][:12]}, {green.get('tests', 0)} tests"
+        f"{', which left to CI, whole or in part: ' + ', '.join(left) if left else ''}. One suite still runs by itself "
+        f"with `-m unittest`",
+        flush=True)
+    harness_timings.record({"script": HERE.name, "mode": "unchanged", **now, "wall": 0.0, "exit": 0, "tree": None})
+    return True
+
+
+def run_given():
+    """Run the ids an order on stdin names over the workers it gives, and leave a record of it in the home directory.
+
+    `suite_side.py` starts this in the distribution, over a copy it has proved. The order's own process holds the
+    machine's locks and has checked its plan against discovery, and each worker still refuses an id it cannot find."""
+    order = json.loads(sys.stdin.readline())
+    suite_side.ends_with(0)
+    record = Path.home() / "run.json"
+    record.unlink(missing_ok=True)
+    facts = {}
+    units, tail = plan(order["ids"])
+    code = run_all(units, tail, max(1, min(order["workers"], len(units))), facts)
+    record.write_text(json.dumps({**facts, "exit": code, "tests": len(order["ids"])}), encoding="utf-8")
+    return code
+
+
 def main(argv):
+    if argv[1:] == ["--given"]:
+        return run_given()
     if len(argv) == 3 and argv[1] == "--ids":
         return run_listed(Path(argv[2]))
     if len(argv) == 3 and argv[1] == "--queue":
         return run_queue(Path(argv[2]))
     part = slice_of(argv[2]) if len(argv) == 3 and argv[1] == "--slice" else None
     if argv[1:] not in ([], ["--selective"]) and part is None:
-        print("usage: shard-harness-suite.py [--selective]        (the whole suite, or what the change reaches)\n"
-              "       shard-harness-suite.py --slice <i>/<N>      (slice i of the whole suite cut N ways, 1 <= i <= N)",
-              file=sys.stderr)
+        print(
+            "usage: shard-harness-suite.py [--selective]        (the whole suite, or what the change reaches)\n"
+            "       shard-harness-suite.py --slice <i>/<N>      (slice i of the whole suite cut N ways, 1 <= i <= N)",
+            file=sys.stderr)
         return 2
 
     # The lock before discovery, not after it: a run that waits out another
@@ -581,40 +756,124 @@ def main(argv):
     selective = argv[1:] == ["--selective"]
     mode = "selective" if selective else f"slice {part[0]}/{part[1]}" if part else "whole"
     facts = {"script": HERE.name, "mode": mode}
+    # Asked before the lock too, since a run with nothing to do has no reason to wait for another's.
+    now = None if part else standing()
+    if unchanged(now, green_before(now, selective)):
+        return 0
     try:
         with host_lock() as waited:
             began = time.monotonic()
-            code = discover_and_run(selective=selective, facts=facts, part=part)
+            now = None if part else standing()
+            green = green_before(now, selective)
+            if unchanged(now, green):
+                return 0
+            code = discover_and_run(selective=selective, facts=facts, part=part, green=green and {**green, "now": now})
+            # A tree edited while the run went on is one no run has read whole.
+            if now and standing() == now:
+                facts.update((key, now[key]) for key in ("tree", "fork", "python"))
+            facts.pop("skipped", None)
             # Inside the lock, so two runs' lines never interleave.
-            harness_timings.record({**facts, **harness_timings.checkout(ROOT), "lock_wait": waited,
-                                    "wall": round(time.monotonic() - began, 1), "exit": code})
+            harness_timings.record({
+                **facts,
+                **harness_timings.checkout(ROOT),
+                "lock_wait": waited,
+                "wall": round(time.monotonic() - began, 1),
+                "exit": code})
             return code
     except LockUnavailable as refused:
-        print(f"shard-harness-suite.py: {refused}. Refusing the run rather "
-              f"than running beside one it cannot see.", file=sys.stderr)
+        print(
+            f"shard-harness-suite.py: {refused}. Refusing the run rather "
+            f"than running beside one it cannot see.",
+            file=sys.stderr)
         return 2
 
 
-def selection(found):
-    """The ids a `--selective` run keeps of `found`, saying which and why; `found` whole when the change is unplaced.
+def within_bound(costs):
+    """The names a run past `BOUND` keeps of `costs`, `{name: (tier, seconds)}`: every one of tier 0, the change's own,
+    and of the rest the shortest first, while they fit."""
+    kept, spent = set(), 0.0
+    for name, (tier, seconds) in sorted(costs.items(), key=lambda item: (item[1], item[0])):
+        if tier == 0 or spent + seconds <= BOUND:
+            kept.add(name)
+            spent += seconds
+    return kept
 
-    `suite_select.py` decides; the runner only filters, so every check below still holds over what it kept.
+
+def seconds_of(ids):
+    """The seconds `ids`' classes are recorded at, none weighed for running alone, as a slice's cut weighs one."""
+    counts = collections.Counter(map(owner, ids))
+    return sum(WEIGHT.get(name, UNMEASURED * count) for name, count in counts.items())
+
+
+def still_left(earlier, found, run, suites, ran):
+    """What of `earlier`, the names a green run left to CI, no local run has read whole yet: `run` are the ids of
+    `found` this run keeps, and `ran` the ones it runs of `suites`, those outside."""
+    kept = set(run)
+    missed = {i.partition(".")[0] for i in found if i not in kept} | {suite for suite in suites if suite not in ran}
+    return [name for name in earlier if name in missed]
+
+
+def selection(found, green=None, facts=None):
+    """The ids a `--selective` run keeps of `found` and the suites outside `ROOTS` it runs beside them, said with why.
+
+    The change is what differs from `green`, the last green run, or with none from the fork off `main`; with no change
+    read, all of `found`. `suite_select.py` decides and names what is left to CI, in `facts` too; the runner only filters.
     """
     modules = {}
     for module in dict.fromkeys(test_id.partition(".")[0] for test_id in found):
         source = HERE.parent / f"{module}.py"
         if module.startswith("test_") and source.is_file():
             modules[module] = source.read_text(encoding="utf-8", errors="replace")
-    paths = suite_select.changed(ROOT)
-    selectors, why = suite_select.select(paths, modules, ROOT)
-    if selectors is None:
+    facts = {} if facts is None else facts
+    paths = suite_select.since(green["tree"], green["now"]["tree"], ROOT) if green else None
+    # Git may have cleaned the older tree away, and the whole branch is then the change again.
+    tree, after = (green["tree"], f" since the green run of {green['at']}") if paths else (None, "")
+    if tree is None:
+        paths = suite_select.changed(ROOT)
+    earlier = green.get("left") or [] if tree else []
+    keys = suite_select.config_keys(ROOT, tree=tree) if suite_select.CONFIG in (paths or ()) else None
+    suites = suite_select.outside_suites(ROOT) if paths else {}
+    placed = suite_select.outside(paths, suites, ROOT)
+    selectors, why = suite_select.select(paths, modules, ROOT, keys=keys, placed=placed)
+    if not paths:
         print(f"shard-harness-suite.py: --selective runs the whole suite: {why}", flush=True)
-        return found
-    kept = [test_id for test_id in found if suite_select.chosen(test_id, selectors)]
-    print(f"shard-harness-suite.py: --selective: {len(paths)} changed path(s) reach {len(selectors)} module(s) or "
-          f"class(es), {len(kept)} of {len(found)} tests; CI runs them all: {', '.join(sorted(selectors)) or 'none'}",
-          flush=True)
-    return kept
+        return found, []
+    beside = sorted(set().union(*placed.values()))
+    kept = found if selectors is None else [i for i in found if suite_select.chosen(i, selectors)]
+    reached = f"the whole suite ({why})" if selectors is None else f"{len(selectors)} module(s) or class(es)"
+    # No time is recorded for a suite outside, so each of its tests costs what an unmeasured one does.
+    costs = {suite: UNMEASURED * len(re.findall(r"(?m)^\s+def test_", suites[suite])) for suite in beside}
+    total = seconds_of(kept) + sum(costs.values())
+    if total <= BOUND:
+        facts["left"] = still_left(earlier, found, kept, suites, beside)
+        rest = f"\nshard-harness-suite.py: left to CI before and not run since: {', '.join(facts['left'])}"
+        print(
+            f"shard-harness-suite.py: --selective: {len(paths)} changed path(s){after} reach {reached}, {len(kept)} of "
+            f"{len(found)} tests; CI runs them all: "
+            f"{', '.join([*(sorted(selectors) if selectors is not None else modules), *beside]) or 'none'}"
+            f"{rest if facts['left'] else ''}",
+            flush=True)
+        return kept, beside
+
+    own, closest, groups = suite_select.own(paths), suite_select.near(paths, modules, keys), {}
+    for test_id in kept:
+        if suite_select.chosen(test_id, closest):
+            groups.setdefault(test_id.partition(".")[0], []).append(test_id)
+    # A module that failed to import is no `test_` one, and its red runs in every selection.
+    tiers = {name: (int(name.startswith("test_") and name not in own), seconds_of(ids)) for name, ids in groups.items()}
+    tiers.update({suite: (int(Path(suite).stem not in own), cost) for suite, cost in costs.items()})
+    names = within_bound(tiers)
+    run = {test_id for name in names for test_id in groups.get(name, ())}
+    left = [*dict.fromkeys(i.partition(".")[0] for i in kept if i not in run), *(s for s in beside if s not in names)]
+    facts["left"] = left = list(dict.fromkeys([*still_left(earlier, found, run, suites, names), *left]))
+    print(
+        f"shard-harness-suite.py: --selective: {len(paths)} changed path(s){after} reach {reached}, {len(kept)} of "
+        f"{len(found)} tests and {len(beside)} suite(s) outside, {total:.0f} recorded seconds, past the {BOUND:.0f} "
+        f"a local run takes. It runs what is nearest the change, {len(run)} tests: "
+        f"{', '.join(sorted(names)) or 'none'}\n"
+        f"shard-harness-suite.py: left to CI, which runs them all, whole or in part: {', '.join(left)}",
+        flush=True)
+    return [test_id for test_id in kept if test_id in run], [suite for suite in beside if suite in names]
 
 
 def sliced(found, part):
@@ -627,33 +886,41 @@ def sliced(found, part):
     slices = partition(found, count)
     missing, extra = unplaced(found, [("slice", ids) for ids in slices])
     if missing or extra:
-        print(f"shard-harness-suite.py: the {count} slices do not cover discovery — {len(missing)} test(s) in none "
-              f"{missing[:5]}, {len(extra)} in more than one {extra[:5]}", file=sys.stderr)
+        print(
+            f"shard-harness-suite.py: the {count} slices do not cover discovery — {len(missing)} test(s) in none "
+            f"{missing[:5]}, {len(extra)} in more than one {extra[:5]}",
+            file=sys.stderr)
         return None
     mine = slices[index - 1]
     if not mine:
-        print(f"shard-harness-suite.py: slice {index}/{count} holds no test, since the suite has fewer units than "
-              f"{count}. Refusing the run rather than reporting a pass over nothing.", file=sys.stderr)
+        print(
+            f"shard-harness-suite.py: slice {index}/{count} holds no test, since the suite has fewer units than "
+            f"{count}. Refusing the run rather than reporting a pass over nothing.",
+            file=sys.stderr)
         return None
-    print(f"shard-harness-suite.py: slice {index}/{count}: {len(mine)} of {len(found)} tests; the other "
-          f"{count - 1} slice(s) run the rest", flush=True)
+    print(
+        f"shard-harness-suite.py: slice {index}/{count}: {len(mine)} of {len(found)} tests; the other "
+        f"{count - 1} slice(s) run the rest",
+        flush=True)
     return mine
 
 
-def discover_and_run(selective=False, facts=None, part=None):
-    """Discover, select under `--selective` or slice under `--slice`, plan, check the plan covers what was kept, then
-    run it."""
+def discover_and_run(selective=False, facts=None, part=None, green=None):
+    """Discover, select under `--selective` or slice under `--slice`, and run what was kept."""
     facts = {} if facts is None else facts
     try:
         found = discovered()
     except NothingDiscovered as empty:
-        print(f"shard-harness-suite.py: {empty}. Refusing the run rather than "
-              f"reporting a pass over nothing.", file=sys.stderr)
+        print(
+            f"shard-harness-suite.py: {empty}. Refusing the run rather than "
+            f"reporting a pass over nothing.",
+            file=sys.stderr)
         return 2
     facts["discovered"] = len(found)
+    outside = []
     if selective:
-        found = selection(found)
-        if not found:
+        found, outside = selection(found, green, facts)
+        if not found and not outside:
             print("shard-harness-suite.py: no changed path reaches a test, so nothing ran", flush=True)
             facts["tests"] = 0
             return 0
@@ -662,7 +929,44 @@ def discover_and_run(selective=False, facts=None, part=None):
         if found is None:
             return 2
     facts["tests"] = len(found)
+    code = run_found(found, facts) if found else 0
+    # A refusal is no red to add to.
+    return code if code == 2 else max(code, run_outside(outside))
 
+
+def run_outside(suites):
+    """Run each suite file as `sync_pr.py` runs a target's own, a few at once; the exit, 1 where one failed."""
+    if not suites:
+        return 0
+    import sync_pr
+    try:
+        failed = sync_pr.run_suites(suites, sync_pr.suite_rules()[1])
+    except sync_pr.Refusal as refused:
+        print(f"shard-harness-suite.py: {refused}, so {', '.join(suites)} did not run", file=sys.stderr)
+        return 2
+    print(
+        f"shard-harness-suite.py: {len(suites)} suite(s) outside {ROOTS[0][0]}: "
+        f"{', '.join(failed) + ' failed' if failed else 'all green'}",
+        flush=True)
+    return 1 if failed else 0
+
+
+@contextlib.contextmanager
+def heavy(count):
+    """The workers a run may take: `count`, the machine's heavy-work lock held where that is `CAP`, so the pool of
+    executors counts the run, or `FEWER` where the lock is not to be had."""
+    if count < CAP:
+        yield count
+        return
+    import heavy_work  # here, since it loads the dispatcher's modules and no worker needs them
+    with heavy_work.beside(HERE.name) as why:
+        if why:
+            print(f"shard-harness-suite.py: {FEWER} workers rather than {count}: {why}", flush=True)
+        yield FEWER if why else count
+
+
+def run_found(found, facts):
+    """Plan `found`, check the plan covers it, and run it."""
     units, tail = plan(found)
     phases = [("unit", ids) for ids in units]
     if tail:
@@ -670,17 +974,62 @@ def discover_and_run(selective=False, facts=None, part=None):
 
     missing, extra = unplaced(found, phases)
     if missing or extra:
-        print("shard-harness-suite.py: the runs do not cover discovery — "
-              f"{len(missing)} test(s) would never run {missing[:5]}, "
-              f"{len(extra)} unaccounted for {extra[:5]}", file=sys.stderr)
+        print(
+            "shard-harness-suite.py: the runs do not cover discovery — "
+            f"{len(missing)} test(s) would never run {missing[:5]}, "
+            f"{len(extra)} unaccounted for {extra[:5]}",
+            file=sys.stderr)
         return 2
 
-    count = max(1, min(workers(), len(units)))
-    facts["workers"] = count
-    print(f"shard-harness-suite.py: {len(found)} tests in {len(units)} units "
-          f"over {count} parallel workers, then {len(tail)} serial",
-          flush=True)
-    return run_all(units, tail, count, facts)
+    with heavy(max(1, min(workers(), len(units)))) as count:
+        facts["workers"] = count
+        print(
+            f"shard-harness-suite.py: {len(found)} tests in {len(units)} units "
+            f"over {count} parallel workers, then {len(tail)} serial",
+            flush=True)
+        try:
+            side = suite_side.side_for(ROOT)
+        except suite_side.Mismatch as differs:
+            print(
+                f"shard-harness-suite.py: {differs}. Refusing the run rather than reporting on another tree.",
+                file=sys.stderr)
+            return 2
+        return run_sides(side, found, count, facts) if side else run_all(units, tail, count, facts)
+
+
+def run_sides(side, found, count, facts):
+    """Run `found` in the distribution, then here what is about Windows and what skipped itself there; the worse exit.
+
+    One side after the other, so the workers and the locks this process holds bound them both."""
+    sources = {source.stem: source.read_text(encoding="utf-8", errors="replace")
+               for source in HERE.parent.glob("test_*.py")}
+    here = suite_side.kept_here(found, sources)
+    there = [test_id for test_id in found if test_id not in here]
+    code, kept = 0, {}
+    if there:
+        print(f"shard-harness-suite.py: {len(there)} tests run in {side.name}", flush=True)
+        code, kept = side.run(there, count)
+        if code == 2:
+            return 2
+    skipped = set(kept.get("skipped", ()))
+    again = [test_id for test_id in found if test_id in here or test_id in skipped]
+    seconds = dict(kept.get("classes", {}))
+    if again:
+        print(
+            f"shard-harness-suite.py: {len(again)} tests run on Windows, {len(here)} for what they name of it and "
+            f"{len(again) - len(here)} that skipped themselves in {side.name}",
+            flush=True)
+        units, tail = plan(again)
+        ours = {}
+        code = max(code, run_all(units, tail, max(1, min(count, len(units))), ours))
+        for cls, took in ours.get("classes", {}).items():
+            seconds[cls] = round(seconds.get(cls, 0.0) + took, 1)
+    facts.update(classes=seconds, mode=f"{facts.get('mode', 'whole')} in {side.name}", there=len(there))
+    print(
+        f"shard-harness-suite.py: {len(there)} tests ran in {side.name} and {len(again)} on Windows: "
+        f"{'a test failed' if code else 'all green'}",
+        flush=True)
+    return code
 
 
 def queue_units(work, units):
@@ -698,6 +1047,8 @@ def run_all(units, tail, count, facts=None):
     facts = {} if facts is None else facts
     work = Path(tempfile.mkdtemp(prefix="harness-shards-"))
     names = queue_units(work, units)
+    temp = work / "t"
+    temp.mkdir()
 
     logs = [(f"worker {n}", work / f"worker-{n}.log") for n in range(count)]
     if tail:
@@ -708,43 +1059,64 @@ def run_all(units, tail, count, facts=None):
         with contextlib.ExitStack() as open_logs:
             for _, path in logs[:count]:
                 log = open_logs.enter_context(path.open("wb"))
-                running.append(spawn(["--queue", str(work)], log))
+                running.append(spawn(["--queue", str(work)], log, temp))
             codes.extend(drain(work, names, running, began))
 
         # The tail goes last and alone, which is what "serial" means here.
-        if tail:
+        if tail and codes:
             listing = work / "serial.ids"
             listing.write_text("\n".join(tail), encoding="utf-8")
-            print(f"shard-harness-suite.py: serial: {len(tail)} tests of "
-                  f"{', '.join(dict.fromkeys(owner(test_id) for test_id in tail))}", flush=True)
+            print(
+                f"shard-harness-suite.py: serial: {len(tail)} tests of "
+                f"{', '.join(dict.fromkeys(owner(test_id) for test_id in tail))}",
+                flush=True)
             with logs[-1][1].open("wb") as log:
-                codes.append(spawn(["--ids", str(listing)], log).wait())
-            print(f"shard-harness-suite.py: serial finished at {time.monotonic() - began:.0f}s, "
-                  f"exit {codes[-1]}", flush=True)
-        left = unfinished(work, names)
+                serial = spawn(["--ids", str(listing)], log, temp)
+                running.append(serial)
+                try:
+                    codes.append(serial.wait(timeout=STALL))
+                except subprocess.TimeoutExpired:
+                    print(f"shard-harness-suite.py: serial did not finish in {STALL:.0f}s; ending it", flush=True)
+                    serial.kill()
+                    codes.append(serial.wait() or 1)
+            print(
+                f"shard-harness-suite.py: serial finished at {time.monotonic() - began:.0f}s, "
+                f"exit {codes[-1]}",
+                flush=True)
+        left = [f"{name} ({', '.join(classes_of(work, name))})" for name in unfinished(work, names)]
         times = slowest(work)
         facts["classes"] = {cls: seconds for seconds, cls in times}
+        facts["skipped"] = [test_id for path in [*(work / "done").glob("*.skips"), *work.glob("*.skips")]
+                            for test_id in path.read_text(encoding="utf-8").splitlines()]
     finally:
         # A worker still running here is one this process is abandoning, and
         # several of them drive `git worktree` against this checkout.
         for proc in running:
             if proc.poll() is None:
                 proc.terminate()
+                # Its open log would hold the whole directory on Windows.
+                proc.wait()
         report(logs)
-        shutil.rmtree(str(work), ignore_errors=True)
+        tell_left(temp)
+        import dispatch_run  # here, since it loads the dispatcher and no worker needs it
+        if not dispatch_run._remove_temp(work, tries=HELD_TRIES):
+            print(f"shard-harness-suite.py: {work} is still in use, so it is left", file=sys.stderr)
 
     print("\nshard-harness-suite.py: every class that finished, slowest first, in seconds:")
     for seconds, cls in times:
         print(f"  {seconds:7.1f}  {cls}")
     bad = [title for (title, _), code in zip(logs, codes) if code != 0]
     if len(codes) != len(logs):
-        print(f"\nshard-harness-suite.py: {len(codes)} of {len(logs)} runs "
-              f"reported at all", file=sys.stderr)
+        print(
+            f"\nshard-harness-suite.py: {len(codes)} of {len(logs)} runs "
+            f"reported at all",
+            file=sys.stderr)
         return 1
     if left:
-        print(f"\nshard-harness-suite.py: {len(left)} of {len(names)} units "
-              f"never finished, so their tests did not run: {left[:5]}",
-              file=sys.stderr)
+        print(
+            f"\nshard-harness-suite.py: {len(left)} of {len(names)} units "
+            f"never finished, so their tests did not run: {left[:5]}",
+            file=sys.stderr)
         return 1
     print(f"\nshard-harness-suite.py: {len(units)} units and "
           f"{1 if tail else 0} serial run in "
@@ -754,4 +1126,5 @@ def run_all(units, tail, count, facts=None):
 
 
 if __name__ == "__main__":
+    settle_streams()
     sys.exit(main(sys.argv))

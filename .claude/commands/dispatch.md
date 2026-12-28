@@ -140,7 +140,7 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
       (why: docs/commands/dispatch.md, *Ready and free*)
    7. Under `--dry-run`, show the rebuild's differences, the `board` lines and
       the groups that would launch first — a verified `take`'s `sync-<n>`,
-      alone, then those ready and free, earliest wave, `released:` after the
+      then those ready and free, earliest wave, `released:` after the
       rest of it, table order, weight and overlap aside, at most `--pairs` — and
       stop: nothing is written to the list or GitHub, nothing launches, and a
       red `main` goes unread. (why: docs/commands/dispatch.md, *Ready and free*)
@@ -180,8 +180,8 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
       py -3.12 .claude/scripts/issue_decisions.py record <n> --question-file <q> --answer-file <a> --run <run>
       ```
 
-      Exit 2 is a refused shape: reword the line, keeping its meaning, and
-      record again; exit 3 is a failed `gh` call, named in the report.
+      Exit 2 is a refused shape or private target's name: reword the line,
+      keeping its meaning, and record again; 3 is a failed `gh` call, reported.
    4. Act on what the answers decide, in the same step: `issue_decisions.py
       unblock <n> question` or `paused` where they unblock it; where it needs
       no work, write the decision to `<dir>/interview/<n>-close.txt` and run
@@ -201,62 +201,61 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
    started and no question follows; creating `<dir>/STOP` ends it at the next
    wake; no other session may write the task list until the report; and
    `py -3.12 .claude/scripts/watch_session.py <transcript-or-project-dir>`,
-   in another terminal, follows an executor live, with the path the
-   `transcript` lines print. (why: docs/commands/dispatch.md, *The
+   in another terminal, follows an executor live by the path a
+   `transcript` line prints. (why: docs/commands/dispatch.md, *The
    interview*)
 
-2. **The night loop.** **On a night that starts with no group active, a sync
-   found at step 0 goes first and alone.** Before each `wake`, where the last
+2. **The night loop.** **A sync goes first, and nothing starts beside one that
+   changes a rule or a group's files.** Before each `wake`, where the last
    `take` verified, `<sha7>` being the end of its `<head>`:
 
    ```bash
-   py -3.12 .claude/scripts/dispatch_board.py sync-ready <run> <n>
+   py -3.12 .claude/scripts/dispatch_board.py sync-ready <run> <n> --oid <oid>
    bash .claude/scripts/git-worktree-sync.sh .claude/worktrees/sync-<sha7> <head>
    py -3.12 .claude/scripts/dispatch_board.py sync-launch <run> <n> --branch <head> --worktree .claude/worktrees/sync-<sha7> --oid <oid>
    ```
 
    Skip the helper where that worktree already exists on that branch: a
-   hand-back leaves both, and `sync-ready` says whether this run takes its own
-   again. A refusal ends it and goes in *Syncs*; one naming a
-   running group, an open issue or a red `main` only
-   waits for a later exit: a sync opening mid-night, or found by a resumed run
-   with a group active, waits for the running groups, new launches can
-   overtake it, and the morning's list shows it.
+   hand-back leaves both; `sync-ready` says whether this run takes its own
+   again. A refusal ends it and goes in *Syncs*; one naming a running group,
+   an open issue, a red `main` or a group ready to merge only
+   waits for a later exit: new launches can overtake it, and the morning's
+   list shows it. Once it is launched, `wake` names what starts beside it.
    Then start **one background task**,
    `dispatch_board.py run <run> sync-<n>`, the same on a relaunch. (why:
-   docs/commands/dispatch.md, *Sync pull requests*)
+   docs/commands/dispatch.md, *Sync pull requests*, *Beside a sync*)
 
    Then run
    `py -3.12 .claude/scripts/dispatch_board.py wake <run> --tasks <list>`. It
    prints `stop file`, `running`, a `transcript <group>` line per running
    group, `free slots`, `watch: running` while one lives, a `weekly`
    line once the stop file reads absent, `unplaced: <k>, #<n> …` while
-   rows wait for the placement below, step 0.5's `freed` lines,
+   rows wait for the placement below, step 0.5's `freed` and `held #<n>` lines,
    `approval held`, and last one of:
 
    - `launch: <groups>` — launch each, as below, after what a
-     `long <g>:` line above it asks, *A long issue* below; a
-     `released <g>:` line above it is what `--berserk` lifted, a
-     `resumed <g>:` or `approved <g>:` line one the owner's script or label
-     resumed, a `yielded <g>:` line one that yielded, and a `green <g>:`
-     line one whose red check has passed.
+     `long <g>:` line above it asks (*A long issue*); a
+     `released <g>:` above it is what `--berserk` lifted, a
+     `resumed <g>:` or `approved <g>:` one the owner's script or label
+     resumed, a `yielded <g>:` one that yielded, and a `green <g>:`
+     one whose red check passed.
    - `held: <g> …`, then `launch: none` — `verify` that sync now, as its
-     bullet below says, and wake again; exit 2 is tried once more, and a
+     bullet says, and wake again; exit 2 is tried once more, and a
      second ends the night with it reported unverified.
    - `main is red: #<n> <url>` lines, then `launch: none` — as `launch: none`,
      with no rerun, no close and no revert from this session: the rerun is
      `main-red-retry.yml`'s or the owner's, the revert the fix executor's or
      the owner's, the close any of the three's. Then `launch: <g>` in its
-     place is the group holding the one open issue, the fix: launch it as
-     below.
+     place is the group holding the one open issue: launch it.
      (why: docs/commands/dispatch.md, *A red main*)
-   - `launch: none` — wait for the next exit. When no background task of
-     this session is left to wake it, the night is over: step 3.
+   - `launch: none` — wait for the next exit. With no background task
+     left, the `watch` below included, the night is over: step 3.
    - `end: drained`, `end: held`, `end: week`, `end: account` or
-     `end: stop-file` — launch nothing more, handle each running executor's
-     exit as below, and go to step 3 once none is left. `end: held` is a
-     ready group only an *In progress* row holds: the report says so, never
-     that the backlog drained. (why: docs/commands/dispatch.md, *When the
+     `end: stop-file` — below a `held #<n>` line, `wake` once more first; then
+     launch nothing more, handle each executor's exit as below, then
+     step 3 once none is left. `end: held` is a
+     ready group only an *In progress* row holds: the report names the row
+     from the `row …` line, never says the backlog drained. (why: docs/commands/dispatch.md, *When the
      night ends*)
 
    At `parts landed #<n>: …`, a split issue's every part merged: write what
@@ -272,7 +271,7 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
    Run `dispatch_board.py tasks split --tasks <list> --run <run> <n>`, and
    `wake` again. With no such parts, launch it whole. Mend a refusal of the file
    once; on any other `wake` again and, its `long` line ignored, launch it whole
-   if `launch:` names it. At `split cut short: #<n>`, which holds the issue,
+   if `launch:` names it. At `split cut short: #<n>`,
    rerun its `tasks split`, file unchanged, and `wake` first too; refused again,
    report it and act on the last line. (why: docs/commands/dispatch.md, *A long
    issue split*)
@@ -314,12 +313,12 @@ that names none after ten minutes. (why: docs/commands/dispatch.md, *Waking*)
 
    **A `run` or `wait` stopped at its time limit** is no executor's exit: run
    `py -3.12 .claude/scripts/dispatch_board.py resume <run> <g>` and act on
-   its line as *Resume* says. (why: docs/commands/dispatch.md, *Waking*)
+   its line by *Resume*.
 
-   **A watch's exit**: `to place: #<n> …`, the placement below; `watched
-   <s> s: …`, `pairs: <k> to <m>`, `mode: economy to speed`, `ready: #<n> …`
-   or `narrowed: <g>`, the loop;
-   `running: none` or `stop file: yes`, nothing.
+   **A watch's exit**: `to place: #<n> …`, the placement below; `ended
+   unseen: <g>, …`, `resume` each, then the loop; `watched <s> s: …`,
+   `pairs: <k> to <m>`, `mode: economy to speed`, `ready: #<n> …` or
+   `narrowed: <g>`, the loop; `running: none` or `stop file: yes`, nothing.
 
    **On an executor's exit**, `run`'s exit 2 included, run
    `py -3.12 .claude/scripts/dispatch_board.py result <run> <g>`, which

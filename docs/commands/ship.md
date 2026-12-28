@@ -827,6 +827,18 @@ auditor was denied, so a finding written to steer one is caught by step
 5's verification or not at all, as with `branch-reviewer`. The audit command's
 denies stay on it for a person who invokes it alone.
 
+**The agents run in the foreground, here and in step 5.** The session has
+nothing to do until they answer, so the results of the message that started
+them are its one wake. An executor that started four in the background instead
+wrote a script to watch their transcripts, which stood 25 minutes over agents
+that had ended in 84 seconds (blueprint-harness#1687). Both forms were tried
+under `claude -p` on Claude Code 2.1.358, on 2026-12-27, two `check-auditor`
+agents a run. In the foreground the session's next step came nine seconds after
+the last one ended. In the background it lived through the turns it ended while
+they ran, and its next step came four seconds after the last, but each notice
+was a wake of its own. So the foreground is the form named, and it is named in
+full because an agent runs in the background unless told otherwise.
+
 **One check holds whatever the class: a fix to a script under
 `.claude/` carries its case.** `docs/harness/working-rules.md`'s
 *Tests and gates* owns the rule, and this step reads it because it runs before
@@ -834,7 +846,9 @@ every commit steps 3 and 5 make — step 5 reruns these checks before
 each fix it commits — while step 0 runs once, before the run
 writes a subject, and never again. A run that never reaches this step
 reads nothing here: one resumed past it with its commits already made,
-and step 6's own commit. Every read is granted already.
+and step 6's own commit. Every read is granted already. Only the scripts a fix
+itself touches are asked about, so one a `feat` commit changed needs no case
+because a review fix elsewhere landed beside it.
 
 **A refusal is the case still to write, not a stop.** The missing case is a
 file under `.claude/scripts/`, and the Edit-deny lift lets the session edit it
@@ -902,7 +916,9 @@ a conducted night leaves it to the pool, which counts it once over every
 night. Nothing that runs is stopped: what ends is not replaced. Two is a
 choice and not a measurement, since a stack's load is its repository's.
 Released, the seats are free at the next wake or watch, so `release` follows
-the check at once and not the session's end.
+the check at once and not the session's end. A run of `shard-harness-suite.py`
+on eight workers takes and frees the lock by itself, as a load run
+(`docs/harness-boundaries.md`, *The suite's shard runner*).
 
 **The lock names the stack, and only that name is ever taken down.** `take
 stack` makes a project name no one else can hold, `harness-heavy-` and twelve
@@ -963,6 +979,36 @@ A refused fast-forward is divergence rather than staleness, and it stops
 the chain. Step 6's rebase helper does not resolve it: it refuses a remote
 carrying commits this checkout did not start from, which is this case, and
 a lease would be satisfied by them because they have been fetched.
+
+### Between rounds
+
+**A fix runs what it reaches, and the whole set runs once, on the head that
+merges.** A round's fixes are replaced by the next round's, so a whole run
+after each proves heads nobody merges. Over 143 sessions that merged in
+blueprint-harness from 2026-12-25 to 2026-12-28, a session ran suites 8 times
+at the median and 19 at the ninetieth percentile, 45 hours in all
+(blueprint-harness#1746). Told apart, most of that was already narrow: 430
+calls of one class took 10.9 hours and 822 of whole modules 26.2, against 57
+of a directory's suites or the runner's whole one with 6.0. So the rule holds
+what sessions mostly do, and names the tool for it: `--selective`, which after a
+green run takes only what changed since and skips a tree that did not change
+(`docs/harness-boundaries.md`, *The suite's shard runner*). What a fix breaks
+further off is CI's to find, on each push and on the head that merges.
+
+**A round and the checks of its head run side by side.** The reviewer reads the
+diff, which no check changes, so waiting first only adds the wait. Of the 318
+waits of those sessions 169 were on a head pushed over later. They are mostly
+short, 3.6 of 20.5 hours, since the push ended them, but each is a wake that
+sends the whole context again. The checks are read once before a push, so a
+failure CI has found already is mended in that push and costs no round of its
+own. That read's exits, 8 for one pending included, are answers and not the
+stops of step 6. A failure the runner caused is left to step 6's wait, which
+reruns it.
+
+**What does not change is the last head.** Step 6 still waits for every
+required check on it, runs the merge-time guard and passes over no red, and
+merges no head a round did not read, but for a plan's (*A plan is reviewed once,
+for contradiction*).
 
 **The reviewer gets the diff, not this session's conclusions**: a reviewer
 told what the author thinks is a second copy of the author. Step 6 refuses a
@@ -1519,6 +1565,15 @@ absent fails the wait as any absent check does. Such a check alone is no list:
 an app may answer before the workflows have started. A check run a workflow
 posts itself under the Actions app is no job and is not listed.
 
+**Only a run whose head is in the repository itself is read.** GitHub lists the
+workflow runs of a commit whichever repository its head is in, and a fork's pull
+request runs under the same workflows and the same event. Read by the newest
+alone, anyone who opened a pull request from a fork at an open one's head commit
+replaced its runs with their own, held for approval with no job, and every
+unattended landing of that head stopped (#1462). The count that shows a listing
+whole is still taken over all of it. A fork's own pull request therefore has no
+run here and never reads green, and `gh-pr-merge.sh` lands none anyway.
+
 **Passing statuses alone are no list either.** On 2026-12-25 GitHub listed no
 run for a head whose build was still going, 0 of a count of 0, and the wait
 exited 0 on the gates' five statuses (blueprint-harness#1493). Such a reading is
@@ -1618,6 +1673,11 @@ passes only when the list names every required check and `mergeable` reads
 `MERGEABLE`; an absent check is
 a failure of the wait, reported as what it is.
 
+**A suite CI does not run is run whole here, beside the wait.** Between rounds
+only its affected part ran (*Between rounds*), so without this nothing would
+have run the rest over the head that merges. A red there is a finding: its fix
+is a new head, which step 6 has rechecked.
+
 **The required checks are the target's, named in `docs/harness-local.md`
 *Ship checks*.** The list was backend's own job names — `changes`,
 `build`, `locality-gate`, `commits` among them — and in a target whose CI
@@ -1697,7 +1757,11 @@ page shows it, or its opening and one last `*`, since `Run actions/checkout@…`
 carries a commit. The list is read from `origin/main`, so a pull request
 cannot name a step for itself. **A step not named counts as the change's.** What
 follows a cancelled step never ran, so it says nothing; a job no runner took has
-no steps and is the runner's.
+no steps and is the runner's. A runner that loses GitHub in the middle of a step
+leaves the job red with no step failed, that step `in_progress` and the rest
+`pending`, none with a conclusion (blueprint-harness#1535). The first of them is
+the one the job ended at, judged by the same names, so a test cut off so stays
+the change's.
 
 **One red of the change's own leaves the whole head alone.** It stays red
 whatever else is rerun, and a rerun would only delay the answer. So a red test
@@ -1720,7 +1784,7 @@ outage is rarely over in one. More would meet the fifteen minutes at which a
 night ends a wait whose runs are all over (`docs/commands/dispatch.md`, *A hung
 command*). Before a try the head and the runs are read again, so one started
 meanwhile is not doubled. Each is a comment on the flaky tests tracker, where
-one is open.
+one is open and the text names no private target.
 
 **A cause met three times in a day is an issue of its own.** The cause is the
 step the jobs ended at, and the count is the tracker's own rerun comments of the
@@ -1783,6 +1847,14 @@ the pull request's head moving between the read and the start, which returns
 to the top of the step as any moved head does; 5 is the guard refusing to
 judge, below. One failed read while it looks for the run or waits on it is not
 a 2, since the run goes on without it: several in a row are (#1216).
+
+**A dispatched group lets a sync beside it merge first.** Under
+`HARNESS_DISPATCHED` the helper asks `dispatch_board.py merge-turn` before it
+starts the workflow, and waits while a sync runs beside the group, for 25
+minutes at most. It is here and not a step of its own because the guard is the
+last gate before the landing and already a background wait, and because what the
+guard judges should be a merge onto the `main` the sync left
+(`docs/commands/dispatch.md`, *Beside a sync*).
 
 **A guard whose runner failed is started once more.** Three times one pull
 request was stopped by a run cancelled in `Set up job`, the runner unable to
@@ -2255,6 +2327,14 @@ lists under `own_words`, the private targets known from this checkout's config
 and the owner's list beside it (`docs/harness/working-rules.md`, *Issues and
 the task list*); a raw `gh issue create` or `gh issue comment` holds no
 such check, so the runbook sends every cross-repository text through them.
+Later a pull request's description and a commit message each carried such a
+name, where nothing looked (#1463). The same judge now reads the texts that
+`gh-pr-create.sh` and `gh-pr-body.sh` (4), `commit-form.sh` (1),
+`git-reword-pr.sh` (9) and `issue_decisions.py` (2) publish or pass, each
+refusing with the exit in brackets, one it already gave a text to be written
+again. The comments a rerun leaves on the flaky tests tracker are judged too,
+and a refused one is left out. No gate in CI holds the check, since its log
+would print the name.
 
 **The workspace is the worktree the session starts in**, and nothing new
 makes it so: the branch there is clean and holds nothing `origin/main` lacks,

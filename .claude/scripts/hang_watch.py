@@ -71,8 +71,9 @@ SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "pwsh", "powershell"})
 SHIMS = frozenset({"cmd"})
 TAIL = 4 << 20
 TOOL_USE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
-MOVED = re.compile(r"^Command (?:did not complete within its \d+s timeout and )?was moved to the background \(ID: ",
-                   re.M)
+MOVED = re.compile(
+    r"^Command (?:did not complete within its \d+s timeout and )?was moved to the background \(ID: ",
+    re.M)
 NOTIFIED = re.compile(r"<tool-use-id>([A-Za-z0-9_-]{1,128})</tool-use-id>")
 
 
@@ -111,8 +112,12 @@ def _kernel():
     kernel.CreateJobObjectW.restype = wintypes.HANDLE
     kernel.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
     kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
-    kernel.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
-                                                 wintypes.LPVOID)
+    kernel.QueryInformationJobObject.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.LPVOID)
     kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     kernel.CreateToolhelp32Snapshot.argtypes = (wintypes.DWORD, wintypes.DWORD)
     return kernel
@@ -132,11 +137,17 @@ def _windows_processes():
     from ctypes import wintypes
 
     class Entry(ctypes.Structure):
-        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_void_p), ("th32ModuleID", wintypes.DWORD),
-                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
-                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
-                    ("szExeFile", ctypes.c_wchar * 260)]
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_void_p),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260)]
 
     kernel = _kernel()
     kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = (wintypes.HANDLE, ctypes.POINTER(Entry))
@@ -179,9 +190,13 @@ def _clock(text):
 
 def _posix_processes():
     try:
-        done = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "etime=", "-o", "time=", "-o", "comm="],
-                              capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=60)
+        done = subprocess.run(
+            ["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "etime=", "-o", "time=", "-o", "comm="],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60)
     except (OSError, subprocess.SubprocessError):
         return {}
     current, found = time.time(), {}
@@ -330,8 +345,9 @@ def _signal(proc, number):
 
 def _end_posix(ordered, read):
     """Stop each process still the one recorded, then each child a stopped one started before it stopped, until a
-    read finds none; then kill them all. A stopped process starts nothing and keeps its children its own, where a
-    killed one's go to init, out of reach of any parent pid."""
+    read finds none; then kill them all, children first. A stopped process starts nothing and keeps its children its
+    own, where a killed one's go to init, out of reach of any parent pid. Killed first, it would hand init a child still
+    stopped, and macOS can answer that with SIGHUP to every process of its group, which may be this one's own."""
     now, stopped = read(), {}
     found = [proc for proc in ordered
              if proc.pid in now and abs(now[proc.pid].started - proc.started) <= START_TOLERANCE]
@@ -341,13 +357,14 @@ def _end_posix(ordered, read):
                  and proc.started >= stopped[proc.ppid].started - START_TOLERANCE]
         if not found:
             break
-    return [proc for proc in stopped.values() if _signal(proc, signal.SIGKILL)]
+    return [proc for proc in reversed(stopped.values()) if _signal(proc, signal.SIGKILL)]
 
 
 def end_tree(tree, read=processes):
-    """End each process of `tree` that is still the one recorded, by pid and start time, parents first so none
-    starts another, and any child one of them started meanwhile: on Windows by its parent's pid once the parents are
-    ended, on Linux and macOS by stopping the tree before any of it is killed. Returns the processes ended."""
+    """End each process of `tree` that is still the one recorded, by pid and start time, and any child one of them
+    started meanwhile: on Windows parents first, so none starts another, and such a child by its parent's pid once the
+    parents are ended; on Linux and macOS by stopping the tree, parents first, before any of it is killed. Returns the
+    processes ended."""
     def depth(proc):
         steps, seen = 0, {proc.pid}
         while proc.ppid in tree and proc.ppid not in seen:
@@ -391,8 +408,12 @@ class Job:
             return bool(handle and self.kernel.AssignProcessToJobObject(self.handle, handle))
 
     def _ask(self, number, answer):
-        return self.kernel.QueryInformationJobObject(self.handle, number, ctypes.byref(answer), ctypes.sizeof(answer),
-                                                     None)
+        return self.kernel.QueryInformationJobObject(
+            self.handle,
+            number,
+            ctypes.byref(answer),
+            ctypes.sizeof(answer),
+            None)
 
     def spent(self, procs, tree):
         """(CPU seconds of every process ever in the job, those of `procs` in it now), or None where it holds no
@@ -456,7 +477,8 @@ def _tail_lines(path, tail):
             data = handle.read()
     except OSError:
         return []
-    lines = data.decode("utf-8", errors="replace").splitlines()
+    # Not `splitlines`, which also cuts at U+0085, U+2028 and U+2029: a JSON string may hold them raw.
+    lines = data.decode("utf-8", errors="replace").split("\n")
     return lines[1:] if size > tail else lines
 
 
@@ -501,8 +523,12 @@ def command_calls(path, tail=TAIL):
                 continue
             started = _stamp(record.get("timestamp"))
             if started is not None:
-                calls[part["id"]] = Pending(part["id"], part["name"], given["command"], started,
-                                            str(record["message"].get("id") or part["id"]))
+                calls[part["id"]] = Pending(
+                    part["id"],
+                    part["name"],
+                    given["command"],
+                    started,
+                    str(record["message"].get("id") or part["id"]))
                 if given.get("run_in_background") is True:
                     background.add(part["id"])
     return calls, answered, background
@@ -634,6 +660,9 @@ class Watch:
         # Every process read under the executor at any step, by pid: one that has exited still names its parent.
         self.lineage = {}
         self.last_end = self.judged = None
+        # When the machine last woke from a sleep, set by the caller: nothing could move in one, so every silence and
+        # stand is counted from there at the earliest.
+        self.woke = 0.0
 
     def _idle(self, key, current, procs, measured):
         """Whether the processes in `measured` used under IDLE_SHARE of a core since a reading at least IDLE_SPAN old,
@@ -642,7 +671,8 @@ class Watch:
         exits, and read a working build as idle. One that started and exited between them is in the total alone."""
         reading = dict(measured)
         total = self.account and self.account.spent(procs, measured)
-        samples = [sample for sample in self.samples.get(key, []) if current - sample[0] <= IDLE_SPAN * 2]
+        samples = [sample for sample in self.samples.get(key, [])
+                   if current - sample[0] <= IDLE_SPAN * 2 and sample[0] >= self.woke]
         samples.append((current, reading, total))
         self.samples[key] = samples
         start = max((at for at, sample in enumerate(samples) if current - sample[0] >= IDLE_SPAN), default=None)
@@ -687,7 +717,7 @@ class Watch:
         self.judged = current
         files = session_files(transcript)
         wrote = last_write(files) or 0.0
-        silent = current - wrote
+        silent = current - max(wrote, self.woke)
         # The result is asked last: a turn still going costs no read of it.
         if silent >= LINGER_GRACE and self.done is not None and turn_ended(transcript) and self.done():
             if end_tree(descendants(procs, self.executor), self.read):
@@ -699,11 +729,14 @@ class Watch:
         if self.last_end is not None and wrote > self.last_end:
             # It went on: a later silence is a wait of its own, judged as any other.
             self.last_end = None
-        if self.last_end is not None and current - self.last_end >= SILENT_AFTER:
-            if self._end_executor(procs, f"it wrote nothing for {SILENT_AFTER // 60} min after its hung command "
-                                         "was ended"):
+        if self.last_end is not None and current - max(self.last_end, self.woke) >= SILENT_AFTER:
+            if self._end_executor(
+                procs,
+                f"it wrote nothing for {SILENT_AFTER // 60} min after its hung command "
+                "was ended"
+            ):
                 return
-        quiet = current - wrote >= QUIET
+        quiet = silent >= QUIET
         transcripts = [path for path in files if path.suffix == ".jsonl"]
         calls = [call for path in transcripts for call in standing_calls(path)]
         recorded = {hang["id"] for hang in self.hangs}
@@ -719,12 +752,11 @@ class Watch:
                     continue
                 seen = self.seen.setdefault(message, set())
                 seen.update(tree)
-                idle = self._idle(message, current, procs,
-                                  {**tree, **orphans(procs, group[0], seen, self.lineage)})
+                idle = self._idle(message, current, procs, {**tree, **orphans(procs, group[0], seen, self.lineage)})
                 standing = [call for call in calls if call.message == message and call.id not in recorded]
                 hung = running(group, standing, command_tree(procs, self.executor, standing, calls))
                 limit = max(limit_for(call.command) for call in hung)
-                if current - hung[-1].started < limit or not quiet or not idle:
+                if current - max(hung[-1].started, self.woke) < limit or not quiet or not idle:
                     continue
                 self._hung(procs, hung, tree, current)
                 if self.ended:
@@ -749,9 +781,17 @@ class Watch:
             return
         pending, tree = found[0]
         named = checks_waited(pending.command)
-        if named and current - pending.started >= CHECKS_OVER and self.over(named, current - CHECKS_OVER):
-            self._hung(procs, [pending], tree, current, "it was a background wait on checks, and every run of "
-                       f"pull request #{named} had been over for {CHECKS_OVER // 60} min")
+        if named and current - max(pending.started, self.woke) >= CHECKS_OVER and self.over(
+            named,
+            current - CHECKS_OVER
+        ):
+            self._hung(
+                procs,
+                [pending],
+                tree,
+                current,
+                "it was a background wait on checks, and every run of "
+                f"pull request #{named} had been over for {CHECKS_OVER // 60} min")
 
     def _job(self, procs):
         """The processes the system counts as the executor's, orphans among them, where it says; else none."""
@@ -786,9 +826,15 @@ class Watch:
 
     @staticmethod
     def _record(pending, stood, count, current, followed):
-        return {"id": pending.id, "tool": pending.tool, "command": pending.command, "seconds": round(stood),
-                "processes": count, "ended": datetime.fromtimestamp(current).astimezone().isoformat(),
-                "told": False, "followed": followed}
+        return {
+            "id": pending.id,
+            "tool": pending.tool,
+            "command": pending.command,
+            "seconds": round(stood),
+            "processes": count,
+            "ended": datetime.fromtimestamp(current).astimezone().isoformat(),
+            "told": False,
+            "followed": followed}
 
     def report(self):
         """The hangs as `run` writes them into the session record."""
