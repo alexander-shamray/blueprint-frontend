@@ -1967,6 +1967,9 @@ head's suite runs after the verdict. It sits in `audit` rather than a job of
 its own because `audit` is among the checks `/ship` step 6's wait requires,
 which a new job would not be until `docs/harness-local.md` *Ship checks* named
 it.
+`ci.yml` runs only on a pull request into `main`, so no green is earned against
+another base's copy and kept when the pull request is pointed at `main`: the
+required checks are then missing until its next push (#1003).
 The root `.npmrc` sets `ignore-scripts`, so no install runs a package's
 install script, CI's and a developer's alike (#694, item 5): each package
 that ships one works from the prebuilt binary its platform package carries.
@@ -2201,8 +2204,8 @@ matrix is not thoroughness. `test_edit_target_guard.py` asserts three
 properties of the *platform* rather than assuming them — how `..` resolves
 after a symbolic link, whether the filesystem folds case, and which link
 primitives exist — so a single runner would leave the Windows and macOS paths
-unexercised while the module said otherwise. Python is pinned to 3.12 because
-that is what `.claude/settings.json` invokes the two `PreToolUse` hooks as,
+unexercised while the module said otherwise. Python is pinned to the version
+`.harness/python-version` names, the one the harness's own CI runs the suite on,
 and jq is installed on the Windows and macOS runners because the suite's
 `setUpModule` fails rather than skips when a required tool is absent.
 
@@ -2248,6 +2251,12 @@ there is no `App.xcworkspace` to point at.
 > reason it had been left off. It compiles and does not launch; a simulator
 > launch is a separate piece of work. The paragraph above is the claim as it
 > stood, kept for what `ios-config` is, which has not changed.
+
+> **Superseded on 2026-12-29 as to the missing plugin** (#1003). The sync writes
+> the plugin list from `node_modules`, so on its own it repaired a plugin missing
+> from the iOS project and passed. `ios-config` now compares `Package.swift`
+> with the commit after the sync, and the `android` job the two Gradle files its
+> release sync writes.
 
 The suite that job runs is the smoke plus an accessibility walk
 (`e2e/a11y.spec.ts`, `@axe-core/playwright`, failing on `serious` and
@@ -2331,8 +2340,8 @@ the screen's answer; `e2e/game-day/README.md` owns the scenarios. Each
 scenario starts and tears down a whole stack of its own, which is the `e2e`
 job's cost once per scenario, so the scenarios run on `workflow_dispatch` only
 and are no check a pull request waits on; the suite of its runner, which needs
-no stack, runs on a pull request that touches a path `game-day.yml`'s `paths`
-filter names, `src/` among them for the lines the scenarios cite.
+no stack, is a step of `ci.yml`'s `web` job, where a red one on `main` is filed
+as any other red job there is (#1003).
 
 **Code scanning is a workflow of its own too** (#956).
 `.github/workflows/codeql.yml` runs CodeQL over the TypeScript, the Python and
@@ -2636,7 +2645,9 @@ icon and splash with them.
 
 **What the native build takes on trust is pinned, and what it shares is
 narrowed (#691).** The Gradle wrapper carries `distributionSha256Sum`, Gradle's
-published SHA-256 for the archive it names, so a build refuses any other.
+published SHA-256 for the archive it names, so a build refuses any other. The
+committed `gradle-wrapper.jar` is what does the refusing, so the `android` job
+first holds that jar to the SHA-256 Gradle publishes for it (#1003).
 `Package.resolved`, under
 `ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`,
 pins `capacitor-swift-pm` and the two packages the plugins pull in to the
@@ -3254,10 +3265,12 @@ an import no peer covers.
 **A person publishes.** `publish-packages.yml` runs only when started by hand,
 on `main`, with the version as its input. A published version cannot be taken
 back from whoever installed it, and whether a change breaks a consumer is not
-something a push can say, so no merge publishes. Its `build` job runs every
-dependency's code with a token that can only read; its `publish` job can write
-packages and runs none. A pre-release version takes the `next` tag and any
-other `latest`.
+something a push can say, so no merge publishes. A commit whose `ci` run on
+`main` has not passed is refused. Its `build` job runs every dependency's code
+with a token that can only read; its `publish` job can write packages and runs
+none, and before npm reads what `build` handed it, it refuses anything but the
+three tarballs at the name, version and registry asked for (#1003). A
+pre-release version takes the `next` tag and any other `latest`.
 
 **This application installs none of them**, so `npm ci` here and
 `tools/lockfile-check/` still know one registry, the public one. GitHub Packages
