@@ -460,6 +460,13 @@ class Shrinkwrap(unittest.TestCase):
                 self.assertEqual(len(found), 1, found)
                 self.assertIn("npm-shrinkwrap.json", found[0])
 
+    def test_one_in_another_case_is_refused_on_every_filesystem(self):
+        lockfile = Lockfile(self)
+        (lockfile.dir / "NPM-Shrinkwrap.json").write_text("{}", encoding="utf-8")
+        _, found = check(lockfile.write(GOOD))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("NPM-Shrinkwrap.json", found[0])
+
     def test_an_entry_whose_package_brings_its_own_is_refused(self):
         lockfile = Lockfile(self)
         for value in (True, "yes", 1):

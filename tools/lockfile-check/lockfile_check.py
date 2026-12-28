@@ -221,8 +221,10 @@ def check(lockfile):
     if not isinstance(manifest, dict):
         raise Unreadable("the package.json beside the lockfile is not a JSON object")
     found = []
-    if os.path.lexists(directory / SHRINKWRAP):
-        found.append(f"{SHRINKWRAP}: npm reads it in place of the lockfile this check judges")
+    for name in os.listdir(directory):
+        # In any case: CI's filesystem tells the spellings apart, and a developer's may not.
+        if name.casefold() == SHRINKWRAP:
+            found.append(f"{name}: npm reads it in place of the lockfile this check judges")
     found += dependency_refusals("package.json", None, manifest)
     found += override_refusals(manifest.get("overrides", {}))
     found += refusals(packages)
