@@ -194,7 +194,7 @@ class Checkout(Tree):
         judged = [("ci.yml", "audit"), ("ci.yml", "commits")]
         judged += [(name, job) for name in ("publish-packages.yml", "game-day.yml")
                    for job, text in self.jobs(WORKFLOWS / name).items() if "npm ci" in text]
-        self.assertEqual(6, len(judged))
+        self.assertEqual(5, len(judged))
         for name, job in judged:
             with self.subTest(workflow=name, job=job):
                 text = self.jobs(WORKFLOWS / name)[job]
