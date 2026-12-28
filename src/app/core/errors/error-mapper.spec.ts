@@ -259,4 +259,14 @@ describe('mapError', () => {
     expect(result.kind).toBe('retry');
     expect(result.correlationId).toBeUndefined();
   });
+
+  it('reads a problem from a body kept as text, and takes other text for no problem', () => {
+    const failure = (error: string) => new HttpErrorResponse({ status: 400, statusText: '', error });
+
+    expect(mapError(failure('{"title":"No products to price","correlationId":"c-9"}'))).toMatchObject({
+      title: 'No products to price',
+      correlationId: 'c-9',
+    });
+    expect(mapError(failure('<html>')).correlationId).toBeUndefined();
+  });
 });

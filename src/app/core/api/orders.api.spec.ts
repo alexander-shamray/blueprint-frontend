@@ -2,6 +2,7 @@ import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mapError } from '../errors/error-mapper';
 import { OrdersApi } from './orders.api';
 
 describe('OrdersApi', () => {
@@ -125,7 +126,7 @@ data: ${JSON.stringify({ orderId: 'o1', status })}
       expect(seen).toHaveBeenCalledOnce();
     });
 
-    it('gives a failure the problem details its body carried, as any other call does', () => {
+    it('gives a failure as it came, whose text body the mapper reads', () => {
       const failed = vi.fn();
       api.stream('o1').subscribe({ error: failed });
 
@@ -136,19 +137,7 @@ data: ${JSON.stringify({ orderId: 'o1', status })}
           statusText: 'Not Found',
         });
 
-      expect(failed.mock.calls[0][0]).toMatchObject({
-        status: 404,
-        error: { detail: 'No order with that id.' },
-      });
-    });
-
-    it('keeps a failure whose body is not JSON as it came', () => {
-      const failed = vi.fn();
-      api.stream('o1').subscribe({ error: failed });
-
-      controller.expectOne(URL).flush('<html>', { status: 502, statusText: 'Bad Gateway' });
-
-      expect(failed.mock.calls[0][0]).toMatchObject({ status: 502, error: '<html>' });
+      expect(mapError(failed.mock.calls[0][0])).toMatchObject({ detail: 'No order with that id.' });
     });
 
     it('closes the connection when unsubscribed', () => {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ProblemDetails, isProblemDetails } from './problem-details';
+import { readProblemDetails } from './problem-details';
 
 /**
  * Spec §6's kinds, and three more for the 409s the backend tells apart
@@ -67,7 +67,7 @@ export function mapError(error: unknown, context?: { readonly permission?: strin
     return { kind: 'retry', title: '', detail: null };
   }
 
-  const body: ProblemDetails = isProblemDetails(error.error) ? error.error : {};
+  const body = readProblemDetails(error.error);
   const title = body.title ?? '';
   const detail = body.detail ?? null;
   const correlationId = body.correlationId;

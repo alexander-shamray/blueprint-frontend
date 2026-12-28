@@ -63,6 +63,20 @@ describe('clientLogInterceptor', () => {
     ]);
   });
 
+  it('records the correlation id of a failure whose body arrived as text', () => {
+    http.post(`${GATEWAY}/bff/v1/assistant/conversations`, {}, { responseType: 'text' }).subscribe({
+      error: () => undefined,
+    });
+    controller
+      .expectOne(`${GATEWAY}/bff/v1/assistant/conversations`)
+      .flush(JSON.stringify({ title: 'Bad Gateway', correlationId: 'corr-text' }), {
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+
+    expect(events).toMatchObject([{ kind: 'failure', status: 502, correlationId: 'corr-text' }]);
+  });
+
   it('records a failed read as its mapped kind, and an answered read not at all', () => {
     http.get(`${GATEWAY}/api/v1/catalog/products`).subscribe();
     controller.expectOne(`${GATEWAY}/api/v1/catalog/products`).flush({ items: [], nextCursor: null });
