@@ -121,13 +121,19 @@ fi
 # the removal failing.
 forget() {
   [ -z "$keyed" ] || rm -f "$keyed.lock" "$keyed.pending" 2>/dev/null || :
+  # So does its copy in a WSL distribution, where a machine has made any. One
+  # that cannot go now is on the record still, for the next removal or run.
+  if [ -d "${LOCALAPPDATA:-}/blueprint-harness/suite-copies" ] && pick_python; then
+    $python -I "$(dirname "$0")/suite_side.py" sweep </dev/null >&2 || :
+  fi
 }
 # Windows refuses a path past 260 characters unless git asks for long paths:
 # git then refuses a worktree holding files it cannot read, or, failing to
 # delete one, unregisters the worktree anyway and leaves its directory behind.
 # The status is captured, so the checks below run whatever git exits.
 status=0
-git -c core.longpaths=true worktree remove "$path" || status=$?
+# Untracked work is seen whatever status.showUntrackedFiles says: under `no` git deletes it with the tree.
+git -c status.showUntrackedFiles=all -c core.longpaths=true worktree remove "$path" || status=$?
 # Git still registering the worktree is the dirty-tree refusal; one it no longer
 # registers is a failed delete. Asked by branch, so no spellings are compared.
 if [ -e "$path" ]; then

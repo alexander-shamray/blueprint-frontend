@@ -1,8 +1,8 @@
 """The owner's answers to /dispatch's interview, written into an issue and acted on.
 
 `record` appends a dated answer under `## Owner decisions`, `--holds` one that frees no row, `unblock` drops `question`
-or `paused`, `close` comments and closes as not planned, or as completed under `--done`, `comment` only comments. Exit 2: refused; 3: `gh` failed; 4:
-`tasks sync` left a row. The untrusted body is read by heading outside a fence; a retried `close` comments twice."""
+or `paused`, `close` comments and closes, `--done` as completed, `comment` only comments; a retried `close` comments
+twice. Exit 2: refused, as a text naming a private target is; 3: `gh` failed; 4: `tasks sync` left a row."""
 
 import argparse
 import json
@@ -98,8 +98,7 @@ def entries(body):
     at = [i for i, text in enumerate(lines) if text == HEADING and i not in code]
     if len(at) != 1:
         return []
-    end = next((i for i in range(at[0] + 1, len(lines)) if i not in code and ANY_HEADING.match(lines[i])),
-               len(lines))
+    end = next((i for i in range(at[0] + 1, len(lines)) if i not in code and ANY_HEADING.match(lines[i])), len(lines))
     return [lines[i].strip() for i in range(at[0] + 1, end) if i not in code and ENTRY_RE.fullmatch(lines[i].strip())]
 
 
@@ -127,8 +126,7 @@ def append_decision(body, line):
             raise inside
         return body.rstrip("\r\n") + f"{eol}\n{eol}\n{HEADING}{eol}\n{eol}\n{line}{eol}\n"
     start = at[0]
-    end = next((i for i in range(start + 1, len(lines)) if i not in code and ANY_HEADING.match(lines[i])),
-               len(lines))
+    end = next((i for i in range(start + 1, len(lines)) if i not in code and ANY_HEADING.match(lines[i])), len(lines))
     last = start
     for i in range(start + 1, end):
         if lines[i].strip():
@@ -220,7 +218,7 @@ def path_which(name):
     """The first executable `name` on PATH, never one in the current directory, or None.
 
     shutil.which looks in the current directory first on Windows, where a merged change could plant gh.cmd. Copied
-    from dispatch_board because this helper imports nothing else of the dispatcher's."""
+    from dispatch_board, which this helper loads only to judge a text's names."""
     here = os.path.normcase(os.path.realpath(os.getcwd()))
     if os.name == "nt":
         exts = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(os.pathsep) if e]
@@ -245,8 +243,12 @@ def gh(*args, stdin=None):
     if exe is None:
         raise GhFailure("gh is not on PATH")
     try:
-        done = subprocess.run([exe, *args], input=stdin, capture_output=True, timeout=CHILD_TIMEOUT,
-                              env={**os.environ, "GH_DEBUG": "api"})
+        done = subprocess.run(
+            [exe, *args],
+            input=stdin,
+            capture_output=True,
+            timeout=CHILD_TIMEOUT,
+            env={**os.environ, "GH_DEBUG": "api"})
     except OSError as error:
         raise GhFailure(f"gh {' '.join(args[:2])} could not start: {error}")
     except subprocess.TimeoutExpired:
@@ -264,13 +266,31 @@ def repository():
     return name
 
 
+def refuse_private_names(repo, text):
+    """Refuse `text` where it names a private target and `repo` is not private, as a sibling's filing is refused."""
+    # Loaded here alone: issue_sibling loads the dispatcher, which this module otherwise starts only as a child.
+    import dispatch_board
+    import issue_sibling
+    try:
+        issue_sibling._refuse_private_names(repo, text)
+    except issue_sibling.Stop as stop:
+        if stop.code == 5:
+            raise Refusal(str(stop).removeprefix("refused: ")) from None
+        raise GhFailure(f"the text was not judged for a private target's name: {stop}") from None
+    except dispatch_board.Refusal as error:
+        raise GhFailure(f"the text was not judged for a private target's name: {error}") from None
+
+
 def sync_row(number):
     """Move or delete the issue's task-list row by its new state, through the helper that owns the list; the reason
-    it did not, or None. A child, so this helper still imports nothing of the dispatcher's."""
+    it did not, or None. A child, so the list keeps its one writer."""
     script = Path(__file__).with_name("dispatch_board.py")
     try:
-        done = subprocess.run([sys.executable, str(script), "tasks", "sync", number], cwd=ROOT, capture_output=True,
-                              timeout=CHILD_TIMEOUT)
+        done = subprocess.run(
+            [sys.executable, str(script), "tasks", "sync", number],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=CHILD_TIMEOUT)
     except OSError as error:
         return f"could not start: {error}"
     except subprocess.TimeoutExpired:
@@ -294,6 +314,7 @@ def _synced(number):
 def record(number, question, answer, day, holds=False):
     line = entry(day, question, answer, holds)
     repo = repository()
+    refuse_private_names(repo, line)
     view = gh("issue", "view", number, "--repo", repo, "--json", "body")
     try:
         body = json.loads(view)["body"]
@@ -350,14 +371,21 @@ def main(argv=None):
             # The text checked here is the text posted: gh reopening the path could read a file swapped since.
             text = comment_text(args.comment_file, run_directory(args.run))
             repo = repository()
+            refuse_private_names(repo, text)
             try:
                 gh("issue", "comment", number, "--repo", repo, "--body-file", "-", stdin=text.encode("utf-8"))
             except GhFailure as failure:
                 raise GhFailure(f"comment step failed, the issue is still open: {failure}")
             if args.command == "close":
                 try:
-                    gh("issue", "close", number, "--repo", repo, "--reason",
-                       "completed" if args.done else "not planned")
+                    gh(
+                        "issue",
+                        "close",
+                        number,
+                        "--repo",
+                        repo,
+                        "--reason",
+                        "completed" if args.done else "not planned")
                 except GhFailure as failure:
                     raise GhFailure(f"close step failed after the comment was posted; a retry posts a second: {failure}")
                 _synced(number)
