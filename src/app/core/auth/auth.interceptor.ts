@@ -1,7 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { ENVIRONMENT, isGatewayUrl } from '@alexander-shamray/blueprint-core';
-import { from, switchMap } from 'rxjs';
+import { ENVIRONMENT, isGatewayUrl, sendAfter } from '@alexander-shamray/blueprint-core';
 import { AuthService } from './auth.service';
 
 /**
@@ -18,6 +17,5 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return next(token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request);
   };
 
-  const renewal = auth.renewal?.() ?? null;
-  return renewal === null ? send() : from(renewal).pipe(switchMap(send));
+  return sendAfter(auth.renewal?.() ?? null, send);
 };

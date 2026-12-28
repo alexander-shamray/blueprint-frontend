@@ -27,3 +27,4 @@ export * from './log/client-log';
 export * from './log/client-log.interceptor';
 export * from './log/client-log.providers';
 export * from './network/online-status';
+export * from './network/send-after';
