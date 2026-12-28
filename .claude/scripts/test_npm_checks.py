@@ -28,8 +28,17 @@ ALLOWED_PROGRAMS = frozenset({"git", "gh", "ls", "wc", "rm"})
 # The git and gh subcommands a grant may name, and no other, for the same
 # reason: an unlisted one may run a program, as `git archive --exec`, `git
 # clone -c core.fsmonitor=` and a gh extension or alias do.
-GIT_SUBCOMMANDS = frozenset({"add", "branch", "commit", "diff", "log", "merge-base",
-                             "rev-parse", "show", "status", "worktree"})
+GIT_SUBCOMMANDS = frozenset({
+    "add",
+    "branch",
+    "commit",
+    "diff",
+    "log",
+    "merge-base",
+    "rev-parse",
+    "show",
+    "status",
+    "worktree"})
 GH_SUBCOMMANDS = frozenset({"pr"})
 # These take `--upload-pack` or `--receive-pack`, which runs a program when
 # the remote is a path, so a grant of one names `origin` after valueless flags
@@ -38,14 +47,14 @@ GH_SUBCOMMANDS = frozenset({"pr"})
 GIT_REMOTE_SUBCOMMANDS = frozenset({"fetch", "pull", "push"})
 TO_ORIGIN = re.compile(
     r"\S+ [a-z]+(?: -u| --(?:set-upstream|ff-only|prune|tags))*"
-    r"(?: origin(?:[\s:].*)?)?", re.DOTALL)
+    r"(?: origin(?:[\s:].*)?)?",
+    re.DOTALL)
 # `git remote` only lists: `set-url`, `add` or `rename` moves the URL the
 # origin rule above trusts, which otherwise only a refused `git config` moves.
 READ_REMOTE = re.compile(r"\S+ remote(?: -v)?")
 # What test_pick_python.py reads a launcher with; it leaves out every `local`
 # path, this suite's runner among them, and hands that one to this suite.
-_spec = importlib.util.spec_from_file_location("pick_python_cases",
-                                               SCRIPTS / "test_pick_python.py")
+_spec = importlib.util.spec_from_file_location("pick_python_cases", SCRIPTS / "test_pick_python.py")
 PICK = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(PICK)
 # The suffixes Windows runs a program by: npm installs `npx.cmd` beside `npx`.
@@ -162,89 +171,170 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
     def test_a_package_runner_grant_is_refused_in_every_spelling(self):
         # All but `npx *` and `npm run:*` passed the spaced-prefix check this
         # replaced; those two it caught, and the word match must still.
-        for grant in ("npx:*", "npx", "npx *", "node:*", "npm:*", "npm run:*",
-                      "ng:*", "yarn:*", "pnpm:*", "NODE.EXE:*", "CI=1 npx:*",
-                      "/usr/bin/node:*", "C:\\Python\\python.exe:*", "python:*",
-                      "python3 -c:*", "pip install:*", "py:*", "py",
-                      "py -3.12:*", "py -3.12 -c:*", "py -3.12 /tmp/x.py:*",
-                      "py -3.12 -m unittest discover:*",
-                      "py -3.12 .claude/scripts/sync_pr.py -c:*",
-                      "py -3.12 .claude/scripts/sync_pr.py tasks -x:*",
-                      "py -3.12 .claude/scripts/sync_pr.py /tmp/x.py:*",
-                      "py -3.12 .claude/scripts/sync_pr.py tasks x.py:*",
-                      "py -3.12 .claude/scripts/a.py .claude/scripts/b.py:*",
-                      "py -3.12 .claude/scripts/sync_pr.py *",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --x=1",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py ---x",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --x /tmp/x.py",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --ids ids",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --x y",
-                      "npx.cmd:*", "npm.cmd run:*", "ng.bat:*", "node.ps1:*",
-                      "python3.12:*", "pip3.12 install:*", "env npx:*",
-                      "env -i node:*", "env FOO=1 npx:*", "command npx:*",
-                      "exec python:*", "env:*", "env -i:*",
-                      "env -u VAR npx:*", "exec -a x npx:*",
-                      # Shells, the other runners and wrappers, and a quoted
-                      # env value, each of which the forbidden list missed.
-                      "bash:*", "bash -c:*", "bash", "sh -c:*", "zsh:*",
-                      "bash .claude/../x.sh:*", "bash /tmp/x.sh:*",
-                      "bunx:*", "pnpx:*", "tsx:*", "timeout 600 npx:*",
-                      "xargs npx:*", "nohup node:*", "nice -n 5 npx:*",
-                      "sudo npm:*", 'FOO="a b" npx:*', "FOO='a b' npx:*",
-                      "jq:*", "env git:*",
-                      # BASH_ENV names a file bash runs before the script.
-                      "BASH_ENV=/tmp/x bash .claude/scripts/npm-checks.sh:*",
-                      # An env prefix picks what an allowed program runs.
-                      "PATH=/tmp/x git diff:*", "GIT_EXTERNAL_DIFF=x git diff:*",
-                      "CI=1 git diff:*",
-                      # `git` and `gh` without a subcommand, or with one that
-                      # defines a program, run whatever they are told to.
-                      "git:*", "git", "git -c x=y diff:*", "gh:*", "gh",
-                      "gh alias set:*", "gh extension install:*", "gh ext:*",
-                      "gh extensions:*", "git config:*", "git submodule foreach:*",
-                      "git bisect run:*", "git difftool:*", "git rebase:*", "git grep:*",
-                      "gh config set:*",
-                      # A `*` straight after the word ends no word, so each
-                      # admits a runner: `difftool`, `rebase`, `extension`.
-                      "git diff*", "git d*", "git re*", "gh ex*", "gh pr*",
-                      # A subcommand off the list runs a program by a flag,
-                      # and a gh word may be an extension or an alias.
-                      "git ls-remote:*", "git archive:*", "git clone:*",
-                      "git fetch:*", "git pull:*", "git push:*", "gh co:*",
-                      "gh my-extension:*", "gh api:*",
-                      # A remote that is a path runs the pack program named.
-                      "git fetch /tmp/x:*", "git fetch originx:*",
-                      "git fetch origin*", "git push -u origin*",
-                      "git fetch --upload-pack=x origin:*",
-                      "git fetch --upload-pack origin:*",
-                      "git push --receive-pack=x origin:*",
-                      # A flag that takes a value takes `origin` as it, an
-                      # abbreviation is the flag, and a remote write moves origin.
-                      "git push -o origin:*", "git push --repo origin:*",
-                      "git fetch --upload origin:*",
-                      "git remote:*", "git remote set-url:*", "git remote add:*",
-                      "git remote rename:*", "git remote -v:*",
-                      # A path picks the program outright.
-                      "/tmp/x/git diff:*", "/tmp/x/ls:*", "C:\\x\\git.exe diff:*"):
+        for grant in (
+            "npx:*",
+            "npx",
+            "npx *",
+            "node:*",
+            "npm:*",
+            "npm run:*",
+            "ng:*",
+            "yarn:*",
+            "pnpm:*",
+            "NODE.EXE:*",
+            "CI=1 npx:*",
+            "/usr/bin/node:*",
+            "C:\\Python\\python.exe:*",
+            "python:*",
+            "python3 -c:*",
+            "pip install:*",
+            "py:*",
+            "py",
+            "py -3.12:*",
+            "py -3.12 -c:*",
+            "py -3.12 /tmp/x.py:*",
+            "py -3.12 -m unittest discover:*",
+            "py -3.12 .claude/scripts/sync_pr.py -c:*",
+            "py -3.12 .claude/scripts/sync_pr.py tasks -x:*",
+            "py -3.12 .claude/scripts/sync_pr.py /tmp/x.py:*",
+            "py -3.12 .claude/scripts/sync_pr.py tasks x.py:*",
+            "py -3.12 .claude/scripts/a.py .claude/scripts/b.py:*",
+            "py -3.12 .claude/scripts/sync_pr.py *",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --x=1",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --",
+            "py -3.12 .claude/scripts/shard-harness-suite.py ---x",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --x /tmp/x.py",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --ids ids",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --x y",
+            "npx.cmd:*",
+            "npm.cmd run:*",
+            "ng.bat:*",
+            "node.ps1:*",
+            "python3.12:*",
+            "pip3.12 install:*",
+            "env npx:*",
+            "env -i node:*",
+            "env FOO=1 npx:*",
+            "command npx:*",
+            "exec python:*",
+            "env:*",
+            "env -i:*",
+            "env -u VAR npx:*",
+            "exec -a x npx:*",
+            # Shells, the other runners and wrappers, and a quoted
+            # env value, each of which the forbidden list missed.
+            "bash:*",
+            "bash -c:*",
+            "bash",
+            "sh -c:*",
+            "zsh:*",
+            "bash .claude/../x.sh:*",
+            "bash /tmp/x.sh:*",
+            "bunx:*",
+            "pnpx:*",
+            "tsx:*",
+            "timeout 600 npx:*",
+            "xargs npx:*",
+            "nohup node:*",
+            "nice -n 5 npx:*",
+            "sudo npm:*",
+            'FOO="a b" npx:*',
+            "FOO='a b' npx:*",
+            "jq:*",
+            "env git:*",
+            # BASH_ENV names a file bash runs before the script.
+            "BASH_ENV=/tmp/x bash .claude/scripts/npm-checks.sh:*",
+            # An env prefix picks what an allowed program runs.
+            "PATH=/tmp/x git diff:*",
+            "GIT_EXTERNAL_DIFF=x git diff:*",
+            "CI=1 git diff:*",
+            # `git` and `gh` without a subcommand, or with one that
+            # defines a program, run whatever they are told to.
+            "git:*",
+            "git",
+            "git -c x=y diff:*",
+            "gh:*",
+            "gh",
+            "gh alias set:*",
+            "gh extension install:*",
+            "gh ext:*",
+            "gh extensions:*",
+            "git config:*",
+            "git submodule foreach:*",
+            "git bisect run:*",
+            "git difftool:*",
+            "git rebase:*",
+            "git grep:*",
+            "gh config set:*",
+            # A `*` straight after the word ends no word, so each
+            # admits a runner: `difftool`, `rebase`, `extension`.
+            "git diff*",
+            "git d*",
+            "git re*",
+            "gh ex*",
+            "gh pr*",
+            # A subcommand off the list runs a program by a flag,
+            # and a gh word may be an extension or an alias.
+            "git ls-remote:*",
+            "git archive:*",
+            "git clone:*",
+            "git fetch:*",
+            "git pull:*",
+            "git push:*",
+            "gh co:*",
+            "gh my-extension:*",
+            "gh api:*",
+            # A remote that is a path runs the pack program named.
+            "git fetch /tmp/x:*",
+            "git fetch originx:*",
+            "git fetch origin*",
+            "git push -u origin*",
+            "git fetch --upload-pack=x origin:*",
+            "git fetch --upload-pack origin:*",
+            "git push --receive-pack=x origin:*",
+            # A flag that takes a value takes `origin` as it, an
+            # abbreviation is the flag, and a remote write moves origin.
+            "git push -o origin:*",
+            "git push --repo origin:*",
+            "git fetch --upload origin:*",
+            "git remote:*",
+            "git remote set-url:*",
+            "git remote add:*",
+            "git remote rename:*",
+            "git remote -v:*",
+            # A path picks the program outright.
+            "/tmp/x/git diff:*",
+            "/tmp/x/ls:*",
+            "C:\\x\\git.exe diff:*"
+        ):
             with self.subTest(grant=grant):
                 self.assertTrue(refused_grant(grant))
         # And the grants the commands hold, with spellings of them a word
         # match must spare.
-        for grant in ("bash .claude/scripts/npm-checks.sh:*",
-                      "bash .claude/scripts/pr-state.sh",
-                      "bash .claude/skills/codebase-index/scripts/cbx diff-impact:*",
-                      "GIT.exe diff:*",
-                      "wc:*", "rm suggestions.md",
-                      "py -3.12 .claude/scripts/sync_pr.py:*",
-                      "py -3.12 .claude/scripts/dispatch_board.py tasks start:*",
-                      "py -3.12 .claude/scripts/dispatch_board.py tasks back:*",
-                      "py -3.12 .claude/scripts/shard-harness-suite.py --selective",
-                      "git diff:*", "git diff", "git branch", "git remote -v",
-                      "git merge-base --is-ancestor:*", "git worktree list:*",
-                      "git fetch origin:*", "git push -u origin:*", "git push origin:*",
-                      "git pull --ff-only",
-                      "gh pr checks:*", "ls:*"):
+        for grant in (
+            "bash .claude/scripts/npm-checks.sh:*",
+            "bash .claude/scripts/pr-state.sh",
+            "bash .claude/skills/codebase-index/scripts/cbx diff-impact:*",
+            "GIT.exe diff:*",
+            "wc:*",
+            "rm suggestions.md",
+            "py -3.12 .claude/scripts/sync_pr.py:*",
+            "py -3.12 .claude/scripts/dispatch_board.py tasks start:*",
+            "py -3.12 .claude/scripts/dispatch_board.py tasks back:*",
+            "py -3.12 .claude/scripts/shard-harness-suite.py --selective",
+            "git diff:*",
+            "git diff",
+            "git branch",
+            "git remote -v",
+            "git merge-base --is-ancestor:*",
+            "git worktree list:*",
+            "git fetch origin:*",
+            "git push -u origin:*",
+            "git push origin:*",
+            "git pull --ff-only",
+            "gh pr checks:*",
+            "ls:*"
+        ):
             with self.subTest(grant=grant):
                 self.assertFalse(refused_grant(grant))
 
@@ -267,8 +357,7 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
         # on the line that runs npm; TheCheckRunnerRunsOnlyItsFixedCommands
         # drives every mode.
         source = code(SCRIPTS / "npm-checks.sh")
-        runs = {run.strip() for run in re.findall(
-            r"(?<![\w./-])np[mx](?![\w.-])[^;&|}\n]*", source)}
+        runs = {run.strip() for run in re.findall(r"(?<![\w./-])np[mx](?![\w.-])[^;&|}\n]*", source)}
         self.assertEqual({"npm run lint", "npm test", "npm run build"}, runs)
         labels = re.findall(r"^\s*([^\s()#]+)\)\s*$", source, re.MULTILINE)
         self.assertEqual(["all", "fast", "lint", "test", "build", "*"], labels)
@@ -280,18 +369,25 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
         self.assertIn("    npm run lint || status=$?\n", source)
         holder = tempfile.TemporaryDirectory(prefix="npm-checks-")
         self.addCleanup(holder.cleanup)
-        for line in ('npm run $mode || status=$?', 'npm run "${mode}" || status=$?',
-                     'npm run "$1" || status=$?', 'npm run lint "$@" || status=$?',
-                     'cmd=npm; $cmd run "$1" || status=$?'):
+        for line in (
+            'npm run $mode || status=$?',
+            'npm run "${mode}" || status=$?',
+            'npm run "$1" || status=$?',
+            'npm run lint "$@" || status=$?',
+            'cmd=npm; $cmd run "$1" || status=$?'
+        ):
             with self.subTest(line=line):
                 copy = Path(holder.name) / "npm-checks.sh"
-                copy.write_text(source.replace("npm run lint || status=$?", line, 1),
-                                encoding="utf-8")
-                runs = {run.strip() for run in re.findall(
-                    r"(?<![\w./-])np[mx](?![\w.-])[^;&|}\n]*", code(copy))}
+                copy.write_text(source.replace("npm run lint || status=$?", line, 1), encoding="utf-8")
+                runs = {run.strip() for run in re.findall(r"(?<![\w./-])np[mx](?![\w.-])[^;&|}\n]*", code(copy))}
                 self.assertNotEqual({"npm run lint", "npm test", "npm run build"}, runs)
-        copy.write_text(source.replace("  *)\n", "  smoke)\n    npx playwright test\n"
-                                       "    ;;\n  *)\n", 1), encoding="utf-8")
+        copy.write_text(
+            source.replace(
+                "  *)\n",
+                "  smoke)\n    npx playwright test\n"
+                "    ;;\n  *)\n",
+                1),
+            encoding="utf-8")
         self.assertIn("smoke", re.findall(r"^\s*([^\s()#]+)\)\s*$", code(copy), re.MULTILINE))
 
     def test_the_check_runner_refuses_an_absent_install(self):
@@ -304,8 +400,12 @@ class TheCheckRunnerIsTheOnlyExecutor(unittest.TestCase):
         base = Path(holder.name)
         subprocess.run([GIT, "init", "-q", str(base)], check=True)
         (base / "package-lock.json").write_text("{}\n", encoding="utf-8")
-        out = subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), "lint"],
-                             capture_output=True, text=True, encoding="utf-8", cwd=str(base))
+        out = subprocess.run(
+            [BASH, str(SCRIPTS / "npm-checks.sh"), "lint"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(base))
         self.assertEqual(3, out.returncode, out.stderr)
         self.assertIn("no node_modules", out.stderr)
         # No staleness test: a lockfile rewritten with identical content by a
@@ -341,13 +441,14 @@ class TheCheckRunnerTakesTheRulesPython(unittest.TestCase):
         run, sourced = '$python "$timings" record', '. "$here/pick-python.sh" && '
         self.assertIn(run, source)
         self.assertIn(sourced, source)
-        for copy in (source.replace(run, 'python3 "$timings" record'),
-                     source.replace(run, 'py -3.12 "$timings" record'),
-                     source.replace(run, '$python "$timings" record || python "$timings" record'),
-                     source.replace(sourced, ""),
-                     source.replace(sourced, "").replace(
-                         "\ntimings=", '\n# . "$here/pick-python.sh"\ntimings=', 1),
-                     source + 'printf "%s" x | python3 -c pass\n'):
+        for copy in (
+            source.replace(run, 'python3 "$timings" record'),
+            source.replace(run, 'py -3.12 "$timings" record'),
+            source.replace(run, '$python "$timings" record || python "$timings" record'),
+            source.replace(sourced, ""),
+            source.replace(sourced, "").replace("\ntimings=", '\n# . "$here/pick-python.sh"\ntimings=', 1),
+            source + 'printf "%s" x | python3 -c pass\n'
+        ):
             with self.subTest(copy=copy[-120:]):
                 self.assertNotEqual([], pick_python_breaches(copy))
 
@@ -362,22 +463,29 @@ class TheCheckRunnerRunsOnlyItsFixedCommands(unittest.TestCase):
         self.addCleanup(holder.cleanup)
         # The same scratch repository, borrowed: it reads nothing of the
         # class but addCleanup.
-        base, env = TheCheckRunnerRecordsItsTime.scratch(
-            self, 0, Path(holder.name) / "timings.jsonl")
-        out = subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), *args],
-                             capture_output=True, text=True, encoding="utf-8",
-                             cwd=str(base), env=env)
+        base, env = TheCheckRunnerRecordsItsTime.scratch(self, 0, Path(holder.name) / "timings.jsonl")
+        out = subprocess.run(
+            [BASH, str(SCRIPTS / "npm-checks.sh"), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(base),
+            env=env)
         log = base / "argv.log"
         lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return out, [line for line in lines if line.split(" ", 1)[0] in ("npm", "npx")]
 
     def test_each_mode_runs_exactly_its_fixed_commands(self):
         every = ["npm run lint", "npm test", "npm run build"]
-        for args, want in (((), every), (("all",), every),
-                           (("fast",), ["npm run lint", "npm test"]),
-                           (("lint",), ["npm run lint"]), (("test",), ["npm test"]),
-                           (("build",), ["npm run build"]),
-                           (("lint", "--config=x"), ["npm run lint"])):
+        for args, want in (
+            ((), every),
+            (("all",), every),
+            (("fast",), ["npm run lint", "npm test"]),
+            (("lint",), ["npm run lint"]),
+            (("test",), ["npm test"]),
+            (("build",), ["npm run build"]),
+            (("lint", "--config=x"), ["npm run lint"])
+        ):
             with self.subTest(args=args):
                 out, calls = self.calls(*args)
                 self.assertEqual(0, out.returncode, out.stderr)
@@ -386,8 +494,7 @@ class TheCheckRunnerRunsOnlyItsFixedCommands(unittest.TestCase):
     def test_every_other_mode_is_refused_before_npm_runs(self):
         # `e2e` and `smoke` would run Playwright; the rest are a mode's near
         # misses, which a loosened case label would take.
-        for mode in ("e2e", "smoke", "LINT", "lint ", "lint;x", "lint x", "--version",
-                     "run", "-c", "build:prod"):
+        for mode in ("e2e", "smoke", "LINT", "lint ", "lint;x", "lint x", "--version", "run", "-c", "build:prod"):
             with self.subTest(mode=mode):
                 out, calls = self.calls(mode)
                 self.assertEqual(2, out.returncode, out.stderr)
@@ -415,17 +522,26 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
             program.write_text(
                 "#!/usr/bin/env bash\n"
                 '{ printf "%s" "${0##*/}"; printf " %s" "$@"; printf "\\n"; } >> "$STUB_LOG"\n'
-                f"exit {status}\n", encoding="utf-8", newline="\n")
+                f"exit {status}\n",
+                encoding="utf-8",
+                newline="\n")
             program.chmod(0o755)
-        env = {**os.environ, "PATH": f"{stub}{os.pathsep}{os.environ['PATH']}",
-               "HARNESS_TIMINGS": str(timings), "STUB_LOG": str(base / "argv.log")}
+        env = {
+            **os.environ,
+            "PATH": f"{stub}{os.pathsep}{os.environ['PATH']}",
+            "HARNESS_TIMINGS": str(timings),
+            "STUB_LOG": str(base / "argv.log")}
         return base, env
 
     def run_mode(self, mode, npm_exit, timings, stubs=None):
         base, env = self.scratch(npm_exit, timings, stubs)
-        return subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), mode],
-                              capture_output=True, text=True, encoding="utf-8",
-                              cwd=str(base), env=env)
+        return subprocess.run(
+            [BASH, str(SCRIPTS / "npm-checks.sh"), mode],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(base),
+            env=env)
 
     def test_a_passing_run_records_its_script_mode_and_exit(self):
         holder = tempfile.TemporaryDirectory(prefix="npm-timings-")
@@ -435,8 +551,7 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
         self.assertEqual(0, out.returncode, out.stderr)
         lines = [json.loads(line) for line in timings.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(1, len(lines))
-        self.assertEqual(("npm-checks.sh", "fast", 0),
-                         (lines[0]["script"], lines[0]["mode"], lines[0]["exit"]))
+        self.assertEqual(("npm-checks.sh", "fast", 0), (lines[0]["script"], lines[0]["mode"], lines[0]["exit"]))
 
     def test_a_failing_run_keeps_its_exit_and_records_it(self):
         holder = tempfile.TemporaryDirectory(prefix="npm-timings-")
@@ -471,11 +586,14 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
         probe_only = '$([ "$1" = -I ] && echo 0 || echo 1)'
         for npm_exit in (0, 7):
             with self.subTest(npm_exit=npm_exit):
-                base, env = self.scratch(npm_exit, timings,
-                                         {"py": 1, "python3": probe_only, "python": 1})
-                out = subprocess.run([BASH, str(SCRIPTS / "npm-checks.sh"), "test"],
-                                     capture_output=True, text=True, encoding="utf-8",
-                                     cwd=str(base), env=env)
+                base, env = self.scratch(npm_exit, timings, {"py": 1, "python3": probe_only, "python": 1})
+                out = subprocess.run(
+                    [BASH, str(SCRIPTS / "npm-checks.sh"), "test"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    cwd=str(base),
+                    env=env)
                 self.assertEqual(npm_exit, out.returncode, out.stderr)
                 log = (base / "argv.log").read_text(encoding="utf-8")
                 self.assertIn("harness_timings.py record", log)
@@ -493,9 +611,13 @@ class TheCheckRunnerRecordsItsTime(unittest.TestCase):
             shutil.copy(SCRIPTS / name, copy / name)
         sub = base / "sub"
         sub.mkdir()
-        out = subprocess.run([BASH, "../.claude/scripts/npm-checks.sh", "lint"],
-                             capture_output=True, text=True, encoding="utf-8",
-                             cwd=str(sub), env=env)
+        out = subprocess.run(
+            [BASH, "../.claude/scripts/npm-checks.sh", "lint"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(sub),
+            env=env)
         self.assertEqual(0, out.returncode, out.stderr)
         self.assertTrue(timings.exists(), out.stderr)
 

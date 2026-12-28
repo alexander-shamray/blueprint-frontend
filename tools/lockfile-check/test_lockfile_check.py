@@ -96,8 +96,7 @@ class Refusals(unittest.TestCase):
         self.assertEqual(checked, 3)
 
     def test_a_resolved_on_another_host_is_refused(self):
-        found = self.refused(with_entry(
-            "node_modules/left-pad", resolved="https://evil.example/left-pad-1.3.0.tgz"))
+        found = self.refused(with_entry("node_modules/left-pad", resolved="https://evil.example/left-pad-1.3.0.tgz"))
         self.assertEqual(len(found), 1)
         self.assertIn("node_modules/left-pad", found[0])
         self.assertIn("is not on", found[0])
@@ -114,7 +113,8 @@ class Refusals(unittest.TestCase):
 
     def test_plain_http_to_the_registry_is_refused(self):
         found = self.refused(with_entry(
-            "node_modules/left-pad", resolved="http://registry.npmjs.org/left-pad-1.3.0.tgz"))
+            "node_modules/left-pad",
+            resolved="http://registry.npmjs.org/left-pad-1.3.0.tgz"))
         self.assertEqual(len(found), 1)
 
     def test_a_git_a_file_and_a_link_resolved_are_refused(self):
@@ -128,19 +128,16 @@ class Refusals(unittest.TestCase):
                 self.assertEqual(len(found), 1, found)
 
     def test_another_packages_registry_tarball_is_refused(self):
-        found = self.refused(with_entry(
-            "node_modules/left-pad", resolved=f"{REGISTRY}evil-pkg/-/evil-pkg-1.0.0.tgz"))
+        found = self.refused(with_entry("node_modules/left-pad", resolved=f"{REGISTRY}evil-pkg/-/evil-pkg-1.0.0.tgz"))
         self.assertEqual(len(found), 1)
         self.assertIn("not this package's own tarball", found[0])
 
     def test_a_tarball_of_another_version_than_the_entry_names_is_refused(self):
-        found = self.refused(with_entry(
-            "node_modules/left-pad", resolved=f"{REGISTRY}left-pad/-/left-pad-1.2.0.tgz"))
+        found = self.refused(with_entry("node_modules/left-pad", resolved=f"{REGISTRY}left-pad/-/left-pad-1.2.0.tgz"))
         self.assertEqual(len(found), 1)
 
     def test_a_scope_swapped_for_another_is_refused(self):
-        found = self.refused(with_entry(
-            "node_modules/@scope/pkg", resolved=f"{REGISTRY}@other/pkg/-/pkg-2.0.0.tgz"))
+        found = self.refused(with_entry("node_modules/@scope/pkg", resolved=f"{REGISTRY}@other/pkg/-/pkg-2.0.0.tgz"))
         self.assertEqual(len(found), 1)
 
     def test_an_entry_with_no_version_is_refused(self):
@@ -152,7 +149,8 @@ class Refusals(unittest.TestCase):
         # and the URL normalises to evil-pkg's tarball on the same registry.
         version = "1.0.0/../../../evil-pkg/-/evil-pkg-1.0.0"
         found = self.refused(with_entry(
-            "node_modules/left-pad", version=version,
+            "node_modules/left-pad",
+            version=version,
             resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz"))
         self.assertEqual(len(found), 1, found)
         self.assertIn("not a plain semver", found[0])
@@ -161,7 +159,8 @@ class Refusals(unittest.TestCase):
         for version in ("1.0", "01.0.0", "1.0.0-", "1.0.0-a..b", "1.0.0+", "v1.0.0", 1):
             with self.subTest(version=version):
                 found = self.refused(with_entry(
-                    "node_modules/left-pad", version=version,
+                    "node_modules/left-pad",
+                    version=version,
                     resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz"))
                 self.assertEqual(len(found), 1, found)
                 self.assertIn("not a plain semver", found[0])
@@ -169,7 +168,8 @@ class Refusals(unittest.TestCase):
     def test_semver_with_prerelease_and_build_is_admitted(self):
         version = "2.0.0-rc.1+build-7"
         document = with_entry(
-            "node_modules/left-pad", version=version,
+            "node_modules/left-pad",
+            version=version,
             resolved=f"{REGISTRY}left-pad/-/left-pad-{version}.tgz")
         self.assertEqual(self.refused(document), [])
 
@@ -181,26 +181,31 @@ class Refusals(unittest.TestCase):
             ("node_modules/%2e%2e", f"{REGISTRY}%2e%2e/-/%2e%2e-1.0.0.tgz"),
         ):
             with self.subTest(path=path):
-                document = with_entry(path, version="1.0.0", resolved=resolved,
-                                      integrity=digest("D"))
+                document = with_entry(path, version="1.0.0", resolved=resolved, integrity=digest("D"))
                 found = [line for line in self.refused(document) if line.startswith(path)]
                 self.assertEqual(len(found), 1, found)
                 self.assertIn("another package's tarball", found[0])
 
     def test_a_nested_scoped_package_resolves_to_its_own_tarball(self):
         document = with_entry(
-            "node_modules/left-pad/node_modules/@scope/inner", version="0.1.0-rc.1",
-            resolved=f"{REGISTRY}@scope/inner/-/inner-0.1.0-rc.1.tgz", integrity=digest("C"))
+            "node_modules/left-pad/node_modules/@scope/inner",
+            version="0.1.0-rc.1",
+            resolved=f"{REGISTRY}@scope/inner/-/inner-0.1.0-rc.1.tgz",
+            integrity=digest("C"))
         self.assertEqual(self.refused(document), [])
 
     def test_a_scope_ending_in_node_modules_is_split_on_the_segment_not_the_substring(self):
         own = with_entry(
-            "node_modules/@my-node_modules/x", version="1.0.0",
-            resolved=f"{REGISTRY}@my-node_modules/x/-/x-1.0.0.tgz", integrity=digest("D"))
+            "node_modules/@my-node_modules/x",
+            version="1.0.0",
+            resolved=f"{REGISTRY}@my-node_modules/x/-/x-1.0.0.tgz",
+            integrity=digest("D"))
         self.assertEqual(self.refused(own), [])
         other = with_entry(
-            "node_modules/@node_modules/evil", version="1.0.0",
-            resolved=f"{REGISTRY}evil/-/evil-1.0.0.tgz", integrity=digest("E"))
+            "node_modules/@node_modules/evil",
+            version="1.0.0",
+            resolved=f"{REGISTRY}evil/-/evil-1.0.0.tgz",
+            integrity=digest("E"))
         found = self.refused(other)
         self.assertEqual(len(found), 1)
         self.assertIn("node_modules/@node_modules/evil", found[0])
@@ -208,7 +213,9 @@ class Refusals(unittest.TestCase):
 
     def test_an_alias_is_refused_even_with_the_aliased_packages_tarball(self):
         found = self.refused(with_entry(
-            "node_modules/left-pad", name="evil-pkg", version="1.0.0",
+            "node_modules/left-pad",
+            name="evil-pkg",
+            version="1.0.0",
             resolved=f"{REGISTRY}evil-pkg/-/evil-pkg-1.0.0.tgz"))
         self.assertEqual(len(found), 1)
         self.assertIn("alias", found[0])
@@ -225,9 +232,20 @@ class Refusals(unittest.TestCase):
     def test_an_integrity_that_is_not_one_whole_sha512_digest_is_refused(self):
         whole = digest("B")
         for integrity in (
-            "", "   ", 0, "x", "sha512-", "sha512-BBBB", "sha1-" + "B" * 27 + "=",
-            "sha256-" + "B" * 43 + "=", "sha512-" + "B" * 88, "sha512-" + "B" * 85 + "==",
-            "sha512-" + "B" * 85 + "!==", whole + "\n", whole + "?x", f"{whole} {digest('C')}",
+            "",
+            "   ",
+            0,
+            "x",
+            "sha512-",
+            "sha512-BBBB",
+            "sha1-" + "B" * 27 + "=",
+            "sha256-" + "B" * 43 + "=",
+            "sha512-" + "B" * 88,
+            "sha512-" + "B" * 85 + "==",
+            "sha512-" + "B" * 85 + "!==",
+            whole + "\n",
+            whole + "?x",
+            f"{whole} {digest('C')}",
         ):
             with self.subTest(integrity=integrity):
                 found = self.refused(with_entry("node_modules/left-pad", integrity=integrity))
@@ -235,8 +253,7 @@ class Refusals(unittest.TestCase):
                 self.assertIn("not one whole sha512 digest", found[0])
 
     def test_both_faults_in_one_entry_are_both_named(self):
-        found = self.refused(with_entry(
-            "node_modules/left-pad", resolved="https://evil.example/x.tgz", integrity=None))
+        found = self.refused(with_entry("node_modules/left-pad", resolved="https://evil.example/x.tgz", integrity=None))
         self.assertEqual(len(found), 2)
 
     def test_an_entry_with_no_resolved_is_refused(self):
@@ -277,8 +294,7 @@ class Refusals(unittest.TestCase):
                     self.assertIn(f"`{field}`", found[0])
             for value in (False, []):
                 with self.subTest(field=field, value=value):
-                    self.assertEqual(self.refused(
-                        with_entry("node_modules/@scope/pkg", **{field: value})), [])
+                    self.assertEqual(self.refused(with_entry("node_modules/@scope/pkg", **{field: value})), [])
 
     def test_an_install_script_the_check_does_not_name_is_refused(self):
         found = self.refused(with_entry("node_modules/left-pad", hasInstallScript=True))
@@ -287,17 +303,22 @@ class Refusals(unittest.TestCase):
 
     def test_an_install_script_is_judged_by_the_name_and_not_the_path(self):
         nested = "node_modules/left-pad/node_modules/esbuild"
-        named = with_entry(nested, hasInstallScript=True, resolved=(
-            f"{REGISTRY}esbuild/-/esbuild-1.0.0.tgz"), integrity=digest("C"))
+        named = with_entry(
+            nested,
+            hasInstallScript=True,
+            resolved=(
+                f"{REGISTRY}esbuild/-/esbuild-1.0.0.tgz"),
+            integrity=digest("C"))
         self.assertEqual(self.refused(named), [])
         unnamed = with_entry(
-            "node_modules/esbuild/node_modules/left-pad", hasInstallScript=True,
-            resolved=f"{REGISTRY}left-pad/-/left-pad-1.0.0.tgz", integrity=digest("D"))
+            "node_modules/esbuild/node_modules/left-pad",
+            hasInstallScript=True,
+            resolved=f"{REGISTRY}left-pad/-/left-pad-1.0.0.tgz",
+            integrity=digest("D"))
         self.assertEqual(len(self.refused(unnamed)), 1)
 
     def test_a_scoped_name_is_matched_whole(self):
-        found = self.refused(with_entry(
-            "node_modules/@scope/pkg", hasInstallScript=True))
+        found = self.refused(with_entry("node_modules/@scope/pkg", hasInstallScript=True))
         self.assertEqual(len(found), 1)
         self.assertIn("install script", found[0])
 
@@ -306,8 +327,7 @@ class Refusals(unittest.TestCase):
             with self.subTest(value=value):
                 found = self.refused(with_entry("node_modules/left-pad", hasInstallScript=value))
                 self.assertEqual(len(found), 1)
-        self.assertEqual(self.refused(
-            with_entry("node_modules/left-pad", hasInstallScript=False)), [])
+        self.assertEqual(self.refused(with_entry("node_modules/left-pad", hasInstallScript=False)), [])
 
     def test_the_root_entry_is_read_for_its_dependencies_alone(self):
         document = copy.deepcopy(GOOD)
@@ -333,11 +353,33 @@ class Refusals(unittest.TestCase):
 
 
 NOT_RANGES = (
-    "https://evil.example/x.tgz", "http://evil.example/x", "git+ssh://git@github.com/a/b.git",
-    "git@github.com:a/b.git", "github:a/b", "a/b", "file:../x", "../x", "./x", "/x", "~/x", "C:x",
-    "npm:evil-pkg@1.0.0", "npm:evil-pkg", "latest", "1.0.0-a.tgz", "1.0.0-a.tgz ", "1.0.0-a.TAR.GZ",
-    "1.0.0-a.tar", "^1.0.0 || https://evil.example/x.tgz", "^1.0.0 latest", "1-beta", "1.2.3.4",
-    None, 1, ["1.0.0"], {"version": "1.0.0"},
+    "https://evil.example/x.tgz",
+    "http://evil.example/x",
+    "git+ssh://git@github.com/a/b.git",
+    "git@github.com:a/b.git",
+    "github:a/b",
+    "a/b",
+    "file:../x",
+    "../x",
+    "./x",
+    "/x",
+    "~/x",
+    "C:x",
+    "npm:evil-pkg@1.0.0",
+    "npm:evil-pkg",
+    "latest",
+    "1.0.0-a.tgz",
+    "1.0.0-a.tgz ",
+    "1.0.0-a.TAR.GZ",
+    "1.0.0-a.tar",
+    "^1.0.0 || https://evil.example/x.tgz",
+    "^1.0.0 latest",
+    "1-beta",
+    "1.2.3.4",
+    None,
+    1,
+    ["1.0.0"],
+    {"version": "1.0.0"},
 )
 
 
@@ -362,23 +404,35 @@ class Dependencies(unittest.TestCase):
                 self.assertIn("node_modules/left-pad: `dependencies` has 'x'", found[0])
 
     def test_every_dependency_field_is_read(self):
-        for field in (
-                "dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+        for field in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
             with self.subTest(field=field):
                 found = self.refused(with_entry(
-                    "node_modules/left-pad", **{field: {"x": "https://evil.example/x.tgz"}}))
+                    "node_modules/left-pad",
+                    **{field: {"x": "https://evil.example/x.tgz"}}))
                 self.assertEqual(len(found), 1, found)
                 self.assertIn(f"`{field}`", found[0])
 
     def test_the_ranges_npm_reads_are_admitted(self):
         for spec in (
-            "", "*", "x", "3", "1.6.x", "1.2.3", "v1.2.3", "=0.157.0", "^1.0.0-beta.2+build.7",
-            "~> 1.2", ">= 3 < 9", "1.2.3 - 2.3", "^1.7.1 || 2.0.0-beta.2", "^3||^4",
-            ">=7.24.0  <7.24.7", " ^1.0.0 ",
+            "",
+            "*",
+            "x",
+            "3",
+            "1.6.x",
+            "1.2.3",
+            "v1.2.3",
+            "=0.157.0",
+            "^1.0.0-beta.2+build.7",
+            "~> 1.2",
+            ">= 3 < 9",
+            "1.2.3 - 2.3",
+            "^1.7.1 || 2.0.0-beta.2",
+            "^3||^4",
+            ">=7.24.0  <7.24.7",
+            " ^1.0.0 ",
         ):
             with self.subTest(spec=spec):
-                self.assertEqual(self.refused(
-                    with_entry("node_modules/left-pad", dependencies={"x": spec})), [])
+                self.assertEqual(self.refused(with_entry("node_modules/left-pad", dependencies={"x": spec})), [])
 
     def test_a_dependency_map_that_is_not_an_object_is_refused(self):
         found = self.refused(with_entry("node_modules/left-pad", dependencies=["x"]))
@@ -386,8 +440,11 @@ class Dependencies(unittest.TestCase):
 
     def estree(self, name="@typescript-eslint/typescript-estree", **fields):
         return with_entry(
-            f"node_modules/{name}", version="1.0.0", integrity=digest("C"),
-            resolved=f"{REGISTRY}{name}/-/{name.split('/')[-1]}-1.0.0.tgz", **fields)
+            f"node_modules/{name}",
+            version="1.0.0",
+            integrity=digest("C"),
+            resolved=f"{REGISTRY}{name}/-/{name.split('/')[-1]}-1.0.0.tgz",
+            **fields)
 
     def test_the_one_peer_alias_is_admitted(self):
         self.assertEqual(self.refused(self.estree(peerDependencies=self.ALIAS)), [])
@@ -441,8 +498,7 @@ class Overrides(unittest.TestCase):
                 self.assertIn("key", found[0])
 
     def test_a_range_and_a_reference_to_a_direct_dependency_are_admitted(self):
-        self.assertEqual(self.refused({
-            "minimatch": "11.0.10", "@scope/x@^2": {".": "2.1.0", "y": "$left-pad"}}), [])
+        self.assertEqual(self.refused({"minimatch": "11.0.10", "@scope/x@^2": {".": "2.1.0", "y": "$left-pad"}}), [])
 
     def test_overrides_that_are_not_an_object_are_refused(self):
         self.assertEqual(len(self.refused(["x"])), 1)
@@ -576,8 +632,7 @@ class ExitCodes(unittest.TestCase):
     def test_the_script_runs_as_ci_runs_it(self):
         path = self.lockfile.write(with_entry("node_modules/left-pad", integrity=None))
         script = Path(lockfile_check.__file__)
-        result = subprocess.run(
-            [sys.executable, str(script), str(path)], capture_output=True, text=True, check=False)
+        result = subprocess.run([sys.executable, str(script), str(path)], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 1, result.stderr)
 
 

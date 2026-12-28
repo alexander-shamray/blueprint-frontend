@@ -67,8 +67,10 @@ class TheCodeIndexCliIsInstalledAtAPinnedVersion(unittest.TestCase):
         # A hashed install split over two lines gives the one-line case nothing
         # to find, so this holds the install itself.
         text = self.DOCS.read_text(encoding="utf-8")
-        self.assertIn("pip install --require-hashes \\\n    -r "
-                      "docs/codebase-index-requirements.txt", text)
+        self.assertIn(
+            "pip install --require-hashes \\\n    -r "
+            "docs/codebase-index-requirements.txt",
+            text)
         self.assertTrue(self.REQUIREMENTS.is_file(), "the requirements file is gone")
         body = self.REQUIREMENTS.read_text(encoding="utf-8")
         version = re.search(r"`codebase-index==(\d+\.\d+\.\d+)`", text)

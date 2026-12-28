@@ -41,8 +41,13 @@ class EveryTrackedPathHasAClass(unittest.TestCase):
 
     def test_every_tracked_path_is_admitted_by_some_class(self):
         tokens = [token for items in class_map().values() for token in items]
-        listed = subprocess.run([GIT, "ls-files", "-z"], cwd=ROOT, check=True,
-                                capture_output=True, text=True, encoding="utf-8").stdout
+        listed = subprocess.run(
+            [GIT, "ls-files", "-z"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8").stdout
         paths = [path for path in listed.split("\0") if path]
         self.assertTrue(paths)
         outside = [path for path in paths if not any(admits(t, path) for t in tokens)]

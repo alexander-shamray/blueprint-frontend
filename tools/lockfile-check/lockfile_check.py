@@ -35,8 +35,7 @@ ARCHIVE = re.compile(r"\.(?:tgz|tar\.gz|tar)$", re.IGNORECASE)
 # A sha512 digest is 64 bytes, which base64 writes as 86 characters and two `=`.
 INTEGRITY = re.compile(r"sha512-[A-Za-z0-9+/]{86}==")
 
-DEPENDENCY_FIELDS = (
-    "dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+DEPENDENCY_FIELDS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
 # The one alias admitted: the package that declares it, the field and the dependency's name,
 # then the package it stands for. An entry that installed it would still be refused.
 PEER_ALIAS = ("@typescript-eslint/typescript-estree", "peerDependencies", "@typescript/native")

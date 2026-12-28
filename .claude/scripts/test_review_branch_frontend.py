@@ -24,8 +24,7 @@ def setUpModule():
 
 
 def tracked():
-    out = subprocess.run([GIT, "ls-files"], cwd=str(ROOT), capture_output=True, text=True,
-                         encoding="utf-8")
+    out = subprocess.run([GIT, "ls-files"], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
     if out.returncode != 0:
         raise AssertionError(f"git ls-files failed: {out.stderr}")
     return [line for line in out.stdout.splitlines() if line]
@@ -54,13 +53,24 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
     # JavaScript executed in order to be loaded, and `.npmrc` can set
     # `script-shell`. That makes the list a security boundary.
     AUTO_IMPORTED = (
-        ".npmrc", "npm-shrinkwrap.json",
-        "vitest.config.ts", "vitest.config.js", "vitest.config.mts",
-        "vite.config.ts", "vite.config.js", "vite.config.mts",
-        "eslint.config.mjs", "eslint.config.cjs",
-        "prettier.config.js", "prettier.config.cjs", "prettier.config.mjs",
-        ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.json",
-        "karma.conf.js", "jest.config.js",
+        ".npmrc",
+        "npm-shrinkwrap.json",
+        "vitest.config.ts",
+        "vitest.config.js",
+        "vitest.config.mts",
+        "vite.config.ts",
+        "vite.config.js",
+        "vite.config.mts",
+        "eslint.config.mjs",
+        "eslint.config.cjs",
+        "prettier.config.js",
+        "prettier.config.cjs",
+        "prettier.config.mjs",
+        ".prettierrc.js",
+        ".prettierrc.cjs",
+        ".prettierrc.json",
+        "karma.conf.js",
+        "jest.config.js",
     )
 
     def test_the_tree_listing_is_not_vacuous(self):
@@ -85,8 +95,7 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
         # only; a `Write(path)` entry is accepted and never consulted.
         for rule in disallowed():
             with self.subTest(rule=rule):
-                self.assertFalse(rule.startswith("Write("),
-                                 "a Write(path) rule is never consulted; use Edit(path)")
+                self.assertFalse(rule.startswith("Write("), "a Write(path) rule is never consulted; use Edit(path)")
 
     def test_the_root_file_listing_is_not_vacuous(self):
         files = tracked_root_files()
@@ -121,8 +130,7 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
         # `.npmrc` is tracked once it holds `ignore-scripts`; a shrinkwrap never
         # sits beside `package-lock.json`.
         tracked_now = tracked_root_files()
-        self.assertIn("npm-shrinkwrap.json",
-                      [n for n in self.AUTO_IMPORTED if n not in tracked_now])
+        self.assertIn("npm-shrinkwrap.json", [n for n in self.AUTO_IMPORTED if n not in tracked_now])
 
     def test_the_installed_packages_are_denied(self):
         # Gitignored, so no listing names it, and `node_modules/.bin` holds
@@ -157,8 +165,7 @@ class ReviewBranchDeniesEveryTrackedPath(unittest.TestCase):
         # A path deny is held by spelling, and a tracked symbolic link inside
         # an allowed tree is a spelling the deny never sees. Defence in depth
         # beside the edit guard, which refuses a link at edit time.
-        out = subprocess.run([GIT, "ls-files", "-s"], cwd=str(ROOT), capture_output=True,
-                             text=True, encoding="utf-8")
+        out = subprocess.run([GIT, "ls-files", "-s"], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8")
         if out.returncode != 0:
             raise AssertionError(f"git ls-files failed: {out.stderr}")
         entries = out.stdout.splitlines()

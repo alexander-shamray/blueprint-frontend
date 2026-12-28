@@ -168,8 +168,13 @@ IMPORT = re.compile(r"""(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']""")
 
 
 def tracked(*patterns):
-    out = subprocess.run(["git", "ls-files", "-z", "--", *patterns], cwd=ROOT, check=True,
-                         capture_output=True, text=True, encoding="utf-8").stdout
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--", *patterns],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8").stdout
     return [ROOT / rel for rel in out.split("\0") if rel]
 
 
@@ -178,8 +183,13 @@ class Reads(unittest.TestCase):
     build, server or specs read would be a change the job runs on and the decision skips."""
 
     def test_no_configuration_the_job_reads_names_a_listed_path(self):
-        files = tracked("package.json", "angular.json", "tsconfig*.json", "e2e/tsconfig*.json",
-                        "playwright.config.*", ".npmrc")
+        files = tracked(
+            "package.json",
+            "angular.json",
+            "tsconfig*.json",
+            "e2e/tsconfig*.json",
+            "playwright.config.*",
+            ".npmrc")
         names = {f.relative_to(ROOT).as_posix() for f in files}
         self.assertLessEqual({"angular.json", "e2e/tsconfig.json"}, names)
         for file in files:

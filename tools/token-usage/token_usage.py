@@ -26,8 +26,24 @@ SUBAGENT = "subagent"
 COMMAND = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
 INJECTED = ("<bash-", "<local-command-", "[Request interrupted")
 # Harness commands that act on the session, typed mid-run, after which the run they interrupted goes on.
-CARRY_ON = {"/compact", "/autocompact", "/reload-plugins", "/context", "/cost", "/status", "/model", "/effort",
-            "/fast", "/config", "/permissions", "/memory", "/mcp", "/hooks", "/agents", "/plugin", "/help"}
+CARRY_ON = {
+    "/compact",
+    "/autocompact",
+    "/reload-plugins",
+    "/context",
+    "/cost",
+    "/status",
+    "/model",
+    "/effort",
+    "/fast",
+    "/config",
+    "/permissions",
+    "/memory",
+    "/mcp",
+    "/hooks",
+    "/agents",
+    "/plugin",
+    "/help"}
 WORKTREE = re.compile(r"[\\/]\.claude[\\/]worktrees[\\/].*$")
 # blueprint-backend's tools/quality-sets runs each `claude -p` in a detached worktree in the system temp directory,
 # named by its review_workspace and sweep_root; a transcript directory named for one is counted under that run's
@@ -138,11 +154,16 @@ class Usage:
 
     def row(self) -> dict:
         return {
-            "contexts": len(self.contexts), "calls": self.calls, "mean_context": self.mean_context,
+            "contexts": len(self.contexts),
+            "calls": self.calls,
+            "mean_context": self.mean_context,
             "input": self.input,
-            "cache_write": self.write_5m + self.write_1h, "cache_read": self.read,
-            "output": self.output, "input_equivalent": round(self.equivalent),
-            "woken_equivalent": round(self.woken), "woken_write": round(self.woken_write),
+            "cache_write": self.write_5m + self.write_1h,
+            "cache_read": self.read,
+            "output": self.output,
+            "input_equivalent": round(self.equivalent),
+            "woken_equivalent": round(self.woken),
+            "woken_write": round(self.woken_write),
         }
 
 
@@ -249,8 +270,12 @@ class Report:
                 if counted := self.add(spawned_in, agent, entry, f"{session}/{agent_id}", after_wake):
                     spawn.add(counted, agent_id, after_wake)
             if spawn.calls:
-                self.spawns.append({"command": spawned_in, "agent": agent, "started": started[:10],
-                                    "description": text_field(meta, "description") or "", **spawn.row()})
+                self.spawns.append({
+                    "command": spawned_in,
+                    "agent": agent,
+                    "started": started[:10],
+                    "description": text_field(meta, "description") or "",
+                    **spawn.row()})
 
     def count_results(self, command: str, entry: dict, tools: dict[str, str]) -> None:
         """Note each tool call's name, and add each tool result's characters to its tool's count."""
@@ -587,15 +612,21 @@ def repo_relative(path: str, root: str, trees: set[str] | tuple[str, ...] = ()) 
     for tree in trees:
         if (path.lower() if windows else path).startswith((tree.lower() if windows else tree) + "/"):
             return path[len(tree) + 1:]
-    inside = re.match(re.escape(root.lower() if windows else root) + r"(?:-[^/]+|/\.claude/worktrees/[^/]+)?/(.+)$",
-                      path.lower() if windows else path)
+    inside = re.match(
+        re.escape(root.lower() if windows else root) + r"(?:-[^/]+|/\.claude/worktrees/[^/]+)?/(.+)$",
+        path.lower() if windows else path)
     return path[len(path) - len(inside.group(1)):] if inside else None
 
 
 def tracked_docs(root: Path) -> dict[str, str]:
     """Every markdown file git tracks in the checkout, with its text."""
-    listed = subprocess.run(["git", "-c", "core.quotePath=off", "ls-files", "-z", "*.md"], cwd=root,
-                            capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    listed = subprocess.run(
+        ["git", "-c", "core.quotePath=off", "ls-files", "-z", "*.md"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True).stdout
     docs = {}
     for doc in filter(None, listed.split("\0")):
         try:
@@ -631,8 +662,13 @@ def named_in(source: str, text: str, docs: dict[str, str]) -> set[str]:
     return found
 
 
-def doc_rows(docs: dict[str, str], reads: dict[tuple[str, str], int], opens: list[tuple[str, str, Span]],
-             root: str, trees: set[str] | tuple[str, ...] = ()) -> list[dict]:
+def doc_rows(
+    docs: dict[str, str],
+    reads: dict[tuple[str, str], int],
+    opens: list[tuple[str, str, Span]],
+    root: str,
+    trees: set[str] | tuple[str, ...] = ()
+) -> list[dict]:
     """One row per tracked document: who names it, how often a main session and a subagent opened it, how many
     contexts opened it, and how many of those read more than half of its lines."""
     entry = {doc for doc in docs if ENTRY.fullmatch(doc)}
@@ -662,8 +698,14 @@ def doc_rows(docs: dict[str, str], reads: dict[tuple[str, str], int], opens: lis
         link = LINKS[0] if doc in entry else LINKS[1] if doc in from_entry else \
             LINKS[2] if doc in from_claude_md else LINKS[3]
         main, agents = opened.get((doc, MAIN), 0), opened.get((doc, SUBAGENT), 0)
-        rows.append({"doc": doc, "named_by": link, "reads": main + agents, "main": main, "subagents": agents,
-                     "contexts": contexts.get(doc, 0), "over_half": over_half.get(doc, 0)})
+        rows.append({
+            "doc": doc,
+            "named_by": link,
+            "reads": main + agents,
+            "main": main,
+            "subagents": agents,
+            "contexts": contexts.get(doc, 0),
+            "over_half": over_half.get(doc, 0)})
     rows.sort(key=lambda r: (LINKS.index(r["named_by"]), -r["reads"], r["doc"]))
     return rows
 
@@ -774,8 +816,20 @@ def default_projects(cwd: Path) -> list[Path]:
     return [main, *sorted(main.parent.glob(main.name + "-*")), *runs]
 
 
-MODEL_ROWS = ("command", "agent", "model", "contexts", "calls", "mean_context", "input", "cache_write", "cache_read",
-              "output", "input_equivalent", "woken_equivalent", "woken_write")
+MODEL_ROWS = (
+    "command",
+    "agent",
+    "model",
+    "contexts",
+    "calls",
+    "mean_context",
+    "input",
+    "cache_write",
+    "cache_read",
+    "output",
+    "input_equivalent",
+    "woken_equivalent",
+    "woken_write")
 ROWS = tuple(c for c in MODEL_ROWS if c != "model")
 DOCS = ("doc", "named_by", "reads", "main", "subagents", "contexts", "over_half")
 RESULTS = ("command", "tool", "results", "characters", "approx_tokens")
@@ -796,22 +850,38 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("projects", nargs="*", type=Path,
-                        help="transcript directories; defaults to this checkout's under ~/.claude/projects")
+    parser.add_argument(
+        "projects",
+        nargs="*",
+        type=Path,
+        help="transcript directories; defaults to this checkout's under ~/.claude/projects")
     parser.add_argument("--since", help="only responses on or after this date, YYYY-MM-DD")
     parser.add_argument("--json", action="store_true", help="print the rows as JSON")
     views = parser.add_mutually_exclusive_group()
-    views.add_argument("--spawns", type=int, metavar="N",
-                       help="list the N costliest subagents, each with the task it was given, instead")
-    views.add_argument("--tools", type=int, metavar="N",
-                       help="list the N commands and tools whose results put the most text into main sessions")
-    views.add_argument("--models", action="store_true",
-                       help="split each command and agent row by the model that answered")
-    views.add_argument("--docs", action="store_true",
-                       help="list every tracked markdown file with who names it, how often it was opened and how "
-                            "many contexts read more than half of it")
-    parser.add_argument("--session", default="", metavar="ID",
-                        help="only the session whose id starts with ID, with its subagents")
+    views.add_argument(
+        "--spawns",
+        type=int,
+        metavar="N",
+        help="list the N costliest subagents, each with the task it was given, instead")
+    views.add_argument(
+        "--tools",
+        type=int,
+        metavar="N",
+        help="list the N commands and tools whose results put the most text into main sessions")
+    views.add_argument(
+        "--models",
+        action="store_true",
+        help="split each command and agent row by the model that answered")
+    views.add_argument(
+        "--docs",
+        action="store_true",
+        help="list every tracked markdown file with who names it, how often it was opened and how "
+             "many contexts read more than half of it")
+    parser.add_argument(
+        "--session",
+        default="",
+        metavar="ID",
+        help="only the session whose id starts with ID, with its subagents")
     args = parser.parse_args(argv)
     if args.since and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.since):
         parser.error("--since takes YYYY-MM-DD")

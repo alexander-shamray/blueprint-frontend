@@ -126,7 +126,8 @@ class TheLegs(unittest.TestCase):
         self.assertIn(
             "if: >-\n"
             "          runner.os == 'Linux' && !inputs.ref ||\n"
-            "          runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n", suite)
+            "          runner.os != 'Linux' && steps.reach.outputs.test != 'false'\n",
+            suite)
 
 
 class TheWindowsCheck(unittest.TestCase):

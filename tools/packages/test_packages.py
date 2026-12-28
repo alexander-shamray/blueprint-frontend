@@ -25,13 +25,15 @@ class Tree:
         self.root = root
         self.write("package.json", {"dependencies": dict(PINS)})
         for area, peers in PEERS.items():
-            self.write(f"dist/packages/{area}/package.json", {
-                "name": f"{SCOPE}{area}",
-                "version": PLACEHOLDER,
-                "publishConfig": {"registry": REGISTRY},
-                "peerDependencies": {peer: PLACEHOLDER for peer in peers},
-                "dependencies": {"tslib": "^2.3.0"},
-            })
+            self.write(
+                f"dist/packages/{area}/package.json",
+                {
+                    "name": f"{SCOPE}{area}",
+                    "version": PLACEHOLDER,
+                    "publishConfig": {"registry": REGISTRY},
+                    "peerDependencies": {peer: PLACEHOLDER for peer in peers},
+                    "dependencies": {"tslib": "^2.3.0"},
+                })
             self.bundle(area, "".join(f'import {{ a }} from "{peer}";\n' for peer in peers))
 
     def path(self, rel):
@@ -81,10 +83,8 @@ class Stamp(unittest.TestCase):
         self.assertEqual(0, code, output)
         for area in PACKAGES:
             self.assertEqual("1.2.3-rc.1", self.tree.read(area)["version"])
-        self.assertEqual({"@angular/core": "^22.3.0", "rxjs": "^7.8.2"},
-                         self.tree.read("core")["peerDependencies"])
-        self.assertEqual({CORE: "1.2.3-rc.1", "@angular/core": "^22.3.0"},
-                         self.tree.read("auth")["peerDependencies"])
+        self.assertEqual({"@angular/core": "^22.3.0", "rxjs": "^7.8.2"}, self.tree.read("core")["peerDependencies"])
+        self.assertEqual({CORE: "1.2.3-rc.1", "@angular/core": "^22.3.0"}, self.tree.read("auth")["peerDependencies"])
 
     def test_an_import_with_no_peer_is_refused(self):
         self.tree.bundle("assistant", f'import {{ a }} from "{CORE}";\nimport "rxjs";\n')
@@ -141,8 +141,21 @@ class Stamp(unittest.TestCase):
         self.assertEqual(2, self.run_main("stamp", "1.2.3")[0])
 
     def test_a_version_npm_would_not_take_is_a_usage_error(self):
-        for version in ("", "1.2", "v1.2.3", "01.2.3", "1.2.3+build", "1.2.3-", "1.2.3 ", "latest",
-                        "1.2.3\n", "1.2.3-01", "1.2.3-rc.01", "1.2.3-rc..1", "$(id)"):
+        for version in (
+            "",
+            "1.2",
+            "v1.2.3",
+            "01.2.3",
+            "1.2.3+build",
+            "1.2.3-",
+            "1.2.3 ",
+            "latest",
+            "1.2.3\n",
+            "1.2.3-01",
+            "1.2.3-rc.01",
+            "1.2.3-rc..1",
+            "$(id)"
+        ):
             with self.subTest(version=version):
                 self.assertEqual(2, self.run_main("stamp", version)[0])
         self.assertEqual(2, self.run_main()[0])

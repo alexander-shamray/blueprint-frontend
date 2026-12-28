@@ -118,8 +118,16 @@ def _times():
 def print_times():
     try:
         times = measured(os.environ["GITHUB_REPOSITORY"])
-    except (OSError, KeyError, ValueError, TypeError, AttributeError, IndexError,
-            zipfile.BadZipFile, subprocess.SubprocessError) as error:
+    except (
+        OSError,
+        KeyError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        IndexError,
+        zipfile.BadZipFile,
+        subprocess.SubprocessError
+    ) as error:
         print(f"::warning::no e2e times were read, so the shards divide by count: {error}", file=sys.stderr)
         times = {}
     print(json.dumps(times, ensure_ascii=False, separators=(",", ":")))
@@ -165,8 +173,10 @@ def main(argv):
     if wants == len(rest) and all(part.isdigit() for part in rest[:2]) and 1 <= int(rest[0]) <= int(rest[1]):
         run = print_plan if command == "plan" else print_record
         return run(int(rest[0]), int(rest[1]), *rest[2:])
-    print("usage: e2e_shards.py times | plan <shard> <total> <listing> | "
-          "record <shard> <total> <listing> <report>", file=sys.stderr)
+    print(
+        "usage: e2e_shards.py times | plan <shard> <total> <listing> | "
+        "record <shard> <total> <listing> <report>",
+        file=sys.stderr)
     return 2
 
 

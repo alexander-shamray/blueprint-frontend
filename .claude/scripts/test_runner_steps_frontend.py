@@ -65,18 +65,26 @@ class TheRunnersSteps(unittest.TestCase):
                     self.assertTrue(self.runners(name))
 
     def test_a_step_that_judges_the_change_is_its_own(self):
-        for name in ("Run npm ci", "Run npm run lint", "Run npm run build", "Start the browsers",
-                     "The npm package.json declares", "Fetch the Gradle distribution",
-                     "The suite, whole or one slice", "Install, refusing a deprecated package",
-                     "Install the pinned jscpd and measure each slice"):
+        for name in (
+            "Run npm ci",
+            "Run npm run lint",
+            "Run npm run build",
+            "Start the browsers",
+            "The npm package.json declares",
+            "Fetch the Gradle distribution",
+            "The suite, whole or one slice",
+            "Install, refusing a deprecated package",
+            "Install the pinned jscpd and measure each slice"
+        ):
             with self.subTest(name):
                 self.assertIn(name, self.steps)
                 self.assertFalse(self.runners(name))
 
     def test_the_step_that_judges_the_manifests_commit_is_its_own(self):
         # A harness sync renames the step, and this suite runs on the tree before it and on the tree after.
-        names = self.steps & {"Fetch the payload the manifest names",
-                              "The manifest names a commit of the harness's main"}
+        names = self.steps & {
+            "Fetch the payload the manifest names",
+            "The manifest names a commit of the harness's main"}
         self.assertTrue(names)
         for name in names:
             with self.subTest(name):

@@ -30,10 +30,12 @@ def _check_ignore(root, flags, relatives):
     holding a newline would otherwise break a record in two.
     """
     done = subprocess.run(
-        ["git", "-c", "core.excludesFile=", "check-ignore", *flags,
-         "-z", "--stdin"],
-        cwd=str(root), input="\0".join(relatives),
-        capture_output=True, text=True, encoding="utf-8",
+        ["git", "-c", "core.excludesFile=", "check-ignore", *flags, "-z", "--stdin"],
+        cwd=str(root),
+        input="\0".join(relatives),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     # 1 is "nothing matched", which is an answer. Anything else is not.
     if done.returncode not in (0, 1):
@@ -80,10 +82,8 @@ def _root_only_repo(root):
     holder = tempfile.TemporaryDirectory()
     atexit.register(holder.cleanup)
     scratch = Path(holder.name)
-    subprocess.run(["git", "init", "-q"], cwd=str(scratch), check=True,
-                   capture_output=True)
-    Path(scratch, ROOT_IGNORE).write_text(text, encoding="utf-8",
-                                          newline="\n")
+    subprocess.run(["git", "init", "-q"], cwd=str(scratch), check=True, capture_output=True)
+    Path(scratch, ROOT_IGNORE).write_text(text, encoding="utf-8", newline="\n")
     _ROOT_ONLY_REPOS[text] = scratch
     return scratch
 
@@ -230,8 +230,7 @@ class GitIsReallyBeingAsked(unittest.TestCase):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
-        subprocess.run(["git", "init", "-q"], cwd=str(self.root), check=True,
-                       capture_output=True)
+        subprocess.run(["git", "init", "-q"], cwd=str(self.root), check=True, capture_output=True)
 
     def write(self, relative, text):
         path = self.root / relative
@@ -240,13 +239,11 @@ class GitIsReallyBeingAsked(unittest.TestCase):
 
     def test_an_ignored_path_reports_the_file_that_decided_it(self):
         self.write(".gitignore", "state/\n")
-        self.assertEqual({f"state/{PROBE}": ".gitignore"},
-                         deciders(self.root, [f"state/{PROBE}"]))
+        self.assertEqual({f"state/{PROBE}": ".gitignore"}, deciders(self.root, [f"state/{PROBE}"]))
 
     def test_a_nested_file_is_reported_as_the_decider(self):
         self.write("state/.gitignore", "*\n")
-        self.assertEqual({f"state/{PROBE}": "state/.gitignore"},
-                         deciders(self.root, [f"state/{PROBE}"]))
+        self.assertEqual({f"state/{PROBE}": "state/.gitignore"}, deciders(self.root, [f"state/{PROBE}"]))
 
     def test_an_unignored_path_is_absent(self):
         self.write(".gitignore", "other/\n")
@@ -262,10 +259,8 @@ class GitIsReallyBeingAsked(unittest.TestCase):
     def test_several_paths_come_back_from_one_call(self):
         self.write(".gitignore", "one/\n")
         self.write("two/.gitignore", "*\n")
-        decided = deciders(self.root, [f"one/{PROBE}", f"two/{PROBE}",
-                                       f"three/{PROBE}"])
-        self.assertEqual({f"one/{PROBE}": ".gitignore",
-                          f"two/{PROBE}": "two/.gitignore"}, decided)
+        decided = deciders(self.root, [f"one/{PROBE}", f"two/{PROBE}", f"three/{PROBE}"])
+        self.assertEqual({f"one/{PROBE}": ".gitignore", f"two/{PROBE}": "two/.gitignore"}, decided)
 
     def test_an_empty_request_asks_nothing(self):
         self.assertEqual({}, deciders(self.root, []))
@@ -281,8 +276,7 @@ class GitIsReallyBeingAsked(unittest.TestCase):
         # The positive half of the case above: `other` really is ignored, so
         # dropping the negation must not drop it too.
         self.write(".gitignore", "*\n!keep\n")
-        self.assertEqual({"other": ".gitignore"},
-                         deciders(self.root, ["keep", "other"]))
+        self.assertEqual({"other": ".gitignore"}, deciders(self.root, ["keep", "other"]))
 
     def test_the_root_file_is_asked_where_nothing_can_outrank_it(self):
         # The control on `root_only_hides`: a rule that matches, and one that
@@ -290,8 +284,7 @@ class GitIsReallyBeingAsked(unittest.TestCase):
         self.write(".gitignore", "/state/\n")
         (self.root / "state").mkdir()
         (self.root / "other").mkdir()
-        self.assertEqual({"state"},
-                         root_only_hides(self.root, ["state", "other"]))
+        self.assertEqual({"state"}, root_only_hides(self.root, ["state", "other"]))
 
     def test_a_directory_that_need_not_exist_spells_its_own_slash(self):
         # `check-ignore` cannot tell that a path it cannot see is a
@@ -326,8 +319,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         holder = tempfile.TemporaryDirectory()
         self.addCleanup(holder.cleanup)
         self.root = Path(holder.name)
-        subprocess.run(["git", "init", "-q"], cwd=str(self.root), check=True,
-                       capture_output=True)
+        subprocess.run(["git", "init", "-q"], cwd=str(self.root), check=True, capture_output=True)
 
     def write(self, relative, text):
         path = self.root / relative
@@ -344,17 +336,13 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
                 holder = tempfile.TemporaryDirectory()
                 self.addCleanup(holder.cleanup)
                 root = Path(holder.name)
-                subprocess.run(["git", "init", "-q"], cwd=str(root),
-                               check=True, capture_output=True)
+                subprocess.run(["git", "init", "-q"], cwd=str(root), check=True, capture_output=True)
                 state = root / "state"
                 state.mkdir()
-                (state / ".gitignore").write_text(spelling + "\n",
-                                                  encoding="utf-8", newline="\n")
+                (state / ".gitignore").write_text(spelling + "\n", encoding="utf-8", newline="\n")
                 for name in ("top.txt", "endsz"):
-                    (state / name).write_text("x\n", encoding="utf-8",
-                                              newline="\n")
-                self.assertEqual([("state", "state/.gitignore")],
-                                 hidden_from_git_only(root))
+                    (state / name).write_text("x\n", encoding="utf-8", newline="\n")
+                self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(root))
 
     def test_a_rule_that_only_looks_universal_is_not_a_finding(self):
         # `*[!zzz]` was in the blanket set at round 4, on a measurement that
@@ -402,43 +390,37 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         self.write("state/.gitignore", "*/\n")
         self.write("state/top.txt", "x\n")
         (self.root / "state" / "sub").mkdir()
-        self.assertEqual([("state/sub", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state/sub", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_it_is_found_below_the_top_level(self):
         # `.superpowers/sdd/` is this shape: the nested file sits one level
         # down, and the directory above it holds nothing else.
         self.write("tools/sdd/.gitignore", "*\n")
-        self.assertEqual([("tools/sdd", "tools/sdd/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("tools/sdd", "tools/sdd/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_negation_that_re_admits_nothing_is_still_a_finding(self):
         # Measured: `*` then `!child/file` leaves the file matched by `*`,
         # because git cannot re-include under an excluded parent.
         self.write("state/.gitignore", "*\n!child/file\n")
-        self.assertEqual([("state", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_later_positive_rule_re_excludes_a_negated_name(self):
         # Measured: `keep` is matched by line 3, not by the `!keep` above it.
         self.write("state/.gitignore", "*\n!keep\nkeep\n")
-        self.assertEqual([("state", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_ordering_is_gits_to_get_right(self):
         # The round-1 finding. Nothing here reads the order — git does.
         self.write(".gitignore", "state/\n!state/\n")
         self.write("state/.gitignore", "*\n")
-        self.assertEqual([("state", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_whitespace_is_gits_to_get_right(self):
         # The round-2 finding. An indented root rule excludes nothing, so the
         # nested file decides and the directory is reported.
         self.write(".gitignore", " state/\n")
         self.write("state/.gitignore", "*\n")
-        self.assertEqual([("state", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_root_rule_matching_only_the_probe_does_not_prune(self):
         # Copilot round 7. `zz-*` matches the probe's name at any depth and
@@ -447,8 +429,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         # about the directory now; the probe only ever raises a finding.
         self.write(".gitignore", "zz-*\n")
         self.write("state/inner/.gitignore", "*\n")
-        self.assertEqual([("state/inner", "state/inner/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state/inner", "state/inner/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_parent_rule_hiding_a_directory_is_a_finding(self):
         # The other half of asking about the directory itself: a nested file
@@ -458,8 +439,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         # nothing else reaches. The case above is the one that discriminates.
         self.write("state/.gitignore", "sub/\n")
         (self.root / "state" / "sub").mkdir(parents=True)
-        self.assertEqual([("state/sub", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state/sub", "state/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_negated_probe_does_not_hide_the_subtree_under_it(self):
         # Copilot round 6 at the level that matters. A root rule hides
@@ -469,8 +449,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         # nested file below it was never reached.
         self.write(".gitignore", "*\n!state\n!state/**\n")
         self.write("state/inner/.gitignore", "*\n")
-        self.assertEqual([("state/inner", "state/inner/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state/inner", "state/inner/.gitignore")], hidden_from_git_only(self.root))
 
     def test_the_git_directory_is_never_walked(self):
         self.write(".git/modules/thing/.gitignore", "*\n")
@@ -484,8 +463,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         self.write("app/generated.json", "{}\n")
         self.write("app/kept.txt", "x\n")
         self.assertEqual([], hidden_from_git_only(self.root))
-        self.assertEqual([("app/generated.json", "app/.gitignore")],
-                         files_hidden_from_git_only(self.root))
+        self.assertEqual([("app/generated.json", "app/.gitignore")], files_hidden_from_git_only(self.root))
 
     def test_a_root_covered_file_is_not_a_file_finding(self):
         # The fix clears it: the root file reaches the same path, so the two
@@ -505,8 +483,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         self.write("state/.gitignore", "*\n")
         self.write("state/one.txt", "x\n")
         self.write("state/two.txt", "x\n")
-        self.assertEqual([("state", "state/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("state", "state/.gitignore")], hidden_from_git_only(self.root))
         self.assertEqual([], files_hidden_from_git_only(self.root))
 
     def test_a_directly_ignored_directory_is_never_entered(self):
@@ -536,7 +513,8 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         self.assertIn("vendor", asked)
         # And stopped there.
         self.assertEqual(
-            [], [path for path in asked if path.startswith("vendor/")],
+            [],
+            [path for path in asked if path.startswith("vendor/")],
             "the walk entered a directory the root file covers")
 
     def test_a_file_the_root_file_hides_is_never_a_finding(self):
@@ -554,8 +532,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         # The same tree with nothing covering it, so the case above is about
         # the rule rather than about the walk failing to look.
         self.write(".gitignore", "\n")
-        self.assertEqual([("vendor/pkg", "vendor/pkg/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("vendor/pkg", "vendor/pkg/.gitignore")], hidden_from_git_only(self.root))
 
     def test_a_root_rule_clears_a_finding_a_nested_file_still_decides(self):
         # The defect the native trees found, in the smallest tree that shows
@@ -566,8 +543,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         self.write(".gitignore", "/outer/state/\n")
         self.write("outer/.gitignore", "state/\n")
         self.write("outer/state/top.txt", "x\n")
-        self.assertEqual({"outer/state": "outer/.gitignore"},
-                         deciders(self.root, ["outer/state"]))
+        self.assertEqual({"outer/state": "outer/.gitignore"}, deciders(self.root, ["outer/state"]))
         self.assertEqual([], hidden_from_git_only(self.root))
 
     def test_the_same_tree_without_the_root_rule_is_a_finding(self):
@@ -575,8 +551,7 @@ class TheGateSeesEveryWayGitCanHideADirectory(unittest.TestCase):
         # gate having stopped looking at nested files altogether.
         self.write("outer/.gitignore", "state/\n")
         self.write("outer/state/top.txt", "x\n")
-        self.assertEqual([("outer/state", "outer/.gitignore")],
-                         hidden_from_git_only(self.root))
+        self.assertEqual([("outer/state", "outer/.gitignore")], hidden_from_git_only(self.root))
 
 
 class NothingInThisCheckoutHidesFromGitAlone(unittest.TestCase):
@@ -589,7 +564,8 @@ class NothingInThisCheckoutHidesFromGitAlone(unittest.TestCase):
     def test_no_directory_is_hidden_from_git_and_read_by_the_index(self):
         findings = hidden_from_git_only(ROOT)
         self.assertEqual(
-            [], findings,
+            [],
+            findings,
             "each of these is hidden from git by the ignore file named beside "
             "it, which the code index does not read. Add it to the root "
             ".gitignore (blueprint-frontend#53).",
@@ -603,7 +579,8 @@ class NothingInThisCheckoutHidesFromGitAlone(unittest.TestCase):
         # foot of this file exists for.
         findings = files_hidden_from_git_only(ROOT)
         self.assertEqual(
-            [], findings,
+            [],
+            findings,
             "each of these is a file hidden from git by the ignore file named "
             "beside it, which the code index reads. Add it to the root "
             ".gitignore (blueprint-frontend#53).",
@@ -683,15 +660,13 @@ class TheNativeGeneratedTreesAreCoveredAtTheRoot(unittest.TestCase):
     def test_the_root_file_hides_every_generated_native_tree(self):
         # The whole set in one assertion, so a line dropped from the root
         # file fails here and names itself.
-        self.assertEqual(set(self.GENERATED),
-                         root_only_hides(ROOT, list(self.GENERATED)))
+        self.assertEqual(set(self.GENERATED), root_only_hides(ROOT, list(self.GENERATED)))
 
     def test_the_root_file_hides_every_generated_native_file(self):
         # No trailing slash and none wanted: these are files, and
         # `check-ignore` answers for a path it cannot see as long as the rule
         # does not end in one.
-        self.assertEqual(set(self.GENERATED_FILES),
-                         root_only_hides(ROOT, list(self.GENERATED_FILES)))
+        self.assertEqual(set(self.GENERATED_FILES), root_only_hides(ROOT, list(self.GENERATED_FILES)))
 
 
 class TheSigningMaterialIsCoveredAtTheRoot(unittest.TestCase):
@@ -716,8 +691,7 @@ class TheSigningMaterialIsCoveredAtTheRoot(unittest.TestCase):
     )
 
     def test_the_root_file_hides_every_signing_file_and_the_release_environment(self):
-        self.assertEqual(set(self.RELEASE_FILES),
-                         root_only_hides(ROOT, list(self.RELEASE_FILES)))
+        self.assertEqual(set(self.RELEASE_FILES), root_only_hides(ROOT, list(self.RELEASE_FILES)))
 
 
 class GradlewBatStaysCrlf(unittest.TestCase):
@@ -726,8 +700,12 @@ class GradlewBatStaysCrlf(unittest.TestCase):
     def test_bat_and_cmd_files_are_checked_out_crlf(self):
         for path in ("android/gradlew.bat", "x/run.cmd"):
             with self.subTest(path=path):
-                done = subprocess.run(["git", "check-attr", "eol", path], cwd=str(ROOT),
-                                      capture_output=True, text=True, check=True)
+                done = subprocess.run(
+                    ["git", "check-attr", "eol", path],
+                    cwd=str(ROOT),
+                    capture_output=True,
+                    text=True,
+                    check=True)
                 self.assertTrue(done.stdout.strip().endswith("eol: crlf"), done.stdout)
 
 

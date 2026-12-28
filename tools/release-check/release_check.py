@@ -108,9 +108,7 @@ def placeholder_files(roots):
 
 # Each closes where a browser closes it, so no live script hides past an end it would take.
 COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)", re.S)
-META = re.compile(
-    r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']Content-Security-Policy[\"'][^>]*>", re.I
-)
+META = re.compile(r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']Content-Security-Policy[\"'][^>]*>", re.I)
 CONTENT = re.compile(r"\bcontent\s*=\s*(\"([^\"]*)\"|'([^']*)')", re.I)
 SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script(?=[\s/>])[^>]*>", re.I | re.S)
 SRC = re.compile(r"\bsrc\s*=", re.I)
@@ -184,11 +182,12 @@ def run(argv, environ):
             raise Unreadable(f"cannot read {argv[1]}: {error}") from error
         refused, stale = csp_mismatch(html)
         for body in refused:
-            print(f"::error::an inline script the policy does not admit, {sha256(body)}: "
-                  f"{body[:80]!r}", file=sys.stderr)
+            print(
+                f"::error::an inline script the policy does not admit, {sha256(body)}: "
+                f"{body[:80]!r}",
+                file=sys.stderr)
         for digest in stale:
-            print(f"::error::the policy admits {digest}, which no inline script has",
-                  file=sys.stderr)
+            print(f"::error::the policy admits {digest}, which no inline script has", file=sys.stderr)
         if not refused and not stale:
             print(f"every inline script in {argv[1]} is one its policy admits, and no other")
         return 1 if refused or stale else 0
