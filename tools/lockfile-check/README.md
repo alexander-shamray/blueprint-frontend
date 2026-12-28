@@ -21,7 +21,8 @@ What npm installs follows from more than the entries, so three rules read
 around them (#1032):
 
 - **An `npm-shrinkwrap.json` beside the lockfile is refused**, whatever it
-  holds: npm reads it in place of `package-lock.json`.
+  holds: npm reads it in place of `package-lock.json`. Its name counts in any
+  case, since a developer's filesystem may not tell the spellings apart.
 - **A dependency is a range.** In every entry, the root's included, and in the
   `package.json` beside the lockfile, each spec under `dependencies`,
   `devDependencies`, `optionalDependencies` and `peerDependencies` is a range of
