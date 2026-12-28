@@ -104,6 +104,9 @@ const demo: CurrentUser = {
   expiresAt: 0,
 };
 
+/** Signed in and holding nothing, as whoever a permission's route refuses. */
+const shopper: CurrentUser = { ...demo, permissions: [] };
+
 /** Finds the `ion-button` whose visible text matches `label` exactly. */
 function findButton(fixture: ComponentFixture<AccountPage>, label: string): HTMLElement {
   const button = [...fixture.nativeElement.querySelectorAll('ion-button')].find(
@@ -288,11 +291,31 @@ describe('AccountPage', () => {
   });
 
   it('renders the permission a refused route needed', () => {
-    const { fixture } = mount(demo, true, 'catalog:write');
+    const { fixture } = mount(shopper, true, 'catalog:write');
 
     expect(fixture.componentInstance.denied()).toBe('catalog:write');
     expect(fixture.nativeElement.textContent).toContain('Route refused');
     expect(deniedCode(fixture)).toBe('catalog:write');
+  });
+
+  it('asks a visitor refused by a permission to sign in, and says nothing of an account', async () => {
+    const { fixture, session } = mount(null, true, 'catalog:write');
+    const text = () => fixture.nativeElement.textContent;
+    expect(text()).toContain('That page needs a permission, so it needs you to be signed in.');
+    expect(text()).not.toContain('this account does not hold');
+
+    session.set(shopper);
+    fixture.detectChanges();
+    expect(deniedCode(fixture)).toBe('catalog:write');
+  });
+
+  it('drops the refusal once the account holds the permission, though the query param remains', () => {
+    const { fixture, session } = mount(null, true, 'catalog:write');
+
+    session.set(demo);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Route refused');
   });
 
   it('names no permission a link supplied that the client does not know', () => {
@@ -307,7 +330,7 @@ describe('AccountPage', () => {
   it('follows a later refusal on the same cached instance', async () => {
     // Pushed to a page already built, as Ionic's cached tab is. A snapshot read
     // would still show the first value (client-architecture.md §12).
-    const { fixture, queryParams } = mount(demo, true, 'catalog:write');
+    const { fixture, queryParams } = mount(shopper, true, 'catalog:write');
 
     queryParams.next(convertToParamMap({ denied: 'orders:cancel' }));
     await fixture.whenStable();
@@ -890,6 +913,22 @@ describe('AccountPage', () => {
       late.next(savedHome);
 
       expect(remove).toHaveBeenCalledOnce();
+      expect(fixture.componentInstance.savedAddress()).toBeNull();
+    });
+
+    it('drops a read sent while the forget was out, which may hold the forgotten address', async () => {
+      const { fixture, read, remove } = mount(demo, true, undefined, savedHome);
+      await fixture.whenStable();
+      const forgotten = new Subject<void>();
+      remove.mockReturnValueOnce(forgotten);
+      fixture.componentInstance.forgetAddress();
+      const late = new Subject<Address | null>();
+      read.mockReturnValueOnce(late);
+      fixture.componentInstance.ionViewWillEnter();
+
+      forgotten.next();
+      late.next(savedHome);
+
       expect(fixture.componentInstance.savedAddress()).toBeNull();
     });
 
