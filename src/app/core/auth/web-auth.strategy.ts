@@ -68,6 +68,12 @@ export class WebAuthStrategy extends AuthService {
   /** When the held token ends by this device's clock; null when it does not say. */
   private endsAt: number | null = null;
 
+  /** When the renewal falls due by the wall clock, which runs on while a sleeping machine's timer may not. */
+  private renewalDueAt: number | null = null;
+
+  /** The silent renewal in flight, which every caller joins: a second would replace its nonce and verifier. */
+  private renewing: Promise<void> | null = null;
+
   /** Startup found no authorization endpoint, so `signIn()` has to load discovery first. */
   private discoveryFailed = false;
 
@@ -80,7 +86,16 @@ export class WebAuthStrategy extends AuthService {
     // that opened this one could post `login_required` and end the session. Capturing,
     // and here before any renewal, this one runs first (client-architecture.md §2).
     window.addEventListener('message', dropForeignMessage, { capture: true });
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('message', dropForeignMessage, { capture: true }));
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') this.renewIfDue();
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('online', onReturn);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('message', dropForeignMessage, { capture: true });
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('online', onReturn);
+    });
   }
 
   async initialize(): Promise<void> {
@@ -136,12 +151,22 @@ export class WebAuthStrategy extends AuthService {
       await this.oauth.loadDiscoveryDocument();
       this.discoveryFailed = false;
     }
+
+    const refused = this.token();
+    if (refused !== null) {
+      // The redirect loses whatever the page holds, so a session the realm still
+      // knows is renewed in place and the caller sends again.
+      await this.renew();
+      const renewed = this.token();
+      if (renewed !== null && renewed !== refused) return;
+      this.endInMemory();
+    }
+
     this.oauth.initCodeFlow();
   }
 
   async signOut(): Promise<void> {
-    this.clearRenewal();
-    this.token.set(null);
+    this.endInMemory();
     // Ends the Keycloak session too. With only the local one ended, the next
     // sign-in succeeds without a prompt, as if the sign-out had not worked.
     this.oauth.logOut();
@@ -149,6 +174,12 @@ export class WebAuthStrategy extends AuthService {
 
   accessToken(): string | null {
     return this.token();
+  }
+
+  override renewal(): Promise<void> | null {
+    this.renewIfDue();
+    // A token with life left goes out as it is, while its renewal runs beside it.
+    return this.lifeLeftMs() > 0 ? null : this.renewing;
   }
 
   user(): Signal<CurrentUser | null> {
@@ -179,14 +210,31 @@ export class WebAuthStrategy extends AuthService {
     const lifeLeftMs = this.lifeLeftMs();
     if (lifeLeftMs <= 0) return;
 
-    this.renewalTimer = setTimeout(() => void this.renew(), lifeLeftMs * WebAuthStrategy.RENEW_AT);
+    const delayMs = lifeLeftMs * WebAuthStrategy.RENEW_AT;
+    this.renewalDueAt = Date.now() + delayMs;
+    this.renewalTimer = setTimeout(() => this.renewOnline(), delayMs);
+  }
+
+  private renewIfDue(): void {
+    if (this.renewalDueAt !== null && Date.now() >= this.renewalDueAt) this.renewOnline();
+  }
+
+  /** Offline, a renewal could only time out and end the session, so it stays due until the network returns. */
+  private renewOnline(): void {
+    if (navigator.onLine) void this.renew();
   }
 
   private lifeLeftMs(): number {
     return this.token() === null || this.endsAt === null ? 0 : this.endsAt - Date.now();
   }
 
-  private async renew(): Promise<void> {
+  private renew(): Promise<void> {
+    this.clearRenewal();
+    this.renewing ??= this.renewSilently().finally(() => (this.renewing = null));
+    return this.renewing;
+  }
+
+  private async renewSilently(): Promise<void> {
     try {
       // Not `refreshToken()`, which needs a refresh token this realm never
       // issues the web. The library documents `silentRefresh()` as being for
@@ -194,12 +242,15 @@ export class WebAuthStrategy extends AuthService {
       // flow, PKCE included.
       await this.oauth.silentRefresh();
       const token = this.oauth.getAccessToken();
-      if (token) this.adopt(token);
+      // The realm's session may be somebody else's by now, signed in from another
+      // tab, and a request waiting on this renewal would go out as theirs.
+      if (token && decodeUser(token)?.subject === this.currentUser()?.subject) this.adopt(token);
+      else this.endInMemory();
     } catch (failure: unknown) {
       if (WebAuthStrategy.refusedByRealm(failure)) {
         // A retry would be refused as well. With the token dropped, the next
         // protected action prompts an interactive sign-in.
-        this.token.set(null);
+        this.endInMemory();
         return;
       }
       // A timeout or a failed exchange says nothing against the token still in
@@ -209,7 +260,7 @@ export class WebAuthStrategy extends AuthService {
         this.scheduleRenewal();
         return;
       }
-      this.token.set(null);
+      this.endInMemory();
     }
   }
 
@@ -232,8 +283,14 @@ export class WebAuthStrategy extends AuthService {
     return typeof error === 'string' && WebAuthStrategy.REFUSALS.has(error);
   }
 
+  private endInMemory(): void {
+    this.clearRenewal();
+    this.token.set(null);
+  }
+
   private clearRenewal(): void {
     if (this.renewalTimer !== null) clearTimeout(this.renewalTimer);
     this.renewalTimer = null;
+    this.renewalDueAt = null;
   }
 }

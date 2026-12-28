@@ -48,7 +48,30 @@ describe('WebAuthStrategy', () => {
     strategy = TestBed.inject(WebAuthStrategy);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    // Drops the strategy's page listeners, which would answer the next case's events.
+    TestBed.resetTestingModule();
+  });
+
+  const tokenFor = (sub: string, life = 300) => {
+    const iat = Math.floor(Date.now() / 1000);
+    return jwt({ preferred_username: sub, sub, iat, exp: iat + life });
+  };
+
+  /** Signs `a` in, then moves the clock and fires no timer, as over a laptop's sleep. */
+  const asleepFor = async (ms: number) => {
+    oauth.token = tokenFor('a');
+    await strategy.initialize();
+    vi.setSystemTime(Date.now() + ms);
+  };
+
+  const renewsAs = (sub: string) =>
+    oauth.silentRefresh.mockImplementationOnce(async () => {
+      oauth.token = tokenFor(sub);
+      return undefined;
+    });
 
   it('adopts the token and exposes its claims', async () => {
     oauth.token = jwt({
@@ -193,6 +216,94 @@ describe('WebAuthStrategy', () => {
     await vi.advanceTimersByTimeAsync(225_000);
 
     expect(strategy.accessToken()).toBeNull();
+  });
+
+  it('renews on becoming visible once the renewal point has passed with the timer not fired', async () => {
+    await asleepFor(10 * 60_000);
+    renewsAs('a');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await strategy.renewal();
+
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+    expect(strategy.accessToken()).toBe(oauth.token);
+    // The late timer went with the renewal that overtook it.
+    await vi.advanceTimersByTimeAsync(225_000 - 1_000);
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('renews nothing on becoming visible before the renewal point', async () => {
+    await asleepFor(60_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(oauth.silentRefresh).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session while offline, and renews when the network returns', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await asleepFor(10 * 60_000);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(225_000);
+    expect(strategy.renewal()).toBeNull();
+    expect(oauth.silentRefresh).not.toHaveBeenCalled();
+    expect(strategy.user()()?.subject).toBe('a');
+
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('has a request wait for the renewal of an expired token, one renewal for all of them', async () => {
+    await asleepFor(10 * 60_000);
+    renewsAs('a');
+
+    await Promise.all([strategy.renewal(), strategy.renewal()]);
+
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+    expect(strategy.accessToken()).toBe(oauth.token);
+    expect(strategy.renewal()).toBeNull();
+  });
+
+  it('starts an overdue renewal at a request, which does not wait while its token still lives', async () => {
+    await asleepFor(250_000);
+    expect(strategy.renewal()).toBeNull();
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('ends the session when the realm renews it as somebody else', async () => {
+    await asleepFor(10 * 60_000);
+    renewsAs('b');
+
+    await strategy.renewal();
+
+    expect(strategy.accessToken()).toBeNull();
+  });
+
+  it('settles a sign-in by a silent renewal, with no sign-in page, when somebody is signed in', async () => {
+    await asleepFor(10 * 60_000);
+    renewsAs('a');
+
+    await strategy.signIn();
+
+    expect(strategy.accessToken()).toBe(oauth.token);
+    expect(oauth.initCodeFlow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['refuses the renewal', () => oauth.silentRefresh.mockRejectedValueOnce(answered('login_required'))],
+    ['cannot be reached', () => oauth.silentRefresh.mockRejectedValueOnce(new Error('offline'))],
+    ['answers for somebody else', () => renewsAs('b')],
+  ])('opens the sign-in page, holding no token, when the realm %s', async (_, realm) => {
+    oauth.token = tokenFor('a');
+    await strategy.initialize();
+    realm();
+
+    await strategy.signIn();
+
+    expect(oauth.silentRefresh).toHaveBeenCalledOnce();
+    expect(oauth.initCodeFlow).toHaveBeenCalledOnce();
+    // `ReplayOnce` sends again for the subject refused, and the page is leaving.
+    expect(strategy.user()()).toBeNull();
   });
 
   it('ends the Keycloak session on sign-out, not just the local one', async () => {

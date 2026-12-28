@@ -6,7 +6,10 @@ import { AuthService } from './auth.service';
 import { authInterceptor } from './auth.interceptor';
 
 class StubAuth {
-  accessToken = () => 'the-token';
+  token = 'the-token';
+  renewing: Promise<void> | null = null;
+  accessToken = () => this.token;
+  renewal = () => this.renewing;
 }
 
 describe('authInterceptor', () => {
@@ -34,6 +37,30 @@ describe('authInterceptor', () => {
     expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.headers.get('Authorization')).toBe(
       'Bearer the-token',
     );
+  });
+
+  it('holds a gateway request for a renewal, and sends it with the renewed token', async () => {
+    const auth = TestBed.inject(AuthService) as unknown as StubAuth;
+    let renewed!: () => void;
+    auth.renewing = new Promise((resolve) => (renewed = resolve));
+
+    http.get('http://localhost:5000/api/v1/orders').subscribe();
+    controller.expectNone('http://localhost:5000/api/v1/orders');
+
+    auth.token = 'renewed';
+    renewed();
+    await auth.renewing;
+    await Promise.resolve();
+
+    expect(controller.expectOne('http://localhost:5000/api/v1/orders').request.headers.get('Authorization')).toBe(
+      'Bearer renewed',
+    );
+  });
+
+  it('does not hold a request to Keycloak, which the renewal itself waits for', () => {
+    (TestBed.inject(AuthService) as unknown as StubAuth).renewing = new Promise(() => undefined);
+    http.get('http://localhost:8080/realms/commerce/protocol/openid-connect/token').subscribe();
+    controller.expectOne('http://localhost:8080/realms/commerce/protocol/openid-connect/token');
   });
 
   it('attaches nothing to the Keycloak host', () => {
