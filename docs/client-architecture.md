@@ -3439,9 +3439,9 @@ same changes. The other commands carry no id, being convergent.
 the packer could see, and over other lines they are another statement. A new
 revision or a claim by somebody else drops them, and the page says so. Changes
 that turn up as the proposal go without a word, because the proposal shows them.
-A claim that only lapsed moved nothing and keeps them. The ticks go, and an open
-Packed question with them, only when somebody else takes the order, whose bag
-they do not count (#1003).
+A claim that only lapsed moved nothing and keeps them. A claim by somebody else
+clears the ticks and an open Packed question too, since the ticks do not count
+that packer's bag (#1003). A new revision closes the question and keeps the ticks.
 
 **Whether the customer is asked is the platform's answer.** The client words its
 button by the substitution policy and the line's bound, and sends the same
