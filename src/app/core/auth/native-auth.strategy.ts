@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, Signal, computed, inject, signal } from '@angular/core';
-import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
@@ -44,15 +44,56 @@ export interface AppActiveEvents {
 }
 
 export const SECURE_STORAGE = new InjectionToken<SecureStore>('SECURE_STORAGE', {
-  factory: (): SecureStore => ({
-    // getItem/setItem/removeItem, not get/set/remove: the plugin's `get`
-    // parses ISO-8601-looking strings back into Date objects, and an opaque
-    // credential has to come back exactly as it was stored.
-    get: (key) => SecureStorage.getItem(key),
-    set: (key, value) => SecureStorage.setItem(key, value),
-    remove: (key) => SecureStorage.removeItem(key),
-  }),
+  factory: (): SecureStore => adaptSecureStorage(SecureStorage),
 });
+
+/** The three members of `@aparajita/capacitor-secure-storage` the adapter drives. */
+export interface SecureStoragePlugin {
+  getItem(key: string): Promise<string | null>;
+  set(key: string, data: string, convertDate: boolean, sync: boolean, access: KeychainAccess): Promise<void>;
+  removeItem(key: string): Promise<void>;
+}
+
+/**
+ * The plugin's default Keychain access lets an encrypted backup carry the
+ * session to another device, so every write names one that stays on this device
+ * (client-architecture.md §15). Only `set` takes an access, and it stores JSON.
+ */
+export function adaptSecureStorage(plugin: SecureStoragePlugin): SecureStore {
+  const write = (key: string, value: string): Promise<void> =>
+    plugin.set(key, value, false, false, KeychainAccess.whenUnlockedThisDeviceOnly);
+
+  return {
+    get: async (key) => {
+      // `getItem`, because `get` throws on an entry that is not JSON, which is
+      // what an entry under the default access is.
+      const raw = await plugin.getItem(key);
+      if (!raw) return raw;
+      const value = parseJsonString(raw);
+      if (value !== null) return value;
+
+      try {
+        await write(key, raw);
+      } catch {
+        // The token read is still good, and an entry left in the old form is
+        // moved by the next read or replaced by the next rotation.
+      }
+      return raw;
+    },
+    set: write,
+    remove: (key) => plugin.removeItem(key),
+  };
+}
+
+/** The string `raw` encodes, or null where it is not a JSON string. */
+function parseJsonString(raw: string): string | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export const SYSTEM_BROWSER = new InjectionToken<SystemBrowser>('SYSTEM_BROWSER', {
   factory: (): SystemBrowser => adaptBrowser(Browser, Capacitor.getPlatform()),
@@ -239,7 +280,9 @@ export class NativeAuthStrategy extends AuthService {
 
       await this.appActive.onActive(() => this.renewIfDue());
 
-      const stored = await this.secure.get(REFRESH_TOKEN_KEY);
+      // Queued, because the read may write the entry back, and must not put it
+      // over a token rotated or removed meanwhile.
+      const stored = await this.serialize(() => this.secure.get(REFRESH_TOKEN_KEY));
       if (stored) {
         this.held.set(true);
         await this.renewNow();

@@ -1,10 +1,12 @@
 import { webcrypto } from 'node:crypto';
 import { TestBed } from '@angular/core/testing';
+import { KeychainAccess } from '@aparajita/capacitor-secure-storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '@core/config/environment';
 import { RealmSessionNotEnded } from './auth.service';
 import {
   adaptBrowser,
+  adaptSecureStorage,
   APP_ACTIVE_EVENTS,
   CLOSE_EVENT_BOUND_MS,
   NativeAuthStrategy,
@@ -1444,6 +1446,95 @@ function finishLaterOnClose(plugin: ReturnType<typeof fakeBrowserPlugin>, delayM
   });
 }
 
+/** Stands in for the plugin: `set` stores JSON under the access named, as the real one does. */
+function fakeSecureStoragePlugin() {
+  const entries = new Map<string, { data: string; access: KeychainAccess }>();
+  return {
+    entries,
+    getItem: vi.fn(async (key: string) => entries.get(key)?.data ?? null),
+    set: vi.fn(async (key: string, data: string, _convertDate: boolean, _sync: boolean, access: KeychainAccess) => {
+      entries.set(key, { data: JSON.stringify(data), access });
+    }),
+    removeItem: vi.fn(async (key: string) => void entries.delete(key)),
+  };
+}
+
+describe('adaptSecureStorage', () => {
+  const moved = { data: '"refresh-1"', access: KeychainAccess.whenUnlockedThisDeviceOnly };
+  let plugin: ReturnType<typeof fakeSecureStoragePlugin>;
+
+  beforeEach(() => {
+    plugin = fakeSecureStoragePlugin();
+  });
+
+  /** An entry as `setItem` left it: the bare token under the plugin's default access. */
+  function storeOldForm(token: string): void {
+    plugin.entries.set(REFRESH_TOKEN_KEY, { data: token, access: KeychainAccess.whenUnlocked });
+  }
+
+  it('writes under a this-device-only access, outside iCloud, and reads the same string back', async () => {
+    const store = adaptSecureStorage(plugin);
+
+    await store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+
+    expect(plugin.set).toHaveBeenCalledExactlyOnceWith(
+      REFRESH_TOKEN_KEY,
+      'refresh-1',
+      false,
+      false,
+      KeychainAccess.whenUnlockedThisDeviceOnly,
+    );
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('refresh-1');
+    expect(plugin.set).toHaveBeenCalledOnce();
+  });
+
+  it('reads a token in the old form as it is, and moves it once', async () => {
+    storeOldForm('refresh-1');
+    const store = adaptSecureStorage(plugin);
+
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('refresh-1');
+    expect(plugin.entries.get(REFRESH_TOKEN_KEY)).toEqual(moved);
+
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('refresh-1');
+    expect(plugin.set).toHaveBeenCalledOnce();
+  });
+
+  it('takes an old token that happens to parse as JSON, but not as a string, for the token', async () => {
+    storeOldForm('12345');
+
+    await expect(adaptSecureStorage(plugin).get(REFRESH_TOKEN_KEY)).resolves.toBe('12345');
+  });
+
+  it('still returns an old token whose move fails, and moves it on the next read', async () => {
+    storeOldForm('refresh-1');
+    plugin.set.mockRejectedValueOnce(new Error('keychain is locked'));
+    const store = adaptSecureStorage(plugin);
+
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('refresh-1');
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('refresh-1');
+
+    expect(plugin.entries.get(REFRESH_TOKEN_KEY)).toEqual(moved);
+  });
+
+  it('writes nothing for a missing entry or an emptied one', async () => {
+    const store = adaptSecureStorage(plugin);
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBeNull();
+    storeOldForm('');
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBe('');
+
+    expect(plugin.set).not.toHaveBeenCalled();
+  });
+
+  it('removes the entry', async () => {
+    const store = adaptSecureStorage(plugin);
+    await store.set(REFRESH_TOKEN_KEY, 'refresh-1');
+
+    await store.remove(REFRESH_TOKEN_KEY);
+
+    await expect(store.get(REFRESH_TOKEN_KEY)).resolves.toBeNull();
+  });
+});
+
 describe('adaptBrowser', () => {
   let plugin: ReturnType<typeof fakeBrowserPlugin>;
   let dismissed: ReturnType<typeof vi.fn<() => void>>;
@@ -1521,6 +1612,37 @@ describe('adaptBrowser', () => {
     // On iOS `browserFinished` is only ever the user's own dismissal.
     plugin.emit?.();
     expect(dismissed).toHaveBeenCalledOnce();
+  });
+});
+
+describe('NativeAuthStrategy over the secure storage adapter', () => {
+  it('a sign-out during the launch read does not get the old token written back after it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+    const plugin = fakeSecureStoragePlugin();
+    plugin.entries.set(REFRESH_TOKEN_KEY, { data: 'refresh-1', access: KeychainAccess.whenUnlocked });
+    let releaseRead!: (raw: string) => void;
+    plugin.getItem.mockImplementationOnce(() => new Promise((resolve) => (releaseRead = resolve)));
+    TestBed.configureTestingModule({
+      providers: [
+        NativeAuthStrategy,
+        { provide: SECURE_STORAGE, useValue: adaptSecureStorage(plugin) },
+        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(fakeBrowserPlugin(), 'ios') },
+        { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
+        { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
+      ],
+    });
+    const strategy = TestBed.inject(NativeAuthStrategy);
+
+    const launch = strategy.initialize();
+    await vi.waitFor(() => expect(plugin.getItem).toHaveBeenCalledOnce());
+    const signOut = strategy.signOut();
+    // A macrotask, so a sign-out that did not wait for the read would be done.
+    await new Promise((resolve) => setTimeout(resolve));
+    releaseRead('refresh-1');
+    await Promise.all([launch, signOut]);
+
+    expect(plugin.entries.has(REFRESH_TOKEN_KEY)).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
 
