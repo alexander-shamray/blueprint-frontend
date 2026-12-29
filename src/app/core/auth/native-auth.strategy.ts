@@ -76,8 +76,9 @@ export function adaptSecureStorage(plugin: SecureStoragePlugin): SecureStore {
       try {
         await write(key, raw);
       } catch {
-        // The token read is still good, and an entry left in the old form is
-        // moved by the next read or replaced by the next rotation.
+        // The token read is still good, so the read does not fail. On iOS the
+        // write deletes before it adds, so a failed one can lose the entry, and
+        // a renewal that then finds none asks for a sign-in.
       }
       return raw;
     },
