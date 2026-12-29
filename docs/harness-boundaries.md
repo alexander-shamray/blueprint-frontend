@@ -741,7 +741,10 @@ root check or refresh from 16 to 10. The file is then cleared by `exec rm`,
 which takes the place of the wrapper's shell where an exit trap forked one
 for it: one process, not two, at the price of leaving with `rm`'s status,
 0 or 1 and never 2, rather than a certain 0, and a 1 then drops the hook's
-output. The trap stays for a wrapper that leaves early. The bound is the
+output. The trap stays for a wrapper that leaves early. One the harness kills
+at the limit runs neither, so under Git Bash the next wrapper of that name
+hands the same `rm` each file whose name holds the pid of a process that has
+ended, up to 50 a run: 163 had gathered in three days. The bound is the
 watchdog of `gh-read-bound.sh`'s `bounded`, on every host, because what runs
 under it is `run_hook`, a shell function: `timeout` would need a second bash
 to run one. It takes the hook's name from
@@ -2332,8 +2335,11 @@ different issues are found before anybody can read them. The target's locality
 gate, where it has one, judges the body next, through `pr_locality_check.py`:
 the gate, the map and the policy come from `origin/main`, a refusal is exit 4,
 and a gate that could not judge is exit 3. Nor does it open one
-whose title or body names a private target, which `private-names.sh` judges as
-it does for the issue helpers below: exit 4, or 3 where nothing could be judged.
+whose title, body or branch names a private target, which `private-names.sh`
+judges as it does for the issue helpers below: exit 4, or 3 where nothing could
+be judged. The first push publishes the branch's name before that, so
+`git-branch-create.sh` and `git-worktree-fork.sh` judge it as the branch is
+made: exit 5, or 6 where it could not be judged.
 
 **The description of an open pull request has a helper of its own, and
 `gh pr edit` stays ungranted** (#949). The raw form reaches any pull request,
