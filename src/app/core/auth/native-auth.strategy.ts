@@ -57,7 +57,8 @@ export interface SecureStoragePlugin {
 /**
  * The plugin's default Keychain access lets an encrypted backup carry the
  * session to another device, so every write names one that stays on this device
- * (client-architecture.md §15). Only `set` takes an access, and it stores JSON.
+ * (client-architecture.md §15). `set` rather than `setItem` under a changed
+ * default, because its JSON form marks the entries already moved.
  */
 export function adaptSecureStorage(plugin: SecureStoragePlugin): SecureStore {
   const write = (key: string, value: string): Promise<void> =>
