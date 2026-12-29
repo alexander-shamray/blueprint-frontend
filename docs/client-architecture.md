@@ -2565,6 +2565,14 @@ at the login page, so a step that resumes checks that its flow is still the
 pending one. A request to Keycloak is bounded, body included, because
 everything queued behind it waits.
 
+**The refresh token does not follow an iOS backup to another device.** The storage plugin's default Keychain access
+lets an item migrate with an encrypted backup, so whoever restored one elsewhere, with its password, would hold the
+session there. `adaptSecureStorage` names a this-device-only access on every write, and a restore on another device
+starts signed out. Only the plugin's `set` takes an access, and it stores JSON where the entries written before it are
+the bare token, so a read that meets a bare one returns it and writes it again. A read that can write has to wait its
+turn like the operations above, so the one at launch is queued too. The access is iOS's alone, and none of this has
+been observed on a device.
+
 **A close the app makes must not read as the user dismissing the browser.**
 `@capacitor/browser`'s `browserFinished` carries no payload, so it cannot say
 which tab it is about. On Android `close()` resolves at once and the event, if
