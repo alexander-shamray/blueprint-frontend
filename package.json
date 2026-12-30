@@ -60,7 +60,8 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "minimatch": "11.0.10",
-    "plist": "5.2.2"
+    "minimatch": "11.0.25",
+    "plist": "5.2.2",
+    "tar": "8.2.2"
   }
 }
