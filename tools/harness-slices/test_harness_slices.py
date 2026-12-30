@@ -233,8 +233,12 @@ class TheProof(unittest.TestCase):
 
     def test_a_failed_step_of_the_proof_leaves_the_leg_to_test(self) -> None:
         job = _job("harness")
-        for name in ("Look for main's proof of this leg", "Skip a leg main has proved",
-                     "Record that main passed this leg", "Keep the record"):
+        for name in (
+            "Look for main's proof of this leg",
+            "Skip a leg main has proved",
+            "Record that main passed this leg",
+            "Keep the record"
+        ):
             with self.subTest(step=name):
                 self.assertIn("        continue-on-error: true\n", _step(job, name))
 
