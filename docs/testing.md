@@ -105,7 +105,8 @@ host at harness `b646081`, blueprint-harness#162). The per-class runner #259
 added was this repository's alone and went with the first sync
 (`docs/harness-local.md` names what stayed). **CI's `harness` job runs the
 whole suite on Linux always, and on Windows and macOS whenever
-`harness-legs.py` says a pull request reaches it**, Windows's in slices
+`harness-legs.py` says a pull request reaches it**, Windows's in slices, and on
+a push only where `main` has not passed the same files
 (`tools/harness-slices/README.md`); `docs/client-architecture.md` §14 says
 how it came to.
 
