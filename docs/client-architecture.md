@@ -2230,6 +2230,17 @@ and jq is installed on the Windows and macOS runners because the suite's
 > the ruleset is unchanged. `tools/harness-slices/README.md` owns the claim and
 > its suite holds the legs to it.
 
+> **Superseded on 2026-12-30 as to every push running it on all three** (#986).
+> A push to `main` records each Windows and macOS leg it passed under a hash of
+> what that leg reads, and a later push, or `main-red-guard.yml`'s call, skips
+> a leg already recorded and names the run that passed it
+> (`docs/harness-boundaries.md`, *The harness legs decision*). Running those
+> legs again over the same files was most of a guard's wait. What it gives up
+> is accepted there: a case that reads every tracked path runs off Linux on a
+> product change only when the hash next moves, as a new runner image moves it.
+> Linux still runs the whole suite on every push, and a pull request's own run
+> neither skips on a record nor keeps one.
+
 Until that job existed, nothing ran those tests at all — which mattered
 because `.claude/commands/review-grok.md` argued one of its premises was
 "still gated" by them.
