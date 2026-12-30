@@ -705,28 +705,54 @@ jobs:
         with:
           python-version: '3.14'
       # harness-legs.py owns the rule and what reaches these legs (docs/harness-boundaries.md,
-      # *The harness legs decision*). A pull request that reaches none of it still reports each
-      # leg, with jq's install and the suite skipped. Linux runs the suite on every event, and a
-      # push runs the install on the Windows and macOS legs and the suite on every leg.
-      # Called by main-red-guard.yml, the guard has decided, and Linux runs no suite.
+      # *The harness legs decision*). A leg that skips still reports, without jq or the suite, and
+      # Linux asks nothing and runs the suite on every event but main-red-guard.yml's call, where
+      # the guard's verdict stands in for the script's `test=`.
       - name: Decide whether this leg tests
         id: reach
         if: runner.os != 'Linux'
         shell: bash
         env:
           GUARD: ${{ inputs.ref && format('{0}', inputs.harness) || '' }}
+          LEG: >-
+            ${{ matrix.os }}${{
+            matrix.slice && format('-slice-{0}-of-{1}', matrix.slice, matrix.slices) || '' }}
         run: |
-          if [ -n "$GUARD" ]; then
-            echo "test=$GUARD"
-          else
-            python .claude/scripts/harness-legs.py
-          fi >> "$GITHUB_OUTPUT"
+          python .claude/scripts/harness-legs.py "$LEG" |
+            sed "${GUARD:+s/^test=.*/test=$GUARD/}" >> "$GITHUB_OUTPUT"
+      # A leg main has passed over the same files, runner image and Python is not run again by a
+      # push or the guard (docs/harness-boundaries.md, *A leg already proved*). No step of the
+      # proof runs the checkout's code, and one that fails only leaves the leg to test. A pull
+      # request's own run is given no key.
+      - name: Look for main's proof of this leg
+        if: steps.reach.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/harness-proof
+          key: ${{ steps.reach.outputs.key }}
+      - name: Skip a leg main has proved
+        id: leg
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        shell: bash
+        env:
+          KEY: ${{ steps.reach.outputs.key }}
+          REACHED: ${{ steps.reach.outputs.test }}
+        run: |
+          if [ -n "$KEY" ] && run=$(cat "$RUNNER_TEMP/harness-proof/$KEY") &&
+            [[ "$run" =~ ^https://[^[:space:]]+/actions/runs/[0-9]+$ ]]; then
+            echo "Not run on this leg: $run passed it on main over the same files, runner image" \
+              "and Python." >> "$GITHUB_STEP_SUMMARY"
+            REACHED=false
+          fi
+          echo "test=$REACHED" >> "$GITHUB_OUTPUT"
       # `setUpModule` FAILS rather than skips on a missing tool, so jq has to
       # be present on every runner rather than only where it happens to ship.
       # It is on the ubuntu image already; the other two need a step, retried and bounded as the
       # `e2e` job's downloads are, since the package comes from outside the repository.
       - name: Install jq on Windows
-        if: runner.os == 'Windows' && steps.reach.outputs.test != 'false'
+        if: runner.os == 'Windows' && steps.leg.outputs.test != 'false'
         timeout-minutes: 20
         shell: bash
         run: |
@@ -737,7 +763,7 @@ jobs:
           done
           exit 1
       - name: Install jq on macOS
-        if: runner.os == 'macOS' && steps.reach.outputs.test != 'false'
+        if: runner.os == 'macOS' && steps.leg.outputs.test != 'false'
         timeout-minutes: 20
         shell: bash
         run: |
@@ -756,13 +782,34 @@ jobs:
       - name: The suite, whole or one slice
         if: >-
           runner.os == 'Linux' && !inputs.ref ||
-          runner.os != 'Linux' && steps.reach.outputs.test != 'false'
+          runner.os != 'Linux' && steps.leg.outputs.test != 'false'
         shell: bash
         env:
           SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}
         run: |
           bash --version | head -n 1
           python .claude/scripts/shard-harness-suite.py ${SLICE:+--slice "$SLICE"}
+      # Last, so only a leg whose every step passed is recorded, and only by a push to main.
+      - name: Record that main passed this leg
+        id: record
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.reach.outputs.key != '' && steps.leg.outputs.test != 'false'
+        continue-on-error: true
+        shell: bash
+        env:
+          KEY: ${{ steps.reach.outputs.key }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/harness-proof"
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            > "$RUNNER_TEMP/harness-proof/$KEY"
+      - name: Keep the record
+        if: steps.record.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/harness-proof
+          key: ${{ steps.reach.outputs.key }}
 
   # The ruleset requires `harness (windows-latest)`, which no slice reports, so this job does:
   # green only when the whole `harness` matrix passed, a red Linux or macOS leg included. It

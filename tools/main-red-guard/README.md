@@ -3,10 +3,11 @@
 A pull request's own `ci.yml` run skips what its change reaches nothing of:
 the `e2e` shards where `tools/e2e-reach/` says so, and the Windows and macOS
 `harness` legs where `.claude/scripts/harness-legs.py` says so. The push to
-`main` runs both whole, so a pull request whose checks passed can still turn
-`main` red, and the first to see it is `main-red`, after the merge. The guard
-runs that difference once at merge time instead, on the pull request's merge
-ref, and `/ship` step 6 lands only on its green.
+`main` skips neither for what the change reaches, so a pull request whose
+checks passed can still turn `main` red, and the first to see it is
+`main-red`, after the merge. The guard runs that difference once at merge time
+instead, on the pull request's merge ref, and `/ship` step 6 lands only on its
+green.
 
 ```bash
 cd tools/main-red-guard && py -3.14 -m unittest      # its suite
@@ -31,11 +32,12 @@ decision as the base holds it, and the legs decision as the merge does. With
 either true, the workflow calls `main`'s own `ci.yml` on the merge commit
 with `ref`, `e2e` and `harness`. Called, `ci.yml` runs `e2e-reach` and `e2e`
 on every call, the shards only where `e2e` is true, and the `harness` legs
-only where `harness` is true, its Linux leg running no suite, since the pull
-request's run ran it; `!inputs.ref` skips every other job, and `commits` and
-`main-red` are skipped by their own event conditions. Each cause runs its
-`run` line on its `os`. A merge changing nothing, or neither skipped and no
-cause touched, passes at once.
+only where `harness` is true, each skipping where `main` has already passed it
+over the same files (`tools/harness-slices/README.md`), and its Linux leg
+running no suite, since the pull request's run ran it; `!inputs.ref` skips
+every other job, and `commits` and `main-red` are skipped by their own event
+conditions. Each cause runs its `run` line on its `os`. A merge changing
+nothing, or neither skipped and no cause touched, passes at once.
 
 **`since` narrows what runs, never whether a leg was skipped.** It is the
 head the guard last passed on: only what the head changed after it counts. A
