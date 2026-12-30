@@ -152,7 +152,7 @@ class TheLegs(unittest.TestCase):
 
     def test_every_slice_asks_the_decision_before_it_skips(self) -> None:
         # The slices are Windows legs, so each one runs the decision and skips only on its answer,
-        # which under main-red-guard.yml's call is the guard's verdict.
+        # which under main-red-guard.yml's call is the guard's verdict, or on main's proof.
         job = _job("harness")
         decision = _step(job, "Decide whether this leg tests")
         self.assertIn("if: runner.os != 'Linux'", decision)
