@@ -88,11 +88,12 @@ jobs:
         working-directory: blueprint-backend
         run: |
           compose=deploy/compose/docker-compose.yml
+          # The pauses are ci.yml's `e2e-shard`'s, for its reason.
           retry() {
-            for attempt in 1 2 3; do
+            for pause in 30 90 0; do
               timeout 4m "$@" && return 0
-              echo "'$*' failed (attempt $attempt)." >&2
-              sleep 10
+              echo "'$*' failed; the pause after it is ${pause}s, 0 after the last attempt." >&2
+              sleep "$pause"
             done
             return 1
           }

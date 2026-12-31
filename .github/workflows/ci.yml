@@ -501,13 +501,14 @@ jobs:
           compose=deploy/compose/docker-compose.yml
           said() { echo "platform: $1 after ${SECONDS}s"; }
           # Each fetches from outside the repository, and a 504 is not a result. Four minutes an
-          # attempt, so one that stalls is tried again: the longest chain of attempts, the build
-          # and the pull after it, is 25 minutes, inside the step's 30.
+          # attempt, so one that stalls is tried again, after a pause that outlasts a short ghcr
+          # outage: the longest chain, the build and the pull after it, is 28 minutes, inside the
+          # step's 30.
           retry() {
-            for attempt in 1 2 3; do
+            for pause in 30 90 0; do
               timeout 4m "$@" && return 0
-              echo "'$*' failed (attempt $attempt)." >&2
-              sleep 10
+              echo "'$*' failed; the pause after it is ${pause}s, 0 after the last attempt." >&2
+              sleep "$pause"
             done
             return 1
           }
