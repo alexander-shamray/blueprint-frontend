@@ -188,13 +188,13 @@ class Checkout(Tree):
         installing = {path.name for path in WORKFLOWS.glob("*.y*ml")
                       if any("npm ci" in text for text in self.jobs(path).values())}
         # gates.yml installs the duplication gate's own small tree, from a lockfile of its own.
-        self.assertEqual({"ci.yml", "publish-packages.yml", "game-day.yml", "gates.yml"}, installing)
+        self.assertEqual({"ci.yml", "publish-packages.yml", "game-day.yml", "emulator.yml", "gates.yml"}, installing)
 
     def test_the_settings_are_judged_before_each_install_and_the_tree_straight_after(self):
         judged = [("ci.yml", "audit"), ("ci.yml", "commits")]
-        judged += [(name, job) for name in ("publish-packages.yml", "game-day.yml")
+        judged += [(name, job) for name in ("publish-packages.yml", "game-day.yml", "emulator.yml")
                    for job, text in self.jobs(WORKFLOWS / name).items() if "npm ci" in text]
-        self.assertEqual(5, len(judged))
+        self.assertEqual(6, len(judged))
         for name, job in judged:
             with self.subTest(workflow=name, job=job):
                 text = self.jobs(WORKFLOWS / name)[job]

@@ -58,7 +58,7 @@ reads every entry whatever its platform, is what judges it.
 
 `ci.yml`'s `audit` job, for the head, and its `commits` job, for each earlier
 commit it installs: both with the base commit's copy, as the lockfile check
-runs, and `docs/client-architecture.md` §14 says why. `publish-packages.yml`
-and `game-day.yml` run the checkout's own copy round each install. The other
+runs, and `docs/client-architecture.md` §14 says why. `publish-packages.yml`,
+`game-day.yml` and `emulator.yml` run the checkout's own copy round each install. The other
 jobs of `ci.yml` install the tree `audit` judges and do not repeat it. The
 suite fails when a workflow that is not named there starts to install.
