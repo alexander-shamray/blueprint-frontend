@@ -208,7 +208,7 @@ it on an empty list.
 
 ## What the Playwright suite needs, and why it is CI's
 
-`npm run e2e` is the one suite that cannot run from a bare checkout. It needs:
+`npm run e2e` cannot run from a bare checkout. It needs:
 
 | | |
 |---|---|
