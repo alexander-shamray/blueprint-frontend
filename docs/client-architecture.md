@@ -1288,6 +1288,12 @@ while the response is open rather than at its end, and the resumed
 request passes its preflight (`docs/testing.md`, *The emulator round trip*,
 owns the run and its numbers). iOS has not run it.
 
+> **Since 2027-01-01 the emulator walk holds the same through the page**
+> (#243). Its `stream` step follows a real order on `OrderPlacedPage`: a
+> status is drawn while the stream is open, the page opens it again after the
+> server's lifetime ends it, and it opens none after `delivered`. iOS is still
+> unobserved.
+
 ### Product detail is a route, because Catalog serves a product by id
 
 *The claim.* Spec §10: a product detail *route* is out of scope, and the detail
