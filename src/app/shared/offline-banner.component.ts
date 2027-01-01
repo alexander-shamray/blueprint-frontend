@@ -29,9 +29,10 @@ import { OnlineStatus } from '@core/network/online-status';
       display: flex;
       gap: 0.5rem;
       align-items: center;
-      /* The app draws under the status bar and beside a notch. */
-      padding: calc(0.5rem + var(--ion-safe-area-top, 0px)) calc(1rem + var(--ion-safe-area-right, 0px)) 0.5rem
-        calc(1rem + var(--ion-safe-area-left, 0px));
+      /* The app draws under the status bar, whose icons are legible on a toolbar's colour and not on this one. */
+      border-top: var(--ion-safe-area-top, 0px) solid var(--ion-toolbar-background, var(--ion-background-color));
+      /* And beside a notch. */
+      padding: 0.5rem calc(1rem + var(--ion-safe-area-right, 0px)) 0.5rem calc(1rem + var(--ion-safe-area-left, 0px));
       font-size: 0.875rem;
       background: var(--ion-color-warning);
       color: var(--ion-color-warning-contrast);
