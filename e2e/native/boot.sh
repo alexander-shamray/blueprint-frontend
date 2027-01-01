@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boots the `walk` emulator emulator.yml made and installs the debug APK on it. `emulator.ended`
+# Boots the `walk` emulator install.sh made and installs the debug APK on it. `emulator.ended`
 # appears when the emulator's process does, which is how the workflow tells its crash from a finding.
 set -euo pipefail
 rm -f emulator.ended
