@@ -18,6 +18,7 @@ import {
   launch,
   logIn,
   loginPage,
+  loginTabs,
   pid,
   pluginEvents,
   shell,
@@ -160,6 +161,7 @@ const steps: Record<string, () => Promise<void>> = {
 
     expect(await pid(), 'the return started a new process').toBe(before);
     expect(await copies(), 'copies of the activity').toBe(1);
+    expect(await loginTabs(), 'login pages left behind the app').toBe(0);
     await expect(account().locator('ion-chip').first()).toBeVisible();
     say(`permissions: ${(await account().locator('ion-chip').allInnerTexts()).join(', ')}`);
 
@@ -258,10 +260,12 @@ const steps: Record<string, () => Promise<void>> = {
     await account().getByRole('button', { name: 'Sign out' }).click();
     await signInButton().click();
     await loginPage();
+    expect(await loginTabs(), 'login pages up').toBe(1);
     await clearLog();
     await shell('input keyevent KEYCODE_BACK');
     await waitUntil(() => inFront(APP_ID), 30, 'the app after the tab was dismissed');
     await pause(3_000);
+    expect(await loginTabs(), 'login pages left after the dismissal').toBe(0);
     await sayEvents();
     await signIn();
   },

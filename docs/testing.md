@@ -318,14 +318,14 @@ the device's log for each step, and the stack's log.
 
 | Step | `client-architecture.md` §15 | What passes |
 |---|---|---|
-| `sign-in` | 3 | The login page opens in Chrome, the return lands in the same process and the one copy of the activity, and the session is stored without waiting out `CLOSE_EVENT_BOUND_MS` |
+| `sign-in` | 3 | The login page opens in Chrome, the return lands in the same process and the one copy of the activity, no login page is left behind it, and the session is stored without waiting out `CLOSE_EVENT_BOUND_MS` |
 | `storage` | 3 | The refresh token has an entry in the app's preferences, and no token is readable there |
 | `loopback` | 1 | The object store and the image edge answer the WebView on `127.0.0.1` |
 | `order` | 4 | Publish, browse, quote, order, follow the order to its detail, and cancel it |
 | `relaunch` | 5 | The cart and the session survive a force-stop |
 | `lock` | 6 | The app's process is suspended behind the lock for longer than the token lives, and the cancel pressed on return is sent with no login page |
 | `race` | 3 | A sign-in is opened, signed out of and opened again at once, and the second login page stays and signs in |
-| `dismiss` | 3 | The login page is left with Back, and the next sign-in works |
+| `dismiss` | 3 | The login page is left with Back and nothing of it stays, and the next sign-in works |
 | `back` | *Android's Back* | Back pops checkout to the cart, goes from an order opened from the placed page to History and then to Products, goes from the placed page to the cart, and from Products puts the app behind the home screen in the same process |
 
 The same script walks an emulator on a developer's machine, prepared as the rest of this section says, all its steps or
