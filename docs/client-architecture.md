@@ -1881,6 +1881,32 @@ the app clears the tab as well, so the adapter does not ask whose it was. The wa
 which is a sign-out's. This rests on the activity's launch mode and task affinity: a change to either is walked again
 (`docs/testing.md`, *The emulator round trip*).
 
+> **Superseded as to what the return clears** (#1047), by the entry below: the task affinity changed, and the tab is in
+> a task of its own.
+
+### The login page has a task of its own, and the app's close ends it
+
+*The claim.* The entry above, and section 15 where it cites it, say that the return clears the tab from above
+`MainActivity`, so that the close after the exchange finds nothing to close and no event follows it.
+
+*What is true.* That held while both activities had the package's task affinity, which also let another application's
+activity name it and be put into this application's task on Android 10 and earlier. `AndroidManifest.xml` now sets an
+empty `android:taskAffinity` on `<application>`, and not on `MainActivity` alone, because the plugin's
+`BrowserControllerActivity` declares none and is the activity under the login page. So that activity starts a task of
+its own with the tab in it, the return brings the app's task to the front and leaves that one standing behind it, and
+the strategy's close is what ends it. The plugin does send `browserFinished` for that close.
+
+*What was seen, on 2027-01-01.* On an API 36 emulator the login page was in a second task, the return landed in the same
+process and the one copy of `MainActivity`, nothing of the login page was left after the sign-in, and the event followed
+the close by about 0.4 s. The race and the dismissal passed too. On two API 29 images a probe application that named the
+package as its affinity was put into the app's task without the attribute and into one of its own with it, whether it
+started before the app, after it, or over the browser activity. The sign-in itself was not walked on API 29.
+
+*Where it shows.* The walk fails on a login page left behind, and `task-affinity.spec.ts` holds the attribute.
+`adaptBrowser` still counts the tab as gone when the return arrives, so a close after a sign-in does not wait for its
+event. The strategy ignores that event unless another sign-in's page is already open when it comes; making the close
+wait again is an item of #1094.
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
@@ -2617,7 +2643,9 @@ completes and sends no event for it, so nothing waits there.
 > return has closed that tab already and no event follows, so nothing waits
 > for one (§12, *A return from the login page has already closed the tab, and
 > no event says so*). The paragraph above is the claim as it stood, and still
-> holds for a tab that is up when the app closes it.
+> holds for a tab that is up when the app closes it. That reason is superseded
+> in turn (#1047): the return leaves the tab up (§12, *The login page has a task
+> of its own, and the app's close ends it*).
 
 **What has not been done.** No device or emulator has run this client. The
 Android project builds a debug APK, the native strategy is covered by
