@@ -267,7 +267,7 @@ const steps: Record<string, () => Promise<void>> = {
     // Android writes the preferences behind the call, and a stop that comes first loses the cart.
     await waitUntil(
       async () => {
-        const kept = await shell(`run-as ${APP_ID} cat shared_prefs/CapacitorStorage.xml`);
+        const kept = await shell(`run-as ${APP_ID} cat shared_prefs/CapacitorStorage.xml || true`);
         return [kept.includes(name), 'preferences without the product'];
       },
       15,
