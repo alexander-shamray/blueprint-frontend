@@ -1380,8 +1380,8 @@ asking; the rule is read in review, not by a gate. This entry supersedes spec
 left as written.
 
 > **Superseded on 2027-01-01 as to the number** (#1088). `STYLE_SYSTEM_BARS`'s factory in `appearance.store.ts` asks
-> too, for whether there are system bars and which WebView draws under them. The rule that only such a factory may ask
-> stands, and the title and the list above are the claim as it stood.
+> too, for whether there are system bars and which WebView draws under them. The rule that no screen, guard or
+> interceptor asks stands, and the title and the list above are the claim as it stood.
 
 ### The app has a palette, and the appearance is the user's to choose
 
