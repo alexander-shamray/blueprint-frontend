@@ -1,24 +1,7 @@
 /**
- * #243: reads the order status stream from inside the app's Android WebView,
- * where the unit suite cannot reach. Not a Playwright spec — nothing in CI has
- * an emulator — but a measurement `docs/testing.md` (*The emulator round
- * trip*) says how to repeat: the app installed and running, its WebView's
- * DevTools socket forwarded to `tcp:9222`, the backend's stack up. Then
- *
- *   node e2e/native-stream.mts [orderId]
- *
- * places an order for the `demo` user when no id is given, opens
- * `GET /bff/v1/orders/{id}/events` from the WebView's own origin, and prints
- * when each chunk arrived. It opens the stream twice: the second time with
- * the first's last id as `Last-Event-ID`, the request a reconnect makes.
- *
- * What it answers is the transport. `provideHttpClient()` installs
- * `FetchBackend` unless `withXhr()` asks otherwise, and `app.config.ts` does
- * not, so `OrdersApi.stream` stands on `fetch`: its download progress events
- * are the body's `getReader()` reads, decoded and appended into
- * `partialText`. This reads the body the same way and times each read. A
- * WebView that buffers the response shows every read at the stream's end
- * instead of as it was written.
+ * Reads the order status stream from inside the app's Android WebView and times each `read()` of the
+ * body, which is what `OrdersApi.stream` stands on. `docs/testing.md`, *The emulator round trip*, says
+ * how to run it and what it does and does not answer.
  */
 import { environment } from '../src/app/core/config/environment.android.ts';
 import { GATEWAY, KEYCLOAK } from './helpers.ts';

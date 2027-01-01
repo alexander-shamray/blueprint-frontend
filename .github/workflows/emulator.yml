@@ -1,0 +1,182 @@
+name: Android emulator
+
+# Walks the app on an emulator against the backend's Compose stack; docs/testing.md's *The emulator
+# round trip* owns the steps and docs/client-architecture.md §15 what they showed. It is no required
+# check. A pull request runs it only when it changes the walk or what the walk is about.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/emulator.yml
+      - android/app/src/main/AndroidManifest.xml
+      - capacitor.config.ts
+      - e2e/native/**
+      - src/app/core/auth/native-auth.strategy.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    # Pinned for the reason ci.yml's `android` job gives: the SDK is the image's.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # A stack and an emulator to each part, so they run side by side and none waits on another.
+    strategy:
+      fail-fast: false
+      matrix:
+        steps: [sign-in storage loopback, order relaunch, lock, race dismiss]
+    env:
+      BLUEPRINT_REGISTRY: ghcr.io/alexander-shamray/blueprint-backend
+      BLUEPRINT_TAG: main
+      GAME_DAY_COMPOSE: blueprint-backend/deploy/compose/docker-compose.yml
+      SYSTEM_IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: alexander-shamray/blueprint-backend
+          path: blueprint-backend
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: The npm package.json declares
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python3 tools/installed-check/installed_check.py settings
+      - run: npm ci
+      - run: python3 tools/installed-check/installed_check.py installed
+
+      # Left running, so the images arrive while the app builds; the step after the build reads the
+      # result. Grafana is left out, as in ci.yml's `e2e-shard`, whose pauses these are too.
+      - name: Start the platform
+        working-directory: blueprint-backend
+        run: |
+          cat > "$RUNNER_TEMP/platform.sh" <<'SCRIPT'
+          set -euo pipefail
+          compose=deploy/compose/docker-compose.yml
+          retry() {
+            for pause in 30 90 0; do
+              timeout 6m "$@" && return 0
+              echo "'$*' failed; the pause after it is ${pause}s, 0 after the last attempt." >&2
+              sleep "$pause"
+            done
+            return 1
+          }
+          config=$(docker compose -f "$compose" config --format json)
+          wanted=$(jq -r '.services | keys[] | select(. != "grafana")' <<< "$config")
+          caches=$(jq --arg cache "$BLUEPRINT_REGISTRY/compose-cache" '{services: (.services
+            | with_entries(select(.value.build and (.value.image | not))
+              | .value = {build: {cache_from: ["type=registry,ref=\($cache):\(.key)"]}}))}' \
+            <<< "$config")
+          built=$(jq -r '.services | keys[]' <<< "$caches")
+          retry docker compose -f "$compose" pull --quiet --ignore-buildable
+          if [ -n "$built" ]; then
+            printf '%s\n' "$caches" > "$RUNNER_TEMP/layer-caches.json"
+            retry docker compose -f "$compose" -f "$RUNNER_TEMP/layer-caches.json" build $built
+          fi
+          # SQL Server can crash as it starts, beside a build; `up` again starts what has exited.
+          for attempt in 1 2 3; do
+            docker compose -f "$compose" up -d --wait --no-build $wanted && exit 0
+            echo "The platform did not start (attempt $attempt)." >&2
+          done
+          exit 1
+          SCRIPT
+          nohup bash -c 'bash "$0/platform.sh"; echo $? > "$0/platform.exit"' "$RUNNER_TEMP" \
+            > "$RUNNER_TEMP/platform.log" 2>&1 &
+
+      - name: Install the emulator
+        timeout-minutes: 15
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" > sdkmanager.log \
+            || { tail -n 30 sdkmanager.log; exit 1; }
+          echo no | "$tools/avdmanager" create avd --name walk --package "$SYSTEM_IMAGE" --device pixel_7
+          # Every pixel is drawn by the processor, so a quarter of the phone's, at the same layout.
+          sed -i -E '/^hw\.(lcd\.(width|height|density)|cpu\.ncore)=/d' "$ANDROID_AVD_HOME/walk.avd/config.ini"
+          printf '%s\n' hw.lcd.width=540 hw.lcd.height=1200 hw.lcd.density=210 hw.cpu.ncore=4 \
+            >> "$ANDROID_AVD_HOME/walk.avd/config.ini"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+
+      # The mirror is ci.yml's `android` job's.
+      - run: npm run emulator:android
+      # Gradle's daemon is stopped for its memory, which the stack and the emulator need.
+      - run: |
+          ./gradlew -I central-mirror.init.gradle assembleDebug
+          ./gradlew --stop
+        working-directory: android
+
+      - name: Boot the emulator
+        timeout-minutes: 10
+        run: |
+          nohup emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+          # The runner is slow enough for a dialog about it to cover the screen.
+          adb shell settings put global hide_error_dialogs 1
+          for scale in window_animation transition_animation animator_duration; do
+            adb shell settings put global "${scale}_scale" 0
+          done
+          # A first boot goes on working after it says it is done, and starves what is started then.
+          for _ in $(seq 40); do
+            read -r load _ < <(adb shell cat /proc/loadavg)
+            echo "load $load"
+            [ "${load%.*}" -lt 4 ] && break
+            sleep 5
+          done
+
+      - name: Wait for the platform
+        timeout-minutes: 20
+        run: |
+          until [ -s "$RUNNER_TEMP/platform.exit" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/platform.log"
+          exit "$(cat "$RUNNER_TEMP/platform.exit")"
+
+      # Not `npm run emulator:android:run`: it gives the app five seconds to start, which an emulator
+      # drawing in software can miss, and then kills the adb server. The walk starts the app itself.
+      - run: adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Walk
+        timeout-minutes: 35
+        env:
+          STEPS: ${{ matrix.steps }}
+        # shellcheck disable=SC2086 # one step name per word
+        run: node e2e/native/round-trip.mts $STEPS
+
+      - name: Keep the state
+        if: always()
+        run: |
+          free -m
+          docker compose -f "$GAME_DAY_COMPOSE" ps -a
+          docker compose -f "$GAME_DAY_COMPOSE" logs --no-color > compose.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-${{ strategy.job-index }}
+          path: |
+            test-results/native/
+            compose.log
+            emulator.log

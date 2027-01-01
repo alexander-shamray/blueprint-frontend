@@ -299,7 +299,43 @@ a pass proves; `ci.yml`'s `web` job runs the suite, and
 
 ## The emulator round trip
 
-What a developer runs to put this client on an Android emulator, in order, as
+**A hosted runner walks it, and nobody has to be there.** `.github/workflows/emulator.yml` boots an emulator and the
+backend's Compose stack on GitHub's Linux runner, installs the debug build and runs
+[`e2e/native/round-trip.mts`](../e2e/native/round-trip.mts), which drives the app through its WebView and Chrome's login
+page by touch and key. A pull request that changes the walk, the manifest, `capacitor.config.ts` or the native
+strategy runs it; for anything else, start it on the branch:
+
+```bash
+gh workflow run emulator.yml --ref <branch>
+```
+
+It is not among the checks `docs/harness-local.md` *Ship checks* requires. Each of its jobs has a stack and an emulator
+of its own and takes some of the steps. The run's summary holds what each step saw, and its artifacts a screenshot and
+the device's log for each step, and the stack's log.
+
+| Step | `client-architecture.md` §15 | What passes |
+|---|---|---|
+| `sign-in` | 3 | The login page opens in Chrome, the return lands in the same process and the one copy of the activity, and the session is stored without waiting out `CLOSE_EVENT_BOUND_MS` |
+| `storage` | 3 | The refresh token has an entry in the app's preferences, and no token is readable there |
+| `loopback` | 1 | The object store and the image edge answer the WebView on `127.0.0.1` |
+| `order` | 4 | Publish, browse, quote, order, follow the order to its detail, and cancel it |
+| `relaunch` | 5 | The cart and the session survive a force-stop |
+| `lock` | 6 | The app's process is suspended behind the lock for longer than the token lives, and the cancel pressed on return is sent with no login page |
+| `race` | 3 | A sign-in is opened, signed out of and opened again at once, and the second login page stays and signs in |
+| `dismiss` | 3 | The login page is left with Back, and the next sign-in works |
+
+The same script walks an emulator on a developer's machine, prepared as the rest of this section says, all its steps or
+the ones named:
+
+```bash
+node e2e/native/round-trip.mts             # or: ... round-trip.mts sign-in order
+```
+
+It clears the app's data, signs in as `demo`, publishes products, which the stack has no way to delete, and stops the
+stack's `shipping-worker` while it runs, because a despatched order cannot be cancelled. `GAME_DAY_COMPOSE` names the
+Compose file where the backend is not the sibling checkout.
+
+What follows is what a developer runs to put this client on an Android emulator, in order, as
 walked on 2026-10-16 (Windows 11, Docker Desktop, an API 36 AVD, the backend's
 Compose stack already up). `client-architecture.md` §15 owns *why* each step is
 shaped as it is; this section owns the commands and what was seen.
@@ -339,7 +375,10 @@ device run failed; the first three change nothing:
    therefore uses `localhost` as the issuer, not the `10.0.2.2` alias the
    gateway uses. Without the reverse, sign-in loads the login page and then
    the browser lands on a refused connection. This one changes the emulator's
-   forwarding, not the host.
+   forwarding, not the host. An image's upload and its stored copy are
+   signed for the host's loopback as well (§11), so they need
+   `adb reverse tcp:8333 tcp:8333` and `adb reverse tcp:9000 tcp:9000`.
+   The walk makes all three itself.
 
 **The commands, in order.** From the repository root:
 
@@ -358,7 +397,10 @@ npm run emulator:android:run -- --target emulator-5554
 
 `cap run` asks which target to use when an AVD exists as well as an attached
 emulator, and the prompt cannot be answered from a script, so pass `--target`
-with the serial `adb devices` printed. **This form is for Linux and macOS.**
+with the serial `adb devices` printed. It also allows the app five seconds to
+start and then kills the adb server, which an emulator without a graphics
+processor can miss: `adb install -r` of the APK `./gradlew assembleDebug` wrote
+does not, and is what the workflow does. **This form is for Linux and macOS.**
 On a Windows host it fails (`'gradlew' is not recognized as an internal or
 external command`): Capacitor invokes `./gradlew`, which `cmd.exe` cannot run
 (#192). Use the script that spells the platform's own wrapper instead; it
@@ -381,7 +423,7 @@ cross-origin read, over cleartext, from `https://localhost`, and it needs no
 sign-in. A `Mixed Content` line in `adb logcat` for that request is a console
 warning, not a refusal.
 
-**A hand on the device is needed.** Two steps, both in the system browser:
+**By hand, two steps are in the system browser**, and the walk does both itself:
 
 - *Chrome's first-run screen.* A freshly booted AVD opens "Make Chrome your
   own" when Sign in is first tapped; choose "Use without an account". Manual.
@@ -392,14 +434,17 @@ warning, not a refusal.
 credentials accepted, the custom tab closes, the return lands in the running
 app (not a second copy), and Account shows `demo` with its five permissions
 and "Refresh token in secure storage". Force-stopping the app and starting it
-again keeps the session. Not observed: browsing to an order and cancelling it
-(§15 step 4), the sign-in-sign-out-sign-in race (step 3's second half), and
-that the cart survives a relaunch.
+again keeps the session. The steps that run left unobserved are the table's
+above.
 
 **The order stream, from the WebView (#243).** `e2e/native-stream.mts` reads
 `GET /bff/v1/orders/{id}/events` from inside the running app's WebView and
-prints when each chunk arrived; its header says what it does and does not
-answer. It needs no sign-in, because it takes the `demo` user's token by the
+prints when each chunk arrived. It opens the stream twice, the second time with
+the first's last id as `Last-Event-ID`, the request a reconnect makes. What it
+answers is the transport: `OrdersApi.stream` stands on `fetch`, because
+`provideHttpClient()` installs `FetchBackend` unless `withXhr()` asks otherwise,
+and the script reads the body the same way. A WebView that buffered the
+response would show every read at the stream's end. It needs no sign-in, because it takes the `demo` user's token by the
 realm's direct grant on the host, and it reaches the WebView through its
 DevTools socket, which a debug build exposes:
 
