@@ -107,9 +107,12 @@ export async function logIn(username: string, password: string): Promise<void> {
   // Pressed again while the form stands, because the keyboard sliding in can take a press.
   await waitUntil(
     async () => {
-      const shown = (await inFront(CHROME))[0] && (await evaluate(FORM_SHOWN).catch(() => false)) === true;
-      if (shown) await shell('input keyevent KEYCODE_ENTER');
-      return [!shown, 'the form, still filled'];
+      const [chrome, activity] = await inFront(CHROME);
+      if (!chrome) return [true, activity];
+      // A call Chrome did not answer says nothing of the form, so it is asked again.
+      const shown = await evaluate(FORM_SHOWN).catch((error: unknown) => message(error));
+      if (shown === true) await shell('input keyevent KEYCODE_ENTER');
+      return [shown === false, `the form: ${String(shown)}`];
     },
     60,
     'the login page taking Enter',
