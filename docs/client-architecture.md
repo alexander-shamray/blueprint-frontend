@@ -2511,8 +2511,9 @@ and `capacitor.config.ts` is one committed file for every build with no
 `--config` answer to Angular's `fileReplacements`. So both keys are gated on
 the environment of the process running `cap sync`: `npm run emulator:android`
 builds with the emulator configuration and syncs with the flag set, and any
-other sync — a developer's, the ci `android` job's — produces a build with
-neither. A flagged sync says so on stderr, and one over any bundle but the
+other sync — a developer's, the ci `android` job's release one — produces a build
+with neither; that job's launch builds with both, on purpose (§14).
+A flagged sync says so on stderr, and one over any bundle but the
 emulator configuration's is refused, since an inherited `BLUEPRINT_EMULATOR=1`
 would otherwise relax a release build without a word (#694, item 2). The ci
 job asserts both directions, because a release APK that ships cleartext would
