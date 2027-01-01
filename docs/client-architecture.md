@@ -2718,8 +2718,15 @@ sign-out-and-in race. Step 6 was added after that run and has not been run.
 which `@ionic/core`'s sheet defines from it, pad nothing.
 `src/app/core/config/viewport.spec.ts` holds the attribute. Whether the header
 and the tab bar clear a real notch, the status bar and the keyboard over the
-checkout form are all unobserved: they need a device, and the back button,
-icon and splash with them.
+checkout form are all unobserved: they need a device, and the back button with
+them.
+
+**The icon and the splash are temporary, and Android's splash is the theme's
+(#1089).** Both projects carry the mark of `public/icons`, generated until there
+is artwork. From Android 12 the system draws the splash from
+`AppTheme.NoActionBarLaunch`'s `windowSplashScreen*` attributes, not from
+`splash.png`, so artwork replaces what those name as well. Seen on an API 36
+emulator, icon and splash both; no older Android and nothing on iOS was launched.
 
 > **Superseded in part: the back button no longer waits for a device.** The next paragraph says what answers it and
 > how the emulator walk presses it. The rest of the paragraph above stands.
