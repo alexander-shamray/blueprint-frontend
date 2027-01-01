@@ -503,7 +503,7 @@ is `ORDER_STREAM.initialMs`. The preflights asked for `authorization`, and for
 `authorization,last-event-id` on the second request, and both were answered
 204. `Delivered` was drawn on that second stream at 29,534 ms, the stream ended
 1 ms after it, and no request followed in the next 20 seconds, which is longer
-than the page's longest wait. DevTools on this WebView reports a stream the
+than the page's longest back-off without a 429. DevTools on this WebView reports a stream the
 server ended as a cancelled load, so the step tells a clean end from a failure
 by the note the page shows. Not observed: anything on iOS, which no host here
 can run.
