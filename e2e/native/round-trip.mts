@@ -89,6 +89,8 @@ async function signIn(): Promise<void> {
 /** The app in front on Account, signed in as `demo`. */
 async function ready(): Promise<void> {
   await Promise.all(LOOPBACK_PORTS.map(reverse));
+  // A lock step that failed leaves the screen off.
+  await shell('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
   await forceStop(CHROME);
   await restart();
   await tab('Account');
