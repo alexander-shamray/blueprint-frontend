@@ -37,7 +37,7 @@ const LOCKED_MS = 400_000;
 const OPEN_MS = 5_000;
 /** The carrier's feed is read every 30 seconds, and the worker has only just started. */
 const DELIVERED_MS = 240_000;
-/** Longer than `ORDER_STREAM.maxMs`, the most the placed page waits before it opens a stream again. */
+/** Longer than `ORDER_STREAM.maxMs`, the longest the placed page backs off while no 429 stretches it. */
 const REOPEN_MS = 20_000;
 /** What a step may take. Playwright puts no bound on a call into a page that has stopped answering. */
 const STEP_MS = 10 * 60_000;
