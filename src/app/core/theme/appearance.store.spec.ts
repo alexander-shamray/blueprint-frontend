@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { TestBed } from '@angular/core/testing';
 import { Preferences } from '@capacitor/preferences';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPEARANCE_KEY, AppearanceStore, DARK_CLASS, THEME_COLOURS } from './appearance.store';
+import {
+  APPEARANCE_KEY,
+  AppearanceStore,
+  DARK_CLASS,
+  STYLE_SYSTEM_BARS,
+  THEME_COLOURS,
+  drawsUnderSystemBars,
+} from './appearance.store';
 
 /** A stand-in for the device's colour-scheme media query that a test can flip. */
 function fakeMediaQuery(initiallyDark: boolean) {
@@ -134,6 +141,52 @@ describe('AppearanceStore', () => {
     media.flip(false);
     TestBed.tick();
     expect(themeColours()).toEqual([light, light]);
+  });
+
+  describe('the system bars', () => {
+    const style = vi.fn<(pageDark: boolean, deviceDark: boolean) => Promise<void>>();
+
+    beforeEach(() => {
+      style.mockReset().mockResolvedValue();
+      TestBed.overrideProvider(STYLE_SYSTEM_BARS, { useValue: style });
+    });
+
+    it('are told the sheet that is on and the device’s own, whichever of the two moves', async () => {
+      const { store, media } = start(false);
+      expect(style.mock.calls).toEqual([[false, false]]);
+
+      await store.choose('dark');
+      TestBed.tick();
+      expect(style).toHaveBeenLastCalledWith(true, false);
+
+      media.flip(true);
+      TestBed.tick();
+      expect(style).toHaveBeenLastCalledWith(true, true);
+
+      await store.choose('light');
+      TestBed.tick();
+      expect(style).toHaveBeenLastCalledWith(false, true);
+    });
+
+    it.each([
+      ['ios', 'AppleWebKit/605.1.15', true],
+      ['android', 'Version/4.0 Chrome/140.0.7339.51 Mobile', true],
+      ['android', 'Version/4.0 Chrome/139.0.7258.143 Mobile', false],
+      ['android', 'no version at all', false],
+    ])('on %s, as %j, have the page under them: %j', (platform, userAgent, expected) => {
+      expect(drawsUnderSystemBars(platform, userAgent)).toBe(expected);
+    });
+
+    it('cost the page its sheet in no case, a platform that refuses the style included', async () => {
+      style.mockRejectedValue(new Error('unimplemented'));
+      start(true);
+      await Promise.resolve();
+      expect(onRoot()).toBe(true);
+    });
+  });
+
+  it('has no system bars to style in a browser', () => {
+    expect(TestBed.inject(STYLE_SYSTEM_BARS)).toBeNull();
   });
 
   it('keeps the choice in Preferences under its key', async () => {
