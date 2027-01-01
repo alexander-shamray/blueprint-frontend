@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 
 /** What the user chose: a sheet, or whichever the device is on. */
@@ -23,18 +24,43 @@ export const DARK_CLASS = 'ion-palette-dark';
  */
 export const THEME_COLOURS = { light: '#1c4587', dark: '#0a1a35' } as const;
 
+/** Gives the system bars icons that read on what is behind them: the page's sheet, or the device's own theme. */
+export type StyleSystemBars = (pageDark: boolean, deviceDark: boolean) => Promise<void>;
+
+/** Null in a browser, which has no such bars. */
+export const STYLE_SYSTEM_BARS = new InjectionToken<StyleSystemBars | null>('STYLE_SYSTEM_BARS', {
+  factory: () => {
+    if (!Capacitor.isNativePlatform()) return null;
+    const pageBehind = drawsUnderSystemBars(Capacitor.getPlatform(), navigator.userAgent);
+    return (pageDark, deviceDark) => {
+      const dark = pageBehind ? pageDark : deviceDark;
+      return SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light });
+    };
+  },
+});
+
+/** The first Android WebView that Capacitor does not pad clear of the bars. */
+const EDGE_TO_EDGE_WEBVIEW = 140;
+
+/** Capacitor fills the space beside an older WebView with the device's theme (client-architecture.md §12). */
+export function drawsUnderSystemBars(platform: string, userAgent: string): boolean {
+  if (platform !== 'android') return true;
+  return Number(/\bChrome\/(\d+)/.exec(userAgent)?.[1]) >= EDGE_TO_EDGE_WEBVIEW;
+}
+
 function isAppearance(value: unknown): value is Appearance {
   return typeof value === 'string' && (APPEARANCES as readonly string[]).includes(value);
 }
 
 /**
- * The user's appearance, as Ionic's dark class and the `theme-color` tags. The
- * device is followed here: a stylesheet's or a tag's own media query would win
+ * The user's appearance, as Ionic's dark class, the `theme-color` tags and the
+ * native shell's system bars. The device is followed here: a stylesheet's or a tag's own media query would win
  * over the choice. `index.html` repeats the rule (client-architecture.md §12).
  */
 @Injectable({ providedIn: 'root' })
 export class AppearanceStore {
   private readonly document = inject(DOCUMENT);
+  private readonly styleSystemBars = inject(STYLE_SYSTEM_BARS);
   private readonly choiceState = signal<Appearance>('system');
   private readonly systemDarkState = signal(false);
 
@@ -60,6 +86,8 @@ export class AppearanceStore {
       this.document
         .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
         .forEach((tag) => (tag.content = dark ? THEME_COLOURS.dark : THEME_COLOURS.light));
+      // Left as they are where the platform refuses: the page is readable either way.
+      this.styleSystemBars?.(dark, this.systemDarkState()).catch(() => undefined);
     });
   }
 
