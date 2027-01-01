@@ -90,7 +90,8 @@ export async function keyboardLeavesRoom(page: Page, field: Locator, button: Loc
     const { keyboard } = await insets();
     if (keyboard === null) throw new Error('the keyboard is not open');
     const end = top + (await page.evaluate(() => innerHeight)) * scale;
-    expect(end, 'the end of the page, against the top of the keyboard').toBeLessThanOrEqual(keyboard + scale);
+    const gap = Math.abs(end - keyboard);
+    expect(gap, 'from the end of the page to the top of the keyboard').toBeLessThanOrEqual(scale);
     return inReach(target, name);
   };
   const settled = async (target: Locator, name: string): Promise<void> => {
