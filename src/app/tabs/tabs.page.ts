@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild } from '@angular/core';
 import { IonBadge, IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angular';
 import { PERMISSIONS } from '@core/api/types';
 import { AuthService } from '@core/auth/auth.service';
@@ -6,6 +6,7 @@ import { CartStore } from '@core/cart/cart.store';
 import { AssistantEntryComponent } from '@features/assistant/assistant-entry.component';
 import { OfflineBannerComponent } from '@shared/offline-banner.component';
 import { focusPageHeading } from './focus-page-heading';
+import { answerHardwareBack } from './hardware-back';
 
 /**
  * The tabs of spec §5. A hidden tab refuses nothing: the guard on its route
@@ -81,6 +82,7 @@ import { focusPageHeading } from './focus-page-heading';
 export class TabsPage {
   private readonly auth = inject(AuthService);
   private readonly cart = inject(CartStore);
+  private readonly tabs = viewChild(IonTabs);
 
   protected readonly cartCount = this.cart.count;
   protected readonly canPublish = computed(() => this.auth.hasPermission(PERMISSIONS.catalogWrite));
@@ -96,6 +98,8 @@ export class TabsPage {
   private opened = false;
 
   constructor() {
+    answerHardwareBack(this.tabs);
+
     // In the shell, because every page is entered through it, and focus left to
     // each page is one more thing a new page forgets. Captured, because Ionic
     // dispatches `ionViewDidEnter` with `bubbles: false`: a bubble-phase listener

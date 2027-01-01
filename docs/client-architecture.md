@@ -2721,6 +2721,23 @@ and the tab bar clear a real notch, the status bar and the keyboard over the
 checkout form are all unobserved: they need a device, and the back button,
 icon and splash with them.
 
+**Android's Back is Ionic's while there is a page to pop, and the shell's after that (#1087).** #86 reads that nothing
+handles the button, and that is half true. `@ionic/core` listens for `backbutton` in a native app, and Capacitor's
+bridge answers that by registering with `@capacitor/app`, so Ionic already closes an open sheet or alert, and then pops
+the active tab's stack: checkout goes back to the cart with no code here. What it leaves is a press with nothing to
+pop, which it drops. `answerHardwareBack` in `src/app/tabs/hardware-back.ts` takes that press:
+
+- **A pushed page with nothing beneath it** goes to its tab's root, where its own back arrow goes. An order opened from
+  the placed page is one: History's stack holds the order and no list.
+- **Another tab's root** goes to Products, the tab the app opens on.
+- **Products** puts the app behind the home screen with `minimizeApp`, as Android itself does with a launcher activity
+  since version 12. `exitApp` would finish the activity, and the access token and the page's state go with it.
+
+It is registered over Ionic's pop rather than under it, because Ionic starts its pop and passes the press on without
+waiting to see whether anything was popped. iOS has no such button and sends no such event, so nothing here asks for
+the platform, and `capacitor.config.ts` sets none of the plugin's configuration. The walk's `back` step presses the
+real button (`e2e/native/round-trip.mts`).
+
 **What the native build takes on trust is pinned, and what it shares is
 narrowed (#691).** The Gradle wrapper carries `distributionSha256Sum`, Gradle's
 published SHA-256 for the archive it names, so a build refuses any other. The
