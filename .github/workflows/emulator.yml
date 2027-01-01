@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        steps: [sign-in storage loopback, order relaunch, lock, race dismiss back]
+        steps: [sign-in storage loopback, order stream relaunch, lock, race dismiss back]
     env:
       BLUEPRINT_REGISTRY: ghcr.io/alexander-shamray/blueprint-backend
       BLUEPRINT_TAG: main
