@@ -352,7 +352,8 @@ node e2e/native/round-trip.mts             # or: ... round-trip.mts sign-in orde
 ```
 
 It clears the app's data, signs in as `demo`, publishes products, which the stack has no way to delete, and stops the
-stack's `shipping-worker` while it runs, because a despatched order cannot be cancelled. `GAME_DAY_COMPOSE` names the
+stack's `shipping-worker` while it runs, because a despatched order cannot be cancelled;
+only the `stream` step starts it, for the delivery it waits for, and stops it again. `GAME_DAY_COMPOSE` names the
 Compose file where the backend is not the sibling checkout.
 
 What follows is what a developer runs to put this client on an Android emulator, in order, as
