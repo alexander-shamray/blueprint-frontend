@@ -1617,6 +1617,17 @@ describe('adaptBrowser', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('on Android, ends a wait already begun when the return reaches the adapter', async () => {
+    const adapter = await openOn('android');
+
+    const closing = adapter.close();
+    await vi.advanceTimersByTimeAsync(0);
+    comeBack?.();
+    await closing;
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('on Android, waits again for the tab opened after a return', async () => {
     const adapter = await openOn('android');
     comeBack?.();
