@@ -1863,6 +1863,24 @@ draft replayed under the fresh one is a second product, and an old amount one pu
 `command.id_reused` is dropped where the success has already said it, and read otherwise. This entry supersedes that
 clause of the entry above, which is left as written.
 
+### A return from the login page has already closed the tab, and no event says so
+
+*The claim.* Section 15 has an Android `close()` wait for the tab's `browserFinished`, which "follows later" if it comes
+at all. The wait was taken to cost what the event takes, and the bound to be for a close that loses it.
+
+*What is true.* A sign-in that succeeds never had the event. `MainActivity` is `singleTask`, so the intent that brings
+the code back clears everything above it, the plugin's own activity and the tab included, and the plugin sends nothing
+for that. The `close()` after the exchange waited out `CLOSE_EVENT_BOUND_MS` each time, with the user back in the app
+and not yet signed in. On an API 36 emulator on 2027-01-01 the stored token followed the logged close by 2.2 to 2.8 s.
+A tab closed while it is up does send the event, about a tenth of a second after the close, and so does one the user
+dismisses.
+
+*Where it shows.* `adaptBrowser` takes the URL-open events beside the plugin and counts its tab as gone when one
+arrives, so that close waits for nothing; the same walk then measured under half a second. A URL anybody else sends to
+the app clears the tab as well, so the adapter does not ask whose it was. The wait stays for a close over an open tab,
+which is a sign-out's. This rests on the activity's launch mode and task affinity: a change to either is walked again
+(`docs/testing.md`, *The emulator round trip*).
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
@@ -2595,6 +2613,12 @@ queue, so the next tab cannot open first. An event later than the bound is
 still taken for a dismissal. iOS resolves `close()` when the dismissal
 completes and sends no event for it, so nothing waits there.
 
+> **Superseded on 2027-01-01 as to a close after a sign-in** (#77). The
+> return has closed that tab already and no event follows, so nothing waits
+> for one (§12, *A return from the login page has already closed the tab, and
+> no event says so*). The paragraph above is the claim as it stood, and still
+> holds for a tab that is up when the app closes it.
+
 **What has not been done.** No device or emulator has run this client. The
 Android project builds a debug APK, the native strategy is covered by
 forty unit tests with no device attached, and the iOS project is
@@ -2652,6 +2676,41 @@ emulator's issuer is `http://localhost:8080/realms/commerce` rather than the
 `10.0.2.2` alias, and `adb reverse tcp:8080 tcp:8080` makes that the host's.
 Not observed: steps 4 and 5's cart and order path, and step 3's
 sign-out-and-in race. Step 6 was added after that run and has not been run.
+
+> **Superseded on 2027-01-01: all six steps have run on an emulator, and
+> nobody had to be there** (#77). `.github/workflows/emulator.yml` walks them
+> on GitHub's hosted Linux runner, on the `system-images;android-36;google_apis;x86_64`
+> image with Chrome and Android System WebView `133.0.6943.137`, against the
+> backend's Compose stack, and `docs/testing.md`, *The emulator round trip*,
+> says what each step passes on. This closes plan Task 20, whose record stays
+> as it was written. What the walk showed:
+>
+> - **Step 3.** The login page opens in Chrome. The return lands in the same
+>   process and the one copy of the activity, and the refresh token is in the
+>   app's preferences in no readable form. It found one defect, a wait on every
+>   sign-in (§12, *A return from the login page has already closed the tab, and
+>   no event says so*). In the race the first tab's `browserFinished` came
+>   about a tenth of a second after the close, well inside
+>   `CLOSE_EVENT_BOUND_MS`, and the second login page stayed up and signed in.
+>   The race starts from a launch that could not reach the realm, because only
+>   then does Account offer a sign-out beside Sign in.
+> - **Steps 4 and 5.** Publish, browse, quote, order, track and cancel all
+>   work, and the cart and the session survive a force-stop. The order can be
+>   cancelled because the walk holds Shipping back.
+> - **Step 6.** Left alone, the emulator kept the app running behind the lock,
+>   and its timer renewed the token. So the walk suspends the app's process
+>   for longer than the token lives. On return the overdue timer fired at once,
+>   before the app was told it was in front, and the cancel was sent with no
+>   login page. That answers §12's open question for a suspended process: the
+>   timer is late, and does not stand still.
+> - **The loopback ports.** The WebView reaches the object store and the image
+>   edge on `127.0.0.1` through `adb reverse` (§11). No image was uploaded.
+>
+> Still unproven: **iOS, all of it**, which is compiled and has never been
+> launched; a phone rather than an emulator, its own sleep included; any other
+> Android version, whose activity order may differ; and a release build, since
+> the walk runs the debug one. The title of this section and the paragraphs
+> above are the claim as it stood.
 
 **The page draws under the notch, and what that does is unmeasured.**
 `src/index.html` asks for `viewport-fit=cover` (#86), without which
