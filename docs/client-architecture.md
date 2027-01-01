@@ -2642,9 +2642,11 @@ completes and sends no event for it, so nothing waits there.
 > return has closed that tab already and no event follows, so nothing waits
 > for one (§12, *A return from the login page has already closed the tab, and
 > no event says so*). The paragraph above is the claim as it stood, and still
-> holds for a tab that is up when the app closes it. That reason is superseded
-> in turn (#1047): the return leaves the tab up (§12, *The login page has a task
-> of its own, and the app's close ends it*).
+> holds for a tab that is up when the app closes it.
+
+> **That note is superseded in turn** (#1047): the return leaves the tab up, so
+> the close after a sign-in waits for its event like any other (§12, *The login
+> page has a task of its own, and the app's close ends it*).
 
 **What has not been done.** No device or emulator has run this client. The
 Android project builds a debug APK, the native strategy is covered by
