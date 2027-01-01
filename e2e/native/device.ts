@@ -2,7 +2,7 @@
  * The emulator as `adb` sees it: what is on the screen, what the app's process is, and what its
  * plugins logged. Node runs this as it is, as `e2e/game-day/harness.ts` says.
  */
-import { message, runProcess, waitUntil, type Observation } from '../game-day/harness.ts';
+import { message, realWaits, runProcess, waitUntil, type Observation } from '../game-day/harness.ts';
 import { KEYCLOAK } from '../helpers.ts';
 
 export const APP_ID = 'dev.ashamray.blueprint';
@@ -73,6 +73,8 @@ async function evaluate(expression: string): Promise<unknown> {
   return (reply as { result?: { result?: { value?: unknown } } }).result?.result?.value;
 }
 
+const FORM_SHOWN = "document.visibilityState === 'visible' && document.querySelector('#password') !== null";
+
 /** Waits for Keycloak's login page, drawn and in front in Chrome. */
 export async function loginPage(): Promise<void> {
   await adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
@@ -80,8 +82,7 @@ export async function loginPage(): Promise<void> {
     async () => {
       const [chrome, activity] = await inFront(CHROME);
       if (!chrome) return [false, activity];
-      const drawn = "document.visibilityState === 'visible' && document.querySelector('#password') !== null";
-      return evaluate(drawn).then(
+      return evaluate(FORM_SHOWN).then(
         (shown) => [shown === true, `${activity}, the form ${String(shown)}`],
         (error: unknown) => [false, `${activity}: ${message(error)}`],
       );
@@ -103,7 +104,18 @@ export async function logIn(username: string, password: string): Promise<void> {
     const field = `document.querySelector('input#${id}:not([type=hidden])')`;
     if ((await evaluate(`${field}?.focus(), ${field} !== null`)) === true) await command('Input.insertText', { text });
   }
-  await shell('input keyevent KEYCODE_ENTER');
+  // Pressed again while the form stands, because the keyboard sliding in can take a press.
+  await waitUntil(
+    async () => {
+      const shown = (await inFront(CHROME))[0] && (await evaluate(FORM_SHOWN).catch(() => false)) === true;
+      if (shown) await shell('input keyevent KEYCODE_ENTER');
+      return [!shown, 'the form, still filled'];
+    },
+    60,
+    'the login page taking Enter',
+    realWaits,
+    5_000,
+  );
 }
 
 /** Has Chrome skip its first-run screens, which it does for a flag only as the app being debugged. */

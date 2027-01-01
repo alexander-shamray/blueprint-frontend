@@ -134,8 +134,12 @@ jobs:
       - name: Boot the emulator
         timeout-minutes: 10
         run: |
-          nohup emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          # Without Vulkan, which a runner's emulator has died in as it drew it in software.
+          {
+            emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot \
+              -gpu swiftshader_indirect -feature -Vulkan -memory 3072 || true
+            echo "the emulator ended"
+          } > emulator.log 2>&1 &
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
           # The runner is slow enough for a dialog about it to cover the screen.
@@ -174,6 +178,9 @@ jobs:
         if: always()
         run: |
           free -m
+          adb devices
+          tail -n 3 emulator.log
+          sudo dmesg | grep -iE 'segfault|out of memory|killed process' || true
           docker compose -f "$GAME_DAY_COMPOSE" ps -a
           docker compose -f "$GAME_DAY_COMPOSE" logs --no-color > compose.log
       - if: always()
