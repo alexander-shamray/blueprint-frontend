@@ -2946,18 +2946,20 @@ runtime and the tags, under §13's 1.3 MB warning.
 
 ## 18. One BFF serves web and native until a measured payload says otherwise
 
-**Proposed, pending the owner's confirmation (#104).** This is the position
-this client works from, written down so that it is not re-asked each time a
-native screen is slow. It is not a decision: the decision is the backend's to
-record, and the measurement that could overturn it needs a phone.
+**The decision is the backend's ADR-453**, "One BFF serves the web and the native shell until a measured payload says
+otherwise", which the owner confirmed on 2027-01-01 (#104). This section says what it means for this client, so that
+the question is not asked again each time a native screen is slow.
+
+> **Superseded on 2027-01-01 as to its standing.** This section opened as the client's own proposal, "pending the
+> owner's confirmation", with a threshold "which the owner may move". ADR-453 took the position and the figures as they
+> stood, and now owns both.
 
 **The position.** There is no mobile BFF, and none is planned. The backend's
-gateway chapter (backend §10.1) draws a `Mobile BFF` beside a `Web BFF` and
-says in the same breath that the second box is what the pattern looks like at
-scale, "the ceiling, not the inventory": what is built is one `Web.Bff` calling
-two services. The native shell in §15 is the web build in a WebView, so it
-calls the same gateway (§11) and the same BFF routes as the browser does, with
-the same claims (§2) and the same wire types. A second BFF would be a second
+gateway chapter (backend §10.1) draws a `Mobile BFF` beside a `Web BFF`, calls
+the diagram "the ceiling, not the inventory", and cites ADR-453 to say that the
+second box is not a plan: what is built is one `Web.Bff`. The native shell in
+§15 is the web build in a WebView, so it calls the same gateway (§11) and the
+same BFF routes as the browser does, with the same claims (§3) and the same wire types. A second BFF would be a second
 service to deploy, version and keep in step with the first, bought to answer a
 question nobody has asked of a measurement.
 
@@ -2969,18 +2971,24 @@ either is a claim about bytes and time on a real device, so the test is a
 measurement and not an opinion. The tracking detail it was to wait for (#95) has
 since landed, so the precondition is met; what is missing is a device (#77).
 
-The proposed threshold, which the owner may move: on a real phone, with the
-network throttled to a cellular profile, the products list's 75th-percentile
-time to a rendered list is above two seconds, or its gzip transfer is above 100
-kB, **and** a phone-only read would cut that figure by at least half. Both
-halves are needed. A slow list that no smaller read would speed is a problem
-for the catalogue or the network, and a BFF would fix neither. If neither
-figure is crossed, the answer is still no, and this section stands.
+The test is ADR-453's, and the question is opened again only where both hold:
 
-**Who records it.** The backend owns the architecture decision records, so the
-decision belongs in its series and not in this repository's. When it is filed,
-this section cites it and drops "proposed". The diagram label in backend §10.1
-is the backend's own change to make; this repository never edits a sibling.
+1. On a real phone, with the network throttled to a cellular profile, the products list's 75th-percentile time to a
+   rendered list is above two seconds, or its gzip transfer is above 100 kB.
+2. A read made for a phone would cut the figure that was crossed by at least half.
+
+Both halves are needed. A slow list that no smaller read would speed is a problem
+for the catalogue or the network, and a BFF would fix neither. Where either half
+fails, the answer is still no. Where both hold, the question is open again and
+not yet answered: the list is Catalog's own read, whose `limit` already lets a
+phone ask for fewer rows, so a new backend ADR decides what to build. Nothing
+has been measured yet, and no gate watches these figures. Whoever runs the test
+asks for gzip, since the edge offers Brotli beside it.
+
+**Who records it.** The backend owns the architecture decision records, so a
+change to the position or to either figure is an ADR there first, and this
+section follows it. A case made on a screen other than the products list amends
+ADR-453 before it is measured against anything.
 
 ---
 
