@@ -11,9 +11,13 @@ on:
     paths:
       - .github/workflows/emulator.yml
       - android/app/src/main/AndroidManifest.xml
+      - android/app/src/main/kotlin/**
       - capacitor.config.ts
       - e2e/native/**
+      # Where Capacitor and its plugins are pinned, which the page's fit to the screen rests on.
+      - package.json
       - src/app/core/auth/native-auth.strategy.ts
+      - src/app/core/theme/appearance.store.ts
       - src/app/tabs/hardware-back.ts
 
 permissions:
@@ -32,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        steps: [sign-in storage loopback, order stream relaunch, lock, race dismiss back]
+        steps: [sign-in storage loopback bars keyboard, order stream relaunch, lock, race dismiss back]
     env:
       BLUEPRINT_REGISTRY: ghcr.io/alexander-shamray/blueprint-backend
       BLUEPRINT_TAG: main
