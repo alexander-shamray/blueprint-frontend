@@ -309,7 +309,9 @@ strategy runs it; for anything else, start it on the branch:
 gh workflow run emulator.yml --ref <branch>
 ```
 
-It is not among the checks `docs/harness-local.md` *Ship checks* requires. Each of its jobs has a stack and an emulator
+It is not among the checks `docs/harness-local.md` *Ship checks* requires. The emulator's own process sometimes
+crashes on a runner: the job then boots another and walks its steps once more, with a warning that says so. A step that
+fails on a live emulator fails the job. Each of the workflow's jobs has a stack and an emulator
 of its own and takes some of the steps. The run's summary holds what each step saw, and its artifacts a screenshot and
 the device's log for each step, and the stack's log.
 

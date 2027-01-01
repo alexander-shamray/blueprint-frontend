@@ -26,7 +26,7 @@ jobs:
   walk:
     # Pinned for the reason ci.yml's `android` job gives: the SDK is the image's.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     # A stack and an emulator to each part, so they run side by side and none waits on another.
     strategy:
       fail-fast: false
@@ -133,27 +133,7 @@ jobs:
 
       - name: Boot the emulator
         timeout-minutes: 10
-        run: |
-          # Without Vulkan, which a runner's emulator has died in as it drew it in software.
-          {
-            emulator -avd walk -no-window -no-audio -no-boot-anim -no-snapshot \
-              -gpu swiftshader_indirect -feature -Vulkan -memory 3072 || true
-            echo "the emulator ended"
-          } > emulator.log 2>&1 &
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-          # The runner is slow enough for a dialog about it to cover the screen.
-          adb shell settings put global hide_error_dialogs 1
-          for scale in window_animation transition_animation animator_duration; do
-            adb shell settings put global "${scale}_scale" 0
-          done
-          # A first boot goes on working after it says it is done, and starves what is started then.
-          for _ in $(seq 40); do
-            read -r load _ < <(adb shell cat /proc/loadavg)
-            echo "load $load"
-            [ "${load%.*}" -lt 4 ] && break
-            sleep 5
-          done
+        run: bash e2e/native/boot.sh
 
       - name: Wait for the platform
         timeout-minutes: 20
@@ -162,24 +142,28 @@ jobs:
           cat "$RUNNER_TEMP/platform.log"
           exit "$(cat "$RUNNER_TEMP/platform.exit")"
 
-      # Not `npm run emulator:android:run`: it gives the app five seconds to start, which an emulator
-      # drawing in software can miss, and then kills the adb server. The walk starts the app itself.
-      - run: adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-
+      # The emulator's own process crashes on a runner now and then, which says nothing of the app, so
+      # a new one is booted and the part walked once more. A step that fails on a live one fails here.
       - name: Walk
-        timeout-minutes: 35
+        timeout-minutes: 45
         env:
           STEPS: ${{ matrix.steps }}
         run: |
           # shellcheck disable=SC2086 # one step name per word
+          node e2e/native/round-trip.mts $STEPS && exit 0
+          [ -e emulator.ended ] || exit 1
+          echo "::warning::the emulator crashed, so this part is walked again on a new one"
+          tail -n 3 emulator.log
+          bash e2e/native/boot.sh
+          # shellcheck disable=SC2086
           node e2e/native/round-trip.mts $STEPS
 
       - name: Keep the state
         if: always()
         run: |
           free -m
-          adb devices
-          tail -n 3 emulator.log
+          adb devices || true
+          tail -n 3 emulator.log || true
           sudo dmesg | grep -iE 'segfault|out of memory|killed process' || true
           docker compose -f "$GAME_DAY_COMPOSE" ps -a
           docker compose -f "$GAME_DAY_COMPOSE" logs --no-color > compose.log
