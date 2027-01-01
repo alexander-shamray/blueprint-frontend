@@ -440,6 +440,46 @@ jobs:
           times=$(python tools/e2e-shards/e2e_shards.py times)
           echo "times=$times" | tee -a "$GITHUB_OUTPUT"
 
+  # Every page against its committed image, in the image the shards drive, with the gateway and the
+  # realm stubbed, so it starts no stack: e2e/screenshots/README.md owns the images and how one is
+  # changed on purpose. The required check is `e2e`, below.
+  e2e-screenshots:
+    needs: e2e-reach
+    if: needs.e2e-reach.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    # Bounds a step that never exits, which would otherwise hold the runner
+    # for GitHub's default limit (docs/testing.md). Headroom over the usual
+    # run, not a duration.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # No cache under a guard's call, as in `e2e-shard`.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ !inputs.ref && 'npm' || '' }}
+          package-manager-cache: ${{ !inputs.ref }}
+      - name: The npm package.json declares
+        run: |
+          v=$(node -p 'require("./package.json").packageManager.match(/^npm@(\d+\.\d+\.\d+)$/)[1]')
+          npm install -g --ignore-scripts "npm@$v"
+      - run: npm ci
+      - name: Start the browsers
+        timeout-minutes: 15
+        run: bash tools/playwright-image/start.sh
+      - name: Every page looks as its baseline does
+        run: bash e2e/screenshots/run.sh --reporter=list
+      # Each page that differs leaves the image expected, the one drawn and their difference.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: test-results/screenshots/
+          if-no-files-found: ignore
+
   # One runner per shard, each with a stack of its own; the specs in a shard still run one at a
   # time, for the reason playwright.config.ts gives. The required check is `e2e`, below.
   e2e-shard:
@@ -625,10 +665,10 @@ jobs:
             test-results/
 
   # The required check: a pass only when the decision ran and either reached nothing or every
-  # shard passed. It runs on every outcome, since a check left skipped reads as a pass to the
+  # shard and the screenshots passed. It runs on every outcome, since a check left skipped reads as a pass to the
   # ruleset, so a cancelled or unstarted shard fails here rather than vanishing.
   e2e:
-    needs: [e2e-reach, e2e-shard]
+    needs: [e2e-reach, e2e-screenshots, e2e-shard]
     if: always()
     runs-on: ubuntu-latest
     # Bounds a step that never exits, which would otherwise hold the runner
@@ -641,17 +681,22 @@ jobs:
           REACH: ${{ needs.e2e-reach.result }}
           TEST: ${{ needs.e2e-reach.outputs.test }}
           SHARDS: ${{ needs.e2e-shard.result }}
+          SCREENSHOTS: ${{ needs.e2e-screenshots.result }}
         run: |
-          echo "decision: $REACH, test=$TEST; shards: $SHARDS"
+          echo "decision: $REACH, test=$TEST; shards: $SHARDS; screenshots: $SCREENSHOTS"
           if [ "$REACH" != success ]; then
             echo "::error::the e2e decision did not pass: $REACH"
             exit 1
           fi
           case "$TEST" in
-            false) echo "the change reaches nothing e2e tests, so no shard ran" ;;
+            false) echo "the change reaches nothing e2e tests, so none of it ran" ;;
             true)
               if [ "$SHARDS" != success ]; then
                 echo "::error::the e2e shards did not all pass: $SHARDS"
+                exit 1
+              fi
+              if [ "$SCREENSHOTS" != success ]; then
+                echo "::error::the screenshots did not pass: $SCREENSHOTS"
                 exit 1
               fi
               ;;

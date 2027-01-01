@@ -89,6 +89,7 @@ class Checkout(unittest.TestCase):
     def test_every_job_that_drives_a_browser_starts_the_image(self):
         for name, job, drives in (
             ("ci.yml", "e2e-shard", "npm run e2e"),
+            ("ci.yml", "e2e-screenshots", "run.sh --reporter"),
             ("game-day.yml", "run", 'game-day.mts "$SCENARIO"')
         ):
             with self.subTest(workflow=name):
