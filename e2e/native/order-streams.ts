@@ -17,8 +17,7 @@ export interface StreamRequest {
   readonly lastEventId: string | null;
   preflight: Preflight | null;
   status: number | null;
-  /** `finished` is the server's end of the response; the app's own close is `cancelled`. */
-  ended: 'finished' | 'cancelled' | 'failed' | null;
+  /** When, and not how: DevTools calls a response this WebView read to its end cancelled. */
   endedAt: number | null;
 }
 
@@ -79,7 +78,6 @@ export async function watchOrderStreams(page: Page): Promise<OrderStreams> {
       lastEventId: header(request.headers, 'last-event-id'),
       preflight: null,
       status: null,
-      ended: null,
       endedAt: null,
     };
     byId.set(requestId, opened);
@@ -89,16 +87,12 @@ export async function watchOrderStreams(page: Page): Promise<OrderStreams> {
     const answered = byId.get(requestId) ?? preflights.get(requestId);
     if (answered !== undefined) answered.status = response.status;
   });
-  const end = (requestId: string, ended: StreamRequest['ended'], timestamp: number): void => {
+  const end = ({ requestId, timestamp }: { requestId: string; timestamp: number }): void => {
     const request = byId.get(requestId);
-    if (request === undefined) return;
-    request.ended = ended;
-    request.endedAt = (timestamp + offset) * 1000;
+    if (request !== undefined) request.endedAt = (timestamp + offset) * 1000;
   };
-  session.on('Network.loadingFinished', ({ requestId, timestamp }) => end(requestId, 'finished', timestamp));
-  session.on('Network.loadingFailed', ({ requestId, canceled, timestamp }) =>
-    end(requestId, canceled === true ? 'cancelled' : 'failed', timestamp),
-  );
+  session.on('Network.loadingFinished', end);
+  session.on('Network.loadingFailed', end);
   await session.send('Network.enable');
   await page.evaluate(recordStatuses);
 

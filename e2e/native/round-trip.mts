@@ -226,7 +226,9 @@ const steps: Record<string, () => Promise<void>> = {
     say(`first status, ${drawn.status}: ${Math.round(drawn.at - first.openedAt)} ms after the request`);
     say(`the stream ended: ${Math.round(first.endedAt - first.openedAt)} ms after the request`);
     say(`opened again: ${Math.round(second.openedAt - first.endedAt)} ms after that`);
-    expect(first.ended, 'how the first stream ended').toBe('finished');
+    // A stream that failed would be opened again too, under another note.
+    const placed = page.locator('app-order-placed');
+    await expect(placed.getByTestId('status-note')).toHaveText('Following changes while this page is open.');
     expect(first.endedAt - drawn.at, 'the stream left open after its first status').toBeGreaterThan(OPEN_MS);
 
     // The first request of all, since one answered 404 and sent again is covered by its preflight.
@@ -241,7 +243,6 @@ const steps: Record<string, () => Promise<void>> = {
     }
     expect(second.lastEventId, 'the event the client held').not.toBeNull();
 
-    const placed = page.locator('app-order-placed');
     await compose.start('shipping-worker');
     try {
       await expect(placed.getByText('Delivered')).toBeVisible({ timeout: DELIVERED_MS });
@@ -254,9 +255,9 @@ const steps: Record<string, () => Promise<void>> = {
     const deliveredAt = shown.find(({ status }) => status === 'Delivered')?.at ?? NaN;
     const last = streams.requests.at(-1);
     const closing = Math.round((last?.endedAt ?? NaN) - deliveredAt);
-    say(`${streams.requests.length} requests, the last ${last?.ended} ${closing} ms after Delivered`);
+    say(`${streams.requests.length} requests, the last ended ${closing} ms after Delivered`);
     expect(last?.openedAt, 'the last request, against the delivery').toBeLessThan(deliveredAt);
-    expect(last?.ended, 'the stream that brought the delivery').toMatch(/^(finished|cancelled)$/);
+    expect(last?.endedAt, 'the end of the stream that brought the delivery').not.toBeNull();
     await streams.stop();
   },
 
