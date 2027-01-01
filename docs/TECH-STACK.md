@@ -124,6 +124,9 @@ keeps on a device is small:
 - **Game days**: a failure is caused on the running stack, and the app's answer
   and its recovery are checked. They are started by hand
   ([`e2e/game-day/`](../e2e/game-day/README.md), §14).
+- **Screenshot baselines**: every page in both palettes at two sizes, drawn in
+  CI's browser image over stubbed data and compared with a committed image
+  ([`e2e/screenshots/`](../e2e/screenshots/README.md), §14).
 - **Architecture as tests**: the import boundaries, the translation markers,
   the service worker's cache boundary and the Content-Security-Policy are specs
   ([`boundaries.spec.ts`](../src/app/core/boundaries.spec.ts),

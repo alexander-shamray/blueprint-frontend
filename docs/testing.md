@@ -281,6 +281,21 @@ own opening comment: the triggers are `push` and `pull_request`, each for
 twice for every commit on a PR branch. So a commit pushed to a branch with no
 pull request open runs nothing at all, and is verified by nothing.
 
+## The screenshots
+
+`e2e/screenshots/` draws every page in both palettes at a desktop's and a phone's size and compares each with its
+committed image (#102). It is not part of `npm run e2e`: the gateway and the realm are stubbed with fixed data, so it
+needs Docker, for CI's browser image, and neither the stack nor an installed browser:
+
+```bash
+bash e2e/screenshots/run.sh                      # compare
+bash e2e/screenshots/run.sh --update-snapshots   # an intended change: draw the images again
+```
+
+[`e2e/screenshots/README.md`](../e2e/screenshots/README.md) owns what an intended change owes, what is pinned and how
+strict the comparison is. CI's `e2e-screenshots` job runs it where the shards run, and the required `e2e` check reads
+its result.
+
 ## The game day
 
 `e2e/game-day/` causes each failure the web build documents a response to, on
