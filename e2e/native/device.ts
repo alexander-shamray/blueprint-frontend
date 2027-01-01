@@ -37,6 +37,13 @@ export async function copies(): Promise<number> {
   return new Set(dump.match(new RegExp(`ActivityRecord\\{\\S+ \\S+ ${APP_ID}/\\.MainActivity`, 'g'))).size;
 }
 
+/** How many of the browser plugin's activities exist: one is under every login page that is still up. */
+export async function loginTabs(): Promise<number> {
+  const dump = await shell('dumpsys activity activities');
+  return new Set(dump.match(new RegExp(`ActivityRecord\\{\\S+ \\S+ ${APP_ID}/\\S+\\.BrowserControllerActivity`, 'g')))
+    .size;
+}
+
 export const pid = async (): Promise<string> => (await shell(`pidof ${APP_ID} || true`)).trim();
 
 export async function launch(): Promise<void> {
