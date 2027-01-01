@@ -1538,13 +1538,11 @@ describe('adaptSecureStorage', () => {
 describe('adaptBrowser', () => {
   let plugin: ReturnType<typeof fakeBrowserPlugin>;
   let dismissed: ReturnType<typeof vi.fn<() => void>>;
-  let comeBack: (() => void) | null;
 
   beforeEach(() => {
     vi.useFakeTimers();
     plugin = fakeBrowserPlugin();
     dismissed = vi.fn<() => void>();
-    comeBack = null;
   });
 
   afterEach(() => {
@@ -1552,9 +1550,7 @@ describe('adaptBrowser', () => {
   });
 
   async function openOn(platform: string) {
-    const adapter = adaptBrowser(plugin, platform, {
-      onUrlOpen: async (handler) => void (comeBack = () => handler('blueprint://auth/callback')),
-    });
+    const adapter = adaptBrowser(plugin, platform);
     await adapter.onFinished(dismissed);
     await adapter.open({ url: 'https://idp/auth' });
     return adapter;
@@ -1607,40 +1603,6 @@ describe('adaptBrowser', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('on Android, does not wait once the return has cleared the tab, which sends no event', async () => {
-    const adapter = await openOn('android');
-    comeBack?.();
-
-    await adapter.close();
-
-    expect(plugin.close).toHaveBeenCalledOnce();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('on Android, ends a wait already begun when the return reaches the adapter', async () => {
-    const adapter = await openOn('android');
-
-    const closing = adapter.close();
-    await vi.advanceTimersByTimeAsync(0);
-    comeBack?.();
-    await closing;
-
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('on Android, waits again for the tab opened after a return', async () => {
-    const adapter = await openOn('android');
-    comeBack?.();
-    await adapter.open({ url: 'https://idp/auth' });
-    finishLaterOnClose(plugin);
-
-    const closing = adapter.close();
-    await vi.advanceTimersByTimeAsync(CLOSE_EVENT_BOUND_MS);
-    await closing;
-
-    expect(dismissed).not.toHaveBeenCalled();
-  });
-
   it('on iOS, never waits: a programmatic close sends no event there', async () => {
     const adapter = await openOn('ios');
 
@@ -1664,10 +1626,7 @@ describe('NativeAuthStrategy over the secure storage adapter', () => {
       providers: [
         NativeAuthStrategy,
         { provide: SECURE_STORAGE, useValue: adaptSecureStorage(plugin) },
-        {
-          provide: SYSTEM_BROWSER,
-          useValue: adaptBrowser(fakeBrowserPlugin(), 'ios', { onUrlOpen: async () => undefined }),
-        },
+        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(fakeBrowserPlugin(), 'ios') },
         { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
         { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
       ],
@@ -1691,6 +1650,7 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
   let plugin: ReturnType<typeof fakeBrowserPlugin>;
   let strategy: NativeAuthStrategy;
   let fetchMock: ReturnType<typeof vi.fn>;
+  let returns: ((url: string) => void)[];
 
   beforeEach(() => {
     vi.stubGlobal('crypto', webcrypto);
@@ -1699,6 +1659,8 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-12T00:00:00Z'));
     plugin = fakeBrowserPlugin();
+    returns = [];
+    const urlOpen = { onUrlOpen: async (handler: (url: string) => void) => void returns.push(handler) };
     const store = new Map<string, string>();
 
     TestBed.configureTestingModule({
@@ -1712,8 +1674,8 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
             remove: async (k: string) => void store.delete(k),
           },
         },
-        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(plugin, 'android', { onUrlOpen: async () => undefined }) },
-        { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
+        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(plugin, 'android') },
+        { provide: URL_OPEN_EVENTS, useValue: urlOpen },
         { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
       ],
     });
@@ -1748,5 +1710,24 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
     await strategy.handleCallback(`blueprint://auth/callback?code=abc&state=${strategy.pendingState()}`);
     await expect(second).resolves.toBeUndefined();
     expect(strategy.accessToken()).not.toBeNull();
+  });
+
+  it('the late event from a finished sign-in’s close does not dismiss the sign-in opened after it', async () => {
+    await strategy.initialize();
+    const first = strategy.signIn();
+    await vi.waitFor(() => expect(plugin.open).toHaveBeenCalledOnce());
+    // Only the first close finds a tab, so only it is followed by an event.
+    plugin.close.mockImplementationOnce(async () => void setTimeout(() => plugin.emit?.(), 500));
+    fetchMock.mockResolvedValue(tokenResponse('refresh-1'));
+    for (const handler of returns) handler(`blueprint://auth/callback?code=abc&state=${strategy.pendingState()}`);
+
+    const signOut = strategy.signOut();
+    const second = strategy.signIn();
+    second.catch(() => undefined);
+    await vi.waitFor(() => expect(plugin.open).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(CLOSE_EVENT_BOUND_MS);
+    await Promise.allSettled([first, signOut]);
+
+    expect(strategy.pendingState()).toBeTruthy();
   });
 });
