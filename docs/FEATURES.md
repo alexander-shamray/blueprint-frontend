@@ -19,7 +19,8 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
 - A product may cost nothing, and its price of zero is shown as a price (§12).
 - A product can be sold by weight, length or volume, in steps of its own unit
   (§23, [`quantity.pipe.ts`](../src/app/shared/quantity.pipe.ts)).
-- A light or dark appearance, or the device's own (§12,
+- A light or dark appearance, or the device's own, which the native shell's
+  system bars follow (§12,
   [`src/app/core/theme/`](../src/app/core/theme/)).
 
 ## Cart and checkout
