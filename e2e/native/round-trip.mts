@@ -26,12 +26,19 @@ import {
   suspend,
   type PluginEvent,
 } from './device.ts';
+import { watchOrderStreams } from './order-streams.ts';
 
 const OUT = 'test-results/native';
 /** Keycloak's issuer, the store's signed uploads and the stored images all name the host's loopback. */
 const LOOPBACK_PORTS = [8080, 8333, 9000];
 /** Past the life of the realm's access token, and of the skew a host allows it. */
 const LOCKED_MS = 400_000;
+/** The server keeps a stream open for longer than this after its first event. */
+const OPEN_MS = 5_000;
+/** The carrier's feed is read every 30 seconds, and the worker has only just started. */
+const DELIVERED_MS = 240_000;
+/** Longer than `ORDER_STREAM.maxMs`, the most the placed page waits before it opens a stream again. */
+const REOPEN_MS = 20_000;
 /** What a step may take. Playwright puts no bound on a call into a page that has stopped answering. */
 const STEP_MS = 10 * 60_000;
 
@@ -126,12 +133,16 @@ async function addToCart(): Promise<string> {
   return name;
 }
 
-/** Orders the cart and opens the order, which is confirmed and can still be cancelled. */
-async function placeOrder(): Promise<void> {
+async function orderCart(): Promise<void> {
   await tab('Cart');
   await page.getByRole('button', { name: 'Checkout' }).click();
   await quoteCheckout(page);
   await page.getByRole('button', { name: 'Place order' }).click();
+}
+
+/** Orders the cart and opens the order, which is confirmed and can still be cancelled. */
+async function placeOrder(): Promise<void> {
+  await orderCart();
   const placed = page.locator('app-order-placed');
   await expect(placed.getByText('Confirmed')).toBeVisible({ timeout: 90_000 });
   await placed.getByRole('link', { name: 'Track this order' }).click();
@@ -195,6 +206,58 @@ const steps: Record<string, () => Promise<void>> = {
     await addToCart();
     await placeOrder();
     await cancel();
+  },
+
+  // Shipping is held until the stream has been opened again, so no delivery can end the first one.
+  stream: async () => {
+    await ready();
+    await addToCart();
+    const streams = await watchOrderStreams(page);
+    await orderCart();
+    await waitUntil(
+      async () => [streams.opened().length > 1, `${streams.opened().length} streams opened`],
+      90,
+      'the stream opened again',
+    );
+    const [first, second] = streams.opened();
+    const [drawn] = await streams.drawn();
+    if (first?.endedAt == null || second === undefined || drawn === undefined) throw new Error('no stream was drawn');
+
+    say(`first status, ${drawn.status}: ${Math.round(drawn.at - first.openedAt)} ms after the request`);
+    say(`the stream ended: ${Math.round(first.endedAt - first.openedAt)} ms after the request`);
+    say(`opened again: ${Math.round(second.openedAt - first.endedAt)} ms after that`);
+    expect(first.ended, 'how the first stream ended').toBe('finished');
+    expect(first.endedAt - drawn.at, 'the stream left open after its first status').toBeGreaterThan(OPEN_MS);
+
+    // The first request of all, since one answered 404 and sent again is covered by its preflight.
+    for (const [request, asked] of [
+      [streams.requests[0], ['authorization']],
+      [second, ['authorization', 'last-event-id']],
+    ] as const) {
+      say(`preflight: ${JSON.stringify(request?.preflight)}`);
+      expect(request?.preflight?.origin, 'the origin asking').toBe('https://localhost');
+      expect(request?.preflight?.status, 'the preflight').toBe(204);
+      expect(request?.preflight?.asked, 'the headers asked for').toEqual(asked);
+    }
+    expect(second.lastEventId, 'the event the client held').not.toBeNull();
+
+    const placed = page.locator('app-order-placed');
+    await compose.start('shipping-worker');
+    try {
+      await expect(placed.getByText('Delivered')).toBeVisible({ timeout: DELIVERED_MS });
+    } finally {
+      await compose.stop('shipping-worker');
+    }
+    await pause(REOPEN_MS);
+    const shown = await streams.drawn();
+    for (const { at, status } of shown) say(`${Math.round(at - first.openedAt)} ms: ${status}`);
+    const deliveredAt = shown.find(({ status }) => status === 'Delivered')?.at ?? NaN;
+    const last = streams.requests.at(-1);
+    const closing = Math.round((last?.endedAt ?? NaN) - deliveredAt);
+    say(`${streams.requests.length} requests, the last ${last?.ended} ${closing} ms after Delivered`);
+    expect(last?.openedAt, 'the last request, against the delivery').toBeLessThan(deliveredAt);
+    expect(last?.ended, 'the stream that brought the delivery').toMatch(/^(finished|cancelled)$/);
+    await streams.stop();
   },
 
   relaunch: async () => {
