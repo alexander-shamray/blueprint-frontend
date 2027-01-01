@@ -137,6 +137,13 @@ async function placeOrder(): Promise<void> {
   await expect(page.getByRole('button', { name: 'Cancel order' })).toBeVisible();
 }
 
+/** Presses Back and waits for the page it shows. */
+async function back(path: string, screen: string): Promise<void> {
+  await shell('input keyevent KEYCODE_BACK');
+  await expect(page).toHaveURL(new RegExp(`/tabs/${path}$`), { timeout: 15_000 });
+  await expect(page.locator(screen)).toBeVisible();
+}
+
 async function cancel(): Promise<void> {
   await page.getByRole('button', { name: 'Cancel order' }).click();
   await expect(page.getByText('Cancellation accepted')).toBeVisible();
@@ -257,6 +264,39 @@ const steps: Record<string, () => Promise<void>> = {
     await pause(3_000);
     await sayEvents();
     await signIn();
+  },
+
+  back: async () => {
+    await ready();
+    await addToCart();
+    await tab('Cart');
+    await page.getByRole('button', { name: 'Checkout' }).click();
+    await expect(page.locator('app-checkout')).toBeVisible();
+    await back('cart', 'app-cart');
+
+    // The order is opened from the placed page, so History has no list beneath it.
+    await placeOrder();
+    await back('orders', 'app-orders');
+    await back('products', 'app-products');
+    await tab('Cart');
+    await expect(page.locator('app-order-placed')).toBeVisible();
+    await back('cart', 'app-cart');
+    await back('products', 'app-products');
+
+    const before = await pid();
+    await shell('input keyevent KEYCODE_BACK');
+    await waitUntil(
+      async () => {
+        const [stayed, activity] = await inFront(APP_ID);
+        return [!stayed, activity];
+      },
+      30,
+      'the home screen',
+    );
+    await launch();
+    await waitUntil(() => inFront(APP_ID), 30, 'the app opened again');
+    expect(await pid(), 'the app was ended, not put behind the home screen').toBe(before);
+    await expect(page.locator('app-products')).toBeVisible();
   },
 };
 
