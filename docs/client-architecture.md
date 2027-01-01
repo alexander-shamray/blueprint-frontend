@@ -2194,6 +2194,16 @@ sets `ANDROID_HOME` itself. That job therefore pins `runs-on: ubuntu-24.04`
 rather than following the other three onto `ubuntu-latest`: the claim above is
 about an image, and `ubuntu-latest` is a label that moves.
 
+The same job then starts the app (#87). An APK that assembles can still crash at launch or load a blank page, and a job
+that only assembles looks at the package and not at what it runs as. So its last steps boot an emulator, install a debug
+build and wait for the products list to show a product that only a stub on the runner serves
+(`e2e/native/launch.mts`). A stub and not the Compose stack, because the question is whether the shell starts: the real
+stack is the `e2e` job's and the emulator walk's (§15), and a backend's fault should not fail this job. The launch needs
+the emulator's two relaxations (§15), so it builds an APK of its own, after the steps that prove a release sync leaves
+them out, and nothing is built after it. It therefore says nothing of a release build on a device, whose hosts are
+placeholders here. The emulator's own process crashes on a runner now and then; that alone boots a second one, and a
+launch that fails on a live emulator fails the job.
+
 The same job caches the artifacts Gradle resolves, its `caches/modules-2`,
 through `setup-java` (#865), and nothing Gradle compiles from them (§15).
 Without it every run fetched the whole dependency graph, and Maven
