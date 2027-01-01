@@ -1538,11 +1538,13 @@ describe('adaptSecureStorage', () => {
 describe('adaptBrowser', () => {
   let plugin: ReturnType<typeof fakeBrowserPlugin>;
   let dismissed: ReturnType<typeof vi.fn<() => void>>;
+  let comeBack: (() => void) | null;
 
   beforeEach(() => {
     vi.useFakeTimers();
     plugin = fakeBrowserPlugin();
     dismissed = vi.fn<() => void>();
+    comeBack = null;
   });
 
   afterEach(() => {
@@ -1550,7 +1552,9 @@ describe('adaptBrowser', () => {
   });
 
   async function openOn(platform: string) {
-    const adapter = adaptBrowser(plugin, platform);
+    const adapter = adaptBrowser(plugin, platform, {
+      onUrlOpen: async (handler) => void (comeBack = () => handler('blueprint://auth/callback')),
+    });
     await adapter.onFinished(dismissed);
     await adapter.open({ url: 'https://idp/auth' });
     return adapter;
@@ -1603,6 +1607,29 @@ describe('adaptBrowser', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('on Android, does not wait once the return has cleared the tab, which sends no event', async () => {
+    const adapter = await openOn('android');
+    comeBack?.();
+
+    await adapter.close();
+
+    expect(plugin.close).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('on Android, waits again for the tab opened after a return', async () => {
+    const adapter = await openOn('android');
+    comeBack?.();
+    await adapter.open({ url: 'https://idp/auth' });
+    finishLaterOnClose(plugin);
+
+    const closing = adapter.close();
+    await vi.advanceTimersByTimeAsync(CLOSE_EVENT_BOUND_MS);
+    await closing;
+
+    expect(dismissed).not.toHaveBeenCalled();
+  });
+
   it('on iOS, never waits: a programmatic close sends no event there', async () => {
     const adapter = await openOn('ios');
 
@@ -1626,7 +1653,10 @@ describe('NativeAuthStrategy over the secure storage adapter', () => {
       providers: [
         NativeAuthStrategy,
         { provide: SECURE_STORAGE, useValue: adaptSecureStorage(plugin) },
-        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(fakeBrowserPlugin(), 'ios') },
+        {
+          provide: SYSTEM_BROWSER,
+          useValue: adaptBrowser(fakeBrowserPlugin(), 'ios', { onUrlOpen: async () => undefined }),
+        },
         { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
         { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
       ],
@@ -1671,7 +1701,7 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
             remove: async (k: string) => void store.delete(k),
           },
         },
-        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(plugin, 'android') },
+        { provide: SYSTEM_BROWSER, useValue: adaptBrowser(plugin, 'android', { onUrlOpen: async () => undefined }) },
         { provide: URL_OPEN_EVENTS, useValue: { onUrlOpen: async () => undefined } },
         { provide: APP_ACTIVE_EVENTS, useValue: { onActive: async () => undefined } },
       ],

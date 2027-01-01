@@ -97,7 +97,7 @@ function parseJsonString(raw: string): string | null {
 }
 
 export const SYSTEM_BROWSER = new InjectionToken<SystemBrowser>('SYSTEM_BROWSER', {
-  factory: (): SystemBrowser => adaptBrowser(Browser, Capacitor.getPlatform()),
+  factory: (): SystemBrowser => adaptBrowser(Browser, Capacitor.getPlatform(), inject(URL_OPEN_EVENTS)),
 });
 
 /** The three members of `@capacitor/browser` the adapter drives. */
@@ -118,9 +118,14 @@ export const CLOSE_EVENT_BOUND_MS = 3_000;
  * resolved, and would dismiss the sign-in opened next. So a close waits for
  * that event, bounded, and consumes it (client-architecture.md §15).
  */
-export function adaptBrowser(plugin: BrowserPlugin, platform: string, boundMs = CLOSE_EVENT_BOUND_MS): SystemBrowser {
+export function adaptBrowser(
+  plugin: BrowserPlugin,
+  platform: string,
+  urlOpen: UrlOpenEvents,
+  boundMs = CLOSE_EVENT_BOUND_MS,
+): SystemBrowser {
   let forward: (() => void) | null = null;
-  // A tab opened through this adapter whose `browserFinished` has not arrived.
+  // A tab opened through this adapter that nothing has shown to be gone.
   let showing = false;
   // Set while a close waits for its own event; the event resolves it instead
   // of being forwarded.
@@ -149,6 +154,9 @@ export function adaptBrowser(plugin: BrowserPlugin, platform: string, boundMs = 
     },
     onFinished: async (handler) => {
       forward = handler;
+      // The intent that brings the return clears the tab from above the app, and
+      // no event follows: a close waiting for one would spend the whole bound.
+      await urlOpen.onUrlOpen(() => (showing = false));
       await plugin.addListener('browserFinished', () => {
         showing = false;
         if (absorb) {
