@@ -53,6 +53,24 @@ export async function loginTabs(): Promise<number> {
     .size;
 }
 
+/** The bars the app's window asks dark icons of. Android prints no `apr=` at all where it asks none. */
+export async function darkIcons(): Promise<readonly string[]> {
+  const windows = (await shell('dumpsys window windows')).split(/^ {2}Window #/m);
+  const own = windows.find((each) => each.includes(`${APP_ID}/${APP_ID}.MainActivity}:`));
+  if (own === undefined) throw new Error('the app has no window');
+  const asked = /\bapr=(.*)/.exec(own)?.[1] ?? '';
+  return ['LIGHT_STATUS_BARS', 'LIGHT_NAVIGATION_BARS'].filter((flag) => asked.split(/\s+/).includes(flag));
+}
+
+/** Where the status bar ends and the open keyboard begins, in the screen's pixels; null while it is closed. */
+export async function insets(): Promise<{ statusBar: number; keyboard: number | null }> {
+  const dump = await shell('dumpsys window');
+  const shown = (type: string): RegExpExecArray | null =>
+    new RegExp(`type=${type} frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\](?: visibleFrame=\\S+)? visible=true`).exec(dump);
+  const keyboard = shown('ime');
+  return { statusBar: Number(shown('statusBars')?.[2]), keyboard: keyboard === null ? null : Number(keyboard[1]) };
+}
+
 export const pid = async (): Promise<string> => (await shell(`pidof ${APP_ID} || true`)).trim();
 
 export async function launch(): Promise<void> {

@@ -28,6 +28,7 @@ import {
   type PluginEvent,
 } from './device.ts';
 import { watchOrderStreams } from './order-streams.ts';
+import { barsFollowTheSheet, keyboardLeavesRoom } from './screen.ts';
 
 const OUT = 'test-results/native';
 /** Keycloak's issuer, the store's signed uploads and the stored images all name the host's loopback. */
@@ -134,10 +135,14 @@ async function addToCart(): Promise<string> {
   return name;
 }
 
-async function orderCart(): Promise<void> {
+async function quoteCart(): Promise<void> {
   await tab('Cart');
   await page.getByRole('button', { name: 'Checkout' }).click();
   await quoteCheckout(page);
+}
+
+async function orderCart(): Promise<void> {
+  await quoteCart();
   await page.getByRole('button', { name: 'Place order' }).click();
 }
 
@@ -342,6 +347,20 @@ const steps: Record<string, () => Promise<void>> = {
     expect(await loginTabs(), 'login pages left after the dismissal').toBe(0);
     await sayEvents();
     await signIn();
+  },
+
+  bars: async () => {
+    await restart();
+    await tab('Account');
+    await barsFollowTheSheet(page, say);
+  },
+
+  keyboard: async () => {
+    await ready();
+    await addToCart();
+    await quoteCart();
+    const field = page.getByLabel('Discount code');
+    await keyboardLeavesRoom(page, field, page.getByRole('button', { name: 'Place order' }), say);
   },
 
   back: async () => {
