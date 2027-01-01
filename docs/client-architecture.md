@@ -1906,6 +1906,32 @@ started before the app, after it, or over the browser activity. The sign-in itse
 `adaptBrowser` no longer listens for the return, so a close after a sign-in waits for its event and consumes it, as
 section 15 has every Android close do. Unconsumed, it would dismiss a sign-in opened straight after a sign-out.
 
+### The system bars follow the sheet that is on, and an older Android insets the page twice
+
+*The claim.* Section 15 has `viewport-fit=cover` put the page under the status bar and the notch, with Ionic's
+`--ion-safe-area-*` padding it clear of both, and leaves what a device does with that unmeasured. The palette's entry
+above leaves the bars' icons for later.
+
+*What is true.* Three things, seen on emulators on 2027-01-01 (#1088). The bars' icons followed the device and not the
+choice, so Dark chosen on a light device put dark icons on the dark toolbar. On Android 14 with WebView 145 the window
+was inset for the bars, and Capacitor's `SystemBars` handed the page their insets as well, so the toolbar left the room
+twice and the bars lay on a band of the device's colour. And a WebView older than 140 never draws under the bars:
+`SystemBars` pads it clear of them and fills the space with the device's theme, whatever sheet is on.
+
+*Where it shows.* `AppearanceStore` styles the bars through `STYLE_SYSTEM_BARS`, for the sheet where the page is behind
+them and for the device's own theme where `SystemBars` pads the page. It uses the plugin inside `@capacitor/core`, so
+no package is added. `MainActivity` calls `enableEdgeToEdge()`, which Android 15 and later do unasked, and calls it
+after `super.onCreate()`: before it, the window is built under the launch theme and keeps that theme's action bar. The
+offline banner leaves the strip under the status bar to the toolbar's colour, because no icon is legible both on it and
+on the dark sheet. On an older WebView a sheet chosen against the device still meets a band of the device's colour,
+with icons that are legible on it.
+
+*What was walked.* Android 14 with WebView 113 and with 145, and Android 17 with 145: each choice on a light and on a
+dark device, and the checkout form with the keyboard open. The window shrinks to what the keyboard leaves, so the
+focused field stays above it and Place order can be scrolled above it. A notch 48 px deep was Android 14's alone,
+upright and sideways. The realm and the gateway were stubbed. **No iOS device or simulator has
+shown any of it.**
+
 ## 13. The bundle budget is set above the bundle, not at it
 
 `npm run build` was failing before this work could ship, and the failure was the
@@ -2760,6 +2786,11 @@ which `@ionic/core`'s sheet defines from it, pad nothing.
 and the tab bar clear a real notch, the status bar and the keyboard over the
 checkout form are all unobserved: they need a device, and the back button with
 them.
+
+> **Superseded on 2027-01-01 as to Android** (#1088). The header, the tab bar, the status bar and the keyboard over the
+> checkout form have been seen on emulators, a notched display's among them, and two of them were wrong (§12, *The
+> system bars follow the sheet that is on, and an older Android insets the page twice*). iOS is still unobserved. The
+> paragraph above is the claim as it stood.
 
 **The icon and the splash are temporary, and Android's splash is the theme's
 (#1089).** Both projects carry the mark of `public/icons`, generated until there
