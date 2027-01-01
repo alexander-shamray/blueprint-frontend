@@ -125,7 +125,8 @@ jobs:
       # The mirror is ci.yml's `android` job's.
       - run: npm run emulator:android
       # Gradle's daemon is stopped for its memory, which the stack and the emulator need.
-      - run: |
+      - name: Build the debug APK
+        run: |
           ./gradlew -I central-mirror.init.gradle assembleDebug
           ./gradlew --stop
         working-directory: android
