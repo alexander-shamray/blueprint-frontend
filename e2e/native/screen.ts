@@ -54,7 +54,10 @@ async function inReach(target: Locator, name: string): Promise<string> {
   const seen = await target.evaluate((element) => {
     const { top, bottom, left, width } = element.getBoundingClientRect();
     const hit = document.elementFromPoint(left + width / 2, (top + bottom) / 2);
-    return { top, bottom, height: innerHeight, uncovered: hit !== null && element.contains(hit) };
+    // The document names the host for a hit on the button that Ionic keeps in an `ion-button`'s shadow tree.
+    const root = element.getRootNode();
+    const drawn = root instanceof ShadowRoot ? root.host : element;
+    return { top, bottom, height: innerHeight, uncovered: hit !== null && drawn.contains(hit) };
   });
   expect(seen.top, `the top of ${name}`).toBeGreaterThanOrEqual(0);
   expect(seen.bottom, `the bottom of ${name}`).toBeLessThanOrEqual(seen.height);
