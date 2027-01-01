@@ -2721,6 +2721,9 @@ and the tab bar clear a real notch, the status bar and the keyboard over the
 checkout form are all unobserved: they need a device, and the back button,
 icon and splash with them.
 
+> **Superseded in part: the back button no longer waits for a device.** The next paragraph says what answers it and
+> how the emulator walk presses it. The rest of the paragraph above stands.
+
 **Android's Back is Ionic's while there is a page to pop, and the shell's after that (#1087).** #86 reads that nothing
 handles the button, and that is half true. `@ionic/core` listens for `backbutton` in a native app, and Capacitor's
 bridge answers that by registering with `@capacitor/app`, so Ionic already closes an open sheet or alert, and then pops
