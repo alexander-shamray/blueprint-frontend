@@ -1,12 +1,12 @@
 # The e2e decision
 
 CI's `e2e-shard` jobs start the backend's Compose stack and run Playwright
-against it, which takes minutes. A pull request that changes only the
+against it, which takes minutes, and `e2e-screenshots` draws every page. A pull request that changes only the
 harness, the documents or the native projects changes nothing those jobs
 install, build, serve or run, so their run proves nothing about the change
 (#750). Drift in the backend, which the wire-drift specs catch, shows on the
 next run that tests, at the latest the push to `main`. This decides whether
-the shards run, and `ci.yml`'s `e2e-reach` job runs it.
+the shards and the screenshots run, and `ci.yml`'s `e2e-reach` job runs it.
 
 ```bash
 py -3.14 tools/e2e-reach/e2e_reach.py            # prints test=true or test=false

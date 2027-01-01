@@ -178,6 +178,20 @@ def tracked(*patterns):
     return [ROOT / rel for rel in out.split("\0") if rel]
 
 
+class RequiredCheck(unittest.TestCase):
+    def test_e2e_reads_the_result_of_every_job_the_decision_starts(self):
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*|  #.*)?\n)+)", text.split("\njobs:\n", 1)[1], re.M))
+        gated = {name for name, body in jobs.items() if "    if: needs.e2e-reach.outputs.test == 'true'\n" in body}
+        self.assertLessEqual({"e2e-shard", "e2e-screenshots"}, gated)
+        for name in gated:
+            with self.subTest(job=name):
+                self.assertRegex(jobs["e2e"], rf"\n?    needs: \[.*\b{name}\b.*\]\n")
+                variable = re.search(rf"^ +(\w+): \${{{{ needs\.{name}\.result }}}}$", jobs["e2e"], re.M)
+                self.assertIsNotNone(variable, f"{name}'s result is not read")
+                self.assertIn(f'if [ "${variable[1]}" != success ]; then', jobs["e2e"])
+
+
 class Reads(unittest.TestCase):
     """The skip list against what the job reads: a listed tree named by a file the job's install,
     build, server or specs read would be a change the job runs on and the decision skips."""
@@ -189,6 +203,7 @@ class Reads(unittest.TestCase):
             "tsconfig*.json",
             "e2e/tsconfig*.json",
             "playwright.config.*",
+            "e2e/screenshots/playwright.config.*",
             ".npmrc")
         names = {f.relative_to(ROOT).as_posix() for f in files}
         self.assertLessEqual({"angular.json", "e2e/tsconfig.json"}, names)

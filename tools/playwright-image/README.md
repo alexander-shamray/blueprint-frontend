@@ -1,6 +1,6 @@
 # The browsers' image
 
-CI's `e2e-shard` jobs and `game-day.yml`'s `run` jobs drive browsers that need
+CI's `e2e-shard` and `e2e-screenshots` jobs and `game-day.yml`'s `run` jobs drive browsers that need
 a long list of system packages. Installed with `playwright install-deps`, they
 came from the Ubuntu mirror on every run, and one slow mirror held a shard for
 19 minutes (#931). Playwright's own image carries the browsers and the packages
@@ -57,6 +57,10 @@ second pull request. A security update still comes from that entry and moves
 npm alone, so its shards fail until the image is moved by hand. To do that,
 or to move both by hand, take the digest from
 `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<x.y.z>-noble`.
+
+**A new image redraws the screenshots' text.** The committed images under
+`e2e/screenshots/` are drawn by this image, so the pull request that moves it
+regenerates them where they differ, as `e2e/screenshots/README.md` says.
 
 **This directory is not under `.github/`**, whose changes `tools/e2e-reach/`
 lets skip the shards: a new image is under test on the pull request that brings
