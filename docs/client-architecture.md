@@ -1903,9 +1903,8 @@ package as its affinity was put into the app's task without the attribute and in
 started before the app, after it, or over the browser activity. The sign-in itself was not walked on API 29.
 
 *Where it shows.* The walk fails on a login page left behind, and `task-affinity.spec.ts` holds the attribute.
-`adaptBrowser` still counts the tab as gone when the return arrives, so a close after a sign-in does not wait for its
-event. The strategy ignores that event unless another sign-in's page is already open when it comes; making the close
-wait again is an item of #1094.
+`adaptBrowser` no longer listens for the return, so a close after a sign-in waits for its event and consumes it, as
+section 15 has every Android close do. Unconsumed, it would dismiss a sign-in opened straight after a sign-out.
 
 ## 13. The bundle budget is set above the bundle, not at it
 
