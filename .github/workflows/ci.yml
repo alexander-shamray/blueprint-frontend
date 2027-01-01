@@ -970,7 +970,7 @@ jobs:
     if: ${{ !inputs.ref }}
     # Pinned because this job depends on the IMAGE and not just on Linux: it uses the
     # Android SDK the runner ships (variables.gradle compiles against android-36) instead of
-    # installing one, and `ubuntu-latest` is a moving label, so an image migration could drop
+    # installing one to build with, and `ubuntu-latest` is a moving label, so an image migration could drop
     # that platform with no change to the project. Bumping this pin is a deliberate act with
     # one thing to re-check.
     runs-on: ubuntu-24.04
