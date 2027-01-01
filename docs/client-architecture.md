@@ -2361,6 +2361,15 @@ every route in `app.routes.ts` in both palettes; `app.routes.spec.ts` in the
 unit suite holds its route list to the router. `docs/testing.md` owns how to
 run it and what axe cannot see.
 
+How a page looks is a claim of its own, and no other check makes it (#102): a colour token, an Ionic bump or a template
+edit could move every screen and pass everything above. The `e2e-screenshots` job draws every route in both palettes at
+a desktop's and a phone's size and compares each with a committed image, and the required `e2e` check reads its result
+beside the shards'. It runs on the decision the shards run on, with no stack: the gateway and the realm are stubbed with
+fixed data. Masking what moves on the real stack was the alternative and was rejected, since a mask hides what it covers
+and a page's list is most of the page. The images are drawn in the browser image that checks them, because fonts are
+drawn differently on each platform. `e2e/screenshots/README.md` owns how strict the comparison is and what a change
+meant to move a page owes.
+
 Beside the smoke, `e2e/journey.spec.ts` walks one order to `Delivered` (#97),
 the client twin of the backend's `FulfilmentJourney`. The smoke's order ends
 at `Out of stock` because nothing it publishes is stocked. The journey stocks
