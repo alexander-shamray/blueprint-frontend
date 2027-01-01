@@ -103,6 +103,17 @@ describe('TabsPage', () => {
     expect(banner?.getAttribute('slot')).toBe('top');
   });
 
+  it('answers the hardware back button before Ionic does', async () => {
+    await mount([]);
+    const priorities: number[] = [];
+    const register = (priority: number) => priorities.push(priority);
+
+    document.dispatchEvent(new CustomEvent('ionBackButton', { detail: { register } }));
+
+    // Ionic's own pop is at 0, and what it finds to pop is `hardware-back.spec.ts`'s.
+    expect(priorities.some((priority) => priority > 0)).toBe(true);
+  });
+
   describe('focus on entering a page (#240)', () => {
     // Dispatched as Ionic does it, on the page element with `bubbles: false`. A
     // bubbling event, or a direct call of the function, would pass over a

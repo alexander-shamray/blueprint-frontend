@@ -136,6 +136,9 @@ built with is [`TECH-STACK.md`](TECH-STACK.md).
 - One codebase and one BFF for web and native, through Capacitor (§15, §18).
   Sign-in has been run on an Android emulator; no phone has run the app, and
   iOS is compiled and not launched (§14, §15).
+- Android's Back pops the page, then goes to the first tab, and from there puts
+  the app behind the home screen (§15,
+  [`hardware-back.ts`](../src/app/tabs/hardware-back.ts)).
 - The web build is installable, and its service worker caches the app shell
   and never a price or any other answer (§16,
   [`manifest.webmanifest`](../public/manifest.webmanifest)). No test installs
