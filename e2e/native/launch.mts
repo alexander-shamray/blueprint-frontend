@@ -15,8 +15,9 @@ import { APP_ID, clearLog, forceStop, launch, pid, shell } from './device.ts';
 const OUT = 'test-results/native';
 /** The origin Capacitor serves the app from, the one the gateway admits. */
 const WEBVIEW_ORIGIN = 'https://localhost';
-/** Playwright puts no bound on a call into a page that has stopped answering. */
+/** Neither `adb` nor Playwright puts a bound on a call into a device that has stopped answering. */
 const LAUNCH_MS = 5 * 60_000;
+const KEEP_MS = 60_000;
 
 /** Named afresh, so a list left by an earlier run cannot pass for this one's. */
 const product: ProductSummary = {
@@ -46,6 +47,14 @@ const stub = createServer((request, response) => {
 const started = Date.now();
 const say = (line: string): void => console.log(`${((Date.now() - started) / 1000).toFixed(1)} s: ${line}`);
 
+/** Settles as `work` does, or fails once `ms` have passed. */
+function within(ms: number, what: string, work: Promise<void>): Promise<void> {
+  const late = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error(`${what} did not end`)), ms);
+  });
+  return Promise.race([work, late]);
+}
+
 async function productsRender(device: AndroidDevice): Promise<void> {
   await forceStop(APP_ID);
   await launch();
@@ -67,7 +76,7 @@ async function keep(device: AndroidDevice): Promise<void> {
   writeFileSync(`${OUT}/launch.png`, await device.screenshot());
 }
 
-async function main(): Promise<void> {
+async function main(): Promise<number> {
   const serial = process.env['ANDROID_SERIAL'];
   const device = (await _android.devices()).find((each) => serial === undefined || each.serial() === serial);
   if (device === undefined) throw new Error(`adb lists no device${serial === undefined ? '' : ` ${serial}`}`);
@@ -76,22 +85,24 @@ async function main(): Promise<void> {
   stub.listen(Number(new URL(environment.gatewayBaseUrl).port), '127.0.0.1');
   await once(stub, 'listening');
   await clearLog();
-  const late = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error('the launch did not end')), LAUNCH_MS);
+  const code = await within(LAUNCH_MS, 'the launch', productsRender(device)).then(
+    () => 0,
+    (error: unknown) => {
+      say(`FAIL: ${message(error)}`);
+      return 1;
+    },
+  );
+  await within(KEEP_MS, 'keeping the evidence', keep(device)).catch((error: unknown) => {
+    say(`no evidence kept: ${message(error)}`);
   });
-  try {
-    await Promise.race([productsRender(device), late]);
-  } finally {
-    await keep(device).catch((error: unknown) => say(`no evidence kept: ${message(error)}`));
-  }
+  return code;
 }
 
-let code = 0;
+let code = 1;
 try {
-  await main();
-  say('PASS');
+  code = await main();
+  if (code === 0) say('PASS');
 } catch (error) {
-  code = 1;
   say(`FAIL: ${message(error)}`);
 }
 // Said outright, since a launch past its time leaves a call that would hold the process.
