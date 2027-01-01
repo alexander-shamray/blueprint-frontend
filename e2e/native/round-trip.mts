@@ -3,7 +3,7 @@
  * `docs/testing.md`, *The emulator round trip*, says what has to be up and how to name one step. Each
  * step makes its own preconditions, so one that fails hides no other.
  */
-import { _android, expect, type AndroidDevice, type Page } from '@playwright/test';
+import { expect, type AndroidDevice, type Page } from '@playwright/test';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { Compose, message, waitUntil } from '../game-day/harness.ts';
 import { GATEWAY, KEYCLOAK, publishProduct, publishedId, quoteCheckout } from '../helpers.ts';
@@ -11,6 +11,7 @@ import {
   APP_ID,
   CHROME,
   adb,
+  attached,
   clearLog,
   copies,
   forceStop,
@@ -389,9 +390,7 @@ async function main(asked: readonly string[]): Promise<number> {
   const unknown = names.filter((name) => !(name in steps));
   if (unknown.length > 0) throw new Error(`no such step: ${unknown.join(', ')}`);
 
-  const [attached] = await _android.devices();
-  if (attached === undefined) throw new Error('adb lists no device');
-  device = attached;
+  device = await attached();
   mkdirSync(OUT, { recursive: true });
   await adb('logcat', '-G', '16M');
   await skipFirstRun();

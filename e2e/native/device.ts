@@ -2,6 +2,7 @@
  * The emulator as `adb` sees it: what is on the screen, what the app's process is, and what its
  * plugins logged. Node runs this as it is, as `e2e/game-day/harness.ts` says.
  */
+import { _android, type AndroidDevice } from '@playwright/test';
 import { message, realWaits, runProcess, waitUntil, type Observation } from '../game-day/harness.ts';
 import { KEYCLOAK } from '../helpers.ts';
 
@@ -16,6 +17,14 @@ export async function adb(...args: string[]): Promise<string> {
   const ran = await runProcess('adb', args);
   if (ran.code !== 0) throw new Error(`adb ${args.join(' ')} exited ${ran.code}: ${ran.stderr.trim()}`);
   return ran.stdout;
+}
+
+/** The device `adb` talks to: the one `ANDROID_SERIAL` names, where there are several. */
+export async function attached(): Promise<AndroidDevice> {
+  const serial = process.env['ANDROID_SERIAL'];
+  const device = (await _android.devices()).find((each) => serial === undefined || each.serial() === serial);
+  if (device === undefined) throw new Error(`adb lists no device${serial === undefined ? '' : ` ${serial}`}`);
+  return device;
 }
 
 export const shell = (command: string): Promise<string> => adb('shell', command);

@@ -3,14 +3,14 @@
  * the host, so a red run is the shell's and no backend's. `docs/testing.md`, *What no unit test
  * covers*, says what it proves; `round-trip.mts` walks the rest against a real stack.
  */
-import { _android, expect, type AndroidDevice } from '@playwright/test';
+import { expect, type AndroidDevice } from '@playwright/test';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { CursorPage, ProductSummary } from '../../src/app/core/api/types.ts';
 import { environment } from '../../src/app/core/config/environment.android.ts';
 import { message } from '../game-day/harness.ts';
-import { APP_ID, clearLog, forceStop, launch, pid, shell } from './device.ts';
+import { APP_ID, attached, clearLog, forceStop, launch, pid, shell } from './device.ts';
 
 const OUT = 'test-results/native';
 /** The origin Capacitor serves the app from, the one the gateway admits. */
@@ -77,9 +77,7 @@ async function keep(device: AndroidDevice): Promise<void> {
 }
 
 async function main(): Promise<number> {
-  const serial = process.env['ANDROID_SERIAL'];
-  const device = (await _android.devices()).find((each) => serial === undefined || each.serial() === serial);
-  if (device === undefined) throw new Error(`adb lists no device${serial === undefined ? '' : ` ${serial}`}`);
+  const device = await attached();
 
   // The emulator's `10.0.2.2` is the host's loopback, so nothing beyond the host can reach the stub.
   stub.listen(Number(new URL(environment.gatewayBaseUrl).port), '127.0.0.1');
