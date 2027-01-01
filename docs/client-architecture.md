@@ -2804,7 +2804,7 @@ is artwork. From Android 12 the system draws the splash from
 emulator, icon and splash both; no older Android and nothing on iOS was launched.
 
 > **Superseded in part: the back button no longer waits for a device.** The next paragraph says what answers it and
-> how the emulator walk presses it. The rest of the paragraph above stands.
+> how the emulator walk presses it. What else the notch's paragraph leaves unobserved is for the note under it to say.
 
 **Android's Back is Ionic's while there is a page to pop, and the shell's after that (#1087).** #86 reads that nothing
 handles the button, and that is half true. `@ionic/core` listens for `backbutton` in a native app, and Capacitor's
