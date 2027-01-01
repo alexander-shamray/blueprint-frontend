@@ -337,6 +337,7 @@ the device's log for each step, and the stack's log.
 | `storage` | 3 | The refresh token has an entry in the app's preferences, and no token is readable there |
 | `loopback` | 1 | The object store and the image edge answer the WebView on `127.0.0.1` |
 | `order` | 4 | Publish, browse, quote, order, follow the order to its detail, and cancel it |
+| `stream` | §12's *The order status is a stream* | Order placed draws a status while its stream is open, opens the stream again once the server's lifetime has ended it, and opens no more after Delivered; each request passes its preflight from `https://localhost` |
 | `relaunch` | 5 | The cart and the session survive a force-stop |
 | `lock` | 6 | The app's process is suspended behind the lock for longer than the token lives, and the cancel pressed on return is sent with no login page |
 | `race` | 3 | A sign-in is opened, signed out of and opened again at once, and the second login page stays and signs in |
@@ -491,11 +492,20 @@ while the response was still open, and the server ended the stream at
 hold it until the end. The second request, carrying the first's last id as
 `Last-Event-ID`, passed its preflight and was answered with the `retry:` hint
 and a keep-alive and no event, so nothing the client held was sent again.
-Not observed: the same through the app's own `OrderPlacedPage`, which needs
-the signed-in round trip above; the client reopening the stream on its own
-when the server's lifetime ends, which the script does by hand instead; the
-close on `delivered`, which an order for an out-of-stock product never reaches;
-and anything on iOS, which no host here can run.
+
+**The same through the app's own page** is the walk's `stream` step, which
+watches `OrderPlacedPage`'s requests over DevTools. Measured on 2027-01-01 on
+the hosted runner's API 36 emulator, with the same WebView version, signed in
+as `demo`: the page drew `Confirmed` 691 ms after it asked for the stream, the
+stream ended at 14,488 ms, and the page opened it again 3,002 ms later, which
+is `ORDER_STREAM.initialMs`. The preflights asked for `authorization`, and for
+`authorization,last-event-id` on the second request, and both were answered
+204. `Delivered` was drawn on that second stream at 29,534 ms, the stream ended
+1 ms after it, and no request followed in the next 20 seconds, which is longer
+than the page's longest wait. DevTools on this WebView reports a stream the
+server ended as a cancelled load, so the step tells a clean end from a failure
+by the note the page shows. Not observed: anything on iOS, which no host here
+can run.
 
 ## The Gradle verification metadata
 
