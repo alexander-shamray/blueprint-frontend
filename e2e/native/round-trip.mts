@@ -264,6 +264,15 @@ const steps: Record<string, () => Promise<void>> = {
   relaunch: async () => {
     await ready();
     const name = await addToCart();
+    // Android writes the preferences behind the call, and a stop that comes first loses the cart.
+    await waitUntil(
+      async () => {
+        const kept = await shell(`run-as ${APP_ID} cat shared_prefs/CapacitorStorage.xml`);
+        return [kept.includes(name), 'preferences without the product'];
+      },
+      15,
+      'the cart on the disk',
+    );
     await restart();
     await tab('Cart');
     await expect(page.locator('app-cart').getByText(name)).toBeVisible();
