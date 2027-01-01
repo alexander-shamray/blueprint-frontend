@@ -156,7 +156,11 @@ export function adaptBrowser(
       forward = handler;
       // The intent that brings the return clears the tab from above the app, and
       // no event follows: a close waiting for one would spend the whole bound.
-      await urlOpen.onUrlOpen(() => (showing = false));
+      // The strategy hears the return first, so its close may have begun.
+      await urlOpen.onUrlOpen(() => {
+        showing = false;
+        absorb?.();
+      });
       await plugin.addListener('browserFinished', () => {
         showing = false;
         if (absorb) {
