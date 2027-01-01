@@ -260,9 +260,11 @@ const steps: Record<string, () => Promise<void>> = {
   },
 };
 
+/** The log first: a device that cannot draw can often still be read. */
 async function keep(name: string): Promise<void> {
+  const log = await shell('logcat -d -v epoch | grep -v methodData | cut -c1-300 | tail -n 2500');
+  writeFileSync(`${OUT}/${name}.log`, log);
   writeFileSync(`${OUT}/${name}.png`, await device.screenshot());
-  writeFileSync(`${OUT}/${name}.log`, await shell('logcat -v epoch -t 2500 | grep -v methodData | cut -c1-300'));
 }
 
 async function main(asked: readonly string[]): Promise<number> {
