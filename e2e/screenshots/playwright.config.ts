@@ -7,9 +7,7 @@ if (!process.env['PW_TEST_CONNECT_WS_ENDPOINT']) {
   throw new Error("The screenshots are drawn in CI's browser image: run `bash e2e/screenshots/run.sh`.");
 }
 
-// The phone's own scale is a fraction, at which the same text lands on other pixels from one run to
-// the next. An image is kept at CSS size whatever the scale, so a whole one loses nothing.
-const VIEWPORTS = { desktop: devices['Desktop Chrome'], phone: { ...devices['Pixel 7'], deviceScaleFactor: 1 } };
+const VIEWPORTS = { desktop: devices['Desktop Chrome'], phone: devices['Pixel 7'] };
 
 /** One page per palette and viewport; README.md beside this file says who regenerates the images and how. */
 export default defineConfig({

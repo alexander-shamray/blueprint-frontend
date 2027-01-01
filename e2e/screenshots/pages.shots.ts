@@ -93,6 +93,9 @@ async function showWhole(page: Page): Promise<void> {
   if (size === null) throw new Error('The project sets no viewport.');
   await page.setViewportSize({ width: size.width, height: size.height + hidden });
   await page.mouse.move(0, 0);
+  // Ionic fades a press's ripple on a timer, which no animation setting reaches, and while it is
+  // there the text around it is drawn on a layer of its own, on slightly other pixels.
+  await expect(page.locator('.ripple-effect')).toHaveCount(0);
 }
 
 for (const route of A11Y_ROUTES) {
