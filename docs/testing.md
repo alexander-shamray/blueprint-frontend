@@ -527,6 +527,13 @@ State this in a PR body rather than letting a green suite imply it:
   builds only `assembleDebug`, so nothing runs it.
   What the unit suite does see is `capacitor.config.ts` refusing a flagged
   sync over any bundle but the emulator one, in `webview-origin.spec.ts`.
+- **That the Android app starts.** CI's `android` job installs a debug build on an emulator, launches it once with
+  [`e2e/native/launch.mts`](../e2e/native/launch.mts) and waits for a product a stub on the host serves to show in the
+  list, so a crash at launch or a blank WebView fails it. What it launches is the emulator bundle with both
+  relaxations on, never a release build, and it reaches no backend, no sign-in and no other screen: those are *The
+  emulator round trip*'s, above, and iOS has neither. On a developer's machine, with that bundle installed, it is
+  `node e2e/native/launch.mts`; `ANDROID_SERIAL` picks the device where there are several. Every emulator on a machine
+  shares the host's port the stub listens on, so stop a Compose stack first, and another emulator's app is answered too.
 - **The iOS project, on a device.** `ios-config` runs `npx cap sync ios`,
   which does not compile Swift; `ios-build` does, as an unsigned simulator
   build on a pinned macOS runner. Neither launches the app, so the project is
