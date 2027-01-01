@@ -302,8 +302,9 @@ a pass proves; `ci.yml`'s `web` job runs the suite, and
 **A hosted runner walks it, and nobody has to be there.** `.github/workflows/emulator.yml` boots an emulator and the
 backend's Compose stack on GitHub's Linux runner, installs the debug build and runs
 [`e2e/native/round-trip.mts`](../e2e/native/round-trip.mts), which drives the app through its WebView and Chrome's login
-page by touch and key. A pull request that changes the walk, the manifest, `capacitor.config.ts` or the native
-strategy runs it; for anything else, start it on the branch:
+page by touch and key. A pull request that changes the walk, the manifest, `capacitor.config.ts`, the native
+strategy or the shell's Back handler, `src/app/tabs/hardware-back.ts`, runs it; for anything else, start it on the
+branch:
 
 ```bash
 gh workflow run emulator.yml --ref <branch>
@@ -325,6 +326,7 @@ the device's log for each step, and the stack's log.
 | `lock` | 6 | The app's process is suspended behind the lock for longer than the token lives, and the cancel pressed on return is sent with no login page |
 | `race` | 3 | A sign-in is opened, signed out of and opened again at once, and the second login page stays and signs in |
 | `dismiss` | 3 | The login page is left with Back, and the next sign-in works |
+| `back` | *Android's Back* | Back pops checkout to the cart, goes from an order opened from the placed page to History and then to Products, goes from the placed page to the cart, and from Products puts the app behind the home screen in the same process |
 
 The same script walks an emulator on a developer's machine, prepared as the rest of this section says, all its steps or
 the ones named:
