@@ -97,8 +97,10 @@ jobs:
           done
           exit 1
           SCRIPT
-          nohup bash -c 'bash "$0/platform.sh"; echo $? > "$0/platform.exit"' "$RUNNER_TEMP" \
-            > "$RUNNER_TEMP/platform.log" 2>&1 &
+          {
+            if bash "$RUNNER_TEMP/platform.sh"; then healthy=0; else healthy=1; fi
+            echo "$healthy" > "$RUNNER_TEMP/platform.exit"
+          } > "$RUNNER_TEMP/platform.log" 2>&1 &
 
       - name: Install the emulator
         timeout-minutes: 15
@@ -163,8 +165,9 @@ jobs:
         timeout-minutes: 35
         env:
           STEPS: ${{ matrix.steps }}
-        # shellcheck disable=SC2086 # one step name per word
-        run: node e2e/native/round-trip.mts $STEPS
+        run: |
+          # shellcheck disable=SC2086 # one step name per word
+          node e2e/native/round-trip.mts $STEPS
 
       - name: Keep the state
         if: always()
