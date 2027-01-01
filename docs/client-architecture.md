@@ -2796,6 +2796,15 @@ them.
 > system bars follow the sheet that is on, and an older Android insets the page twice*). iOS is still unobserved. The
 > paragraph above is the claim as it stood.
 
+**The keyboard takes its room from the page, and `@capacitor/keyboard` is there for iOS to do the same (#1088).** On
+Android the window shrinks to what the keyboard leaves, with or without the plugin. A `WKWebView` does not shrink: the
+keyboard lies over the page. Ionic asks the plugin for the resize mode, and without an answer it pads the content by a
+guess of 290 px, and only for a field it has to scroll to. The plugin resizes the web view itself by default, `native`,
+so the checkout form ends above the keyboard and Place order can be scrolled to. That default is the whole of its
+configuration here, and `resizeOnFullScreen` stays unset, as `SystemBars` asks. Its events also tell Ionic to hide the
+tab bar while the keyboard is up, which was seen on Android 14 and gave the form 57 px more. What iOS does is read from
+the plugin's and Ionic's sources and has not been seen: nothing here has launched iOS.
+
 **The icon and the splash are temporary, and Android's splash is the theme's
 (#1089).** Both projects carry the mark of `public/icons`, generated until there
 is artwork. From Android 12 the system draws the splash from

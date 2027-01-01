@@ -32,8 +32,8 @@ piece shows. Versions are not restated here:
   translation yet ([`src/locale/`](../src/locale/), §17).
 - **Ionic** for the tabs, the page stacks and the mobile components
   ([`tabs.page.ts`](../src/app/tabs/tabs.page.ts)).
-- **Capacitor** for the Android and iOS shells, with its App, Browser, Camera
-  and Preferences plugins and a secure-storage plugin
+- **Capacitor** for the Android and iOS shells, with its App, Browser, Camera,
+  Keyboard and Preferences plugins and a secure-storage plugin
   ([`capacitor.config.ts`](../capacitor.config.ts), §15).
 - **`angular-oauth2-oidc`** for the web sign-in and its silent renewal
   ([`web-auth.strategy.ts`](../src/app/core/auth/web-auth.strategy.ts), §2).
