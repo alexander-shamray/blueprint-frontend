@@ -1722,11 +1722,13 @@ describe('NativeAuthStrategy over the Android browser adapter', () => {
     for (const handler of returns) handler(`blueprint://auth/callback?code=abc&state=${strategy.pendingState()}`);
 
     const signOut = strategy.signOut();
+    // Before the waits, so no rejection among them goes unhandled.
+    const ended = Promise.allSettled([first, signOut]);
     const second = strategy.signIn();
     second.catch(() => undefined);
     await vi.waitFor(() => expect(plugin.open).toHaveBeenCalledTimes(2));
     await vi.advanceTimersByTimeAsync(CLOSE_EVENT_BOUND_MS);
-    await Promise.allSettled([first, signOut]);
+    await ended;
 
     expect(strategy.pendingState()).toBeTruthy();
   });
